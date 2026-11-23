@@ -4,8 +4,16 @@ import 'package:mergelio/domain/update/platform_target.dart';
 void main() {
   test('maps the shipped desktop targets', () {
     expect(platformKey(os: 'macos', arch: 'arm64'), 'macos-arm64');
-    expect(platformKey(os: 'windows', arch: 'x64'), 'windows-x64');
-    expect(platformKey(os: 'windows', arch: 'arm64'), 'windows-arm64');
+    expect(platformKey(os: 'windows', arch: 'x64'), 'windows-x64-msi');
+    expect(platformKey(os: 'windows', arch: 'arm64'), 'windows-arm64-msi');
+  });
+
+  // Builds up to 1.16.1 were installed by Inno Setup and look up the bare
+  // windows-<arch> key. That key must stay theirs: the MSI cannot be run with
+  // the setup.exe command line they would hand it.
+  test('never claims the key the Inno Setup builds look up', () {
+    expect(platformKey(os: 'windows', arch: 'x64'), isNot('windows-x64'));
+    expect(platformKey(os: 'windows', arch: 'arm64'), isNot('windows-arm64'));
   });
 
   test('picks the Linux package format from os-release', () {

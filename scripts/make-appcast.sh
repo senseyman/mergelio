@@ -47,8 +47,12 @@ BUILD=$(sed -n 's/^version: .*+\([0-9]*\)$/\1/p' pubspec.yaml)
 platform_key() {
   case $1 in
     *-macos-arm64-update.zip)  echo macos-arm64 ;;
-    *-windows-x64-setup.exe)   echo windows-x64 ;;
-    *-windows-arm64-setup.exe) echo windows-arm64 ;;
+    # MSI builds look up their own key. The bare windows-<arch> key is what
+    # the Inno Setup builds (up to 1.16.1) read: they would run the file it
+    # names with setup.exe switches, so it is never filled with an MSI and
+    # those builds are sent to the release page to reinstall instead.
+    *-windows-x64.msi)         echo windows-x64-msi ;;
+    *-windows-arm64.msi)       echo windows-arm64-msi ;;
     *_amd64.deb)               echo linux-x64-deb ;;
     *_arm64.deb)               echo linux-arm64-deb ;;
     *.x86_64.rpm)              echo linux-x64-rpm ;;

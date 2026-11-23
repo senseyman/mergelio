@@ -49,7 +49,7 @@ that architecture.
 | Linux, portable | `make build-linux` | `dist/<APP_NAME>-<version>-linux-<arch>.tar.gz` |
 | Debian / Ubuntu | `make installer-linux` | `dist/mergelio_<version>_<debarch>.deb` |
 | Fedora | `make installer-fedora` | `dist/mergelio-<version>-<release>.<dist>.<rpmarch>.rpm` |
-| Windows | `make build-windows` | `dist/<APP_NAME>-<version>-windows-<arch>.zip` and `-setup.exe` |
+| Windows | `make build-windows` | `dist/<APP_NAME>-<version>-windows-<arch>.zip` and `-setup.exe`; with `BUILD_MSI=1` also `.msi` |
 
 The package formats name their own files: `_` separated with `amd64` / `arm64`
 for Debian, `-` separated with `x86_64` / `aarch64` for RPM. Both are canonical
@@ -81,6 +81,17 @@ be installed (`winget install -e --id JRSoftware.InnoSetup`); set
 Files, adds Start menu and optional desktop shortcuts, and registers an
 uninstall entry.
 
+Releases ship only the MSI (`BUILD_MSI=1`), built with WiX 5 from
+`windows/packaging/mergelio.wxs` (`dotnet tool install --global wix --version
+5.0.2`, then `wix extension add --global WixToolset.UI.wixext/5.0.2`). The
+Inno Setup `setup.exe` stays buildable locally but is not published: its
+self-extracting bootstrapper is flagged by malware sandboxes. The MSI refuses
+to install over an Inno Setup install; the in-app updater looks up the
+`windows-<arch>-msi` manifest key, while builds up to 1.16.1 look up
+`windows-<arch>`, which the manifest no longer fills, so they are sent to the
+release page instead. `scripts/prune-windows-setup-exe.sh` removes the old
+`setup.exe` files from every release once an MSI release is the latest one.
+
 `make installer-linux` builds a `.deb` with `dpkg-deb` (`sudo apt install
 dpkg-dev`). It installs the app under `/opt/mergelio`, links
 `/usr/bin/mergelio`, and registers the desktop entry, the icon and the AppStream
@@ -106,7 +117,8 @@ certificate's SHA-1 thumbprint:
 
 1. after the build, every `.exe` and `.dll` without a valid signature (vendor
    signed files keep theirs), retrying what a dropped request left unsigned;
-2. through Inno Setup, `setup.exe` and the uninstaller it embeds.
+2. through Inno Setup, `setup.exe` and the uninstaller it embeds;
+3. with `BUILD_MSI=1`, the `.msi` itself, last.
 
 It refuses to start if the certificate is not in the store, and fails if the
 installer does not verify at the end. `signtool.exe` is found on `PATH` or in
@@ -175,7 +187,7 @@ release is drafted in that case — a GitHub release needs a tag to hang off).
 | Gate | ubuntu-latest | version check, formatting, `flutter analyze`, tests |
 | macOS (arm64) | macos-15 | signed, notarized `.dmg` and `-update.zip` |
 | Windows build (x64, arm64) | windows-2022, windows-11-arm | unsigned app, passed on to the next job |
-| Windows (x64, arm64) | windows-2022 | signed `…-setup.exe` per architecture, one job |
+| Windows (x64, arm64) | windows-2022 | signed `….msi` per architecture, one job |
 | Linux (x64, arm64) | ubuntu-22.04, ubuntu-22.04-arm | `.deb` |
 | Fedora (x64, arm64) | `fedora:41` container on the same two | signed `.rpm` |
 | Draft release | ubuntu-latest | `SHA256SUMS.txt`, its signature, the draft |
@@ -234,7 +246,7 @@ macOS job fails and no release is produced.
 | `MACOS_CERT_P12`, `MACOS_CERT_PASSWORD` | the macOS job fails; a release is never signed ad-hoc |
 | `MACOS_APPLE_ID`, `MACOS_APP_PASSWORD`, `MACOS_TEAM_ID`, `MACOS_SIGN_IDENTITY` | needed alongside the certificate for notarization |
 | `LINUX_GPG_PRIVATE_KEY`, `LINUX_GPG_PASSPHRASE` | an unsigned `.rpm` and unsigned checksums |
-| `CERTUM_USERNAME`, `CERTUM_TOTP_SECRET`, `CERTUM_CERT_SHA1` | an unsigned `setup.exe` — SmartScreen warns on first run |
+| `CERTUM_USERNAME`, `CERTUM_TOTP_SECRET`, `CERTUM_CERT_SHA1` | an unsigned `.msi` — SmartScreen warns on first run |
 
 The three Certum secrets go together; setting only some of them fails the
 Windows job rather than quietly shipping unsigned.

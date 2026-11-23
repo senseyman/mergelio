@@ -11,7 +11,10 @@ String? platformKey({
     case 'macos':
       return arch == 'arm64' ? 'macos-arm64' : null;
     case 'windows':
-      return _linuxAndWindowsArches.contains(arch) ? 'windows-$arch' : null;
+      // The bare windows-<arch> key belongs to the Inno Setup builds, which
+      // would run whatever it names with a setup.exe command line. MSI builds
+      // use their own key, so the manifest can serve each its own installer.
+      return _linuxAndWindowsArches.contains(arch) ? 'windows-$arch-msi' : null;
     case 'linux':
       if (!_linuxAndWindowsArches.contains(arch)) return null;
       return _isRpmFamily(osRelease) ? 'linux-$arch-rpm' : 'linux-$arch-deb';

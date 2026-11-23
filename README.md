@@ -492,8 +492,8 @@ app can tell you about new releases if you let it — see
 | Platform | File | Install |
 | --- | --- | --- |
 | macOS (Apple silicon) | `Mergelio-<version>-macos-arm64.dmg` | Open it and drag Mergelio to Applications |
-| Windows (x64) | `Mergelio-<version>-windows-x64-setup.exe` | Run it |
-| Windows (Arm) | `Mergelio-<version>-windows-arm64-setup.exe` | Run it |
+| Windows (x64) | `Mergelio-<version>-windows-x64.msi` | Run it |
+| Windows (Arm) | `Mergelio-<version>-windows-arm64.msi` | Run it |
 | Debian, Ubuntu (x64) | `mergelio_<version>_amd64.deb` | `sudo apt install ./mergelio_<version>_amd64.deb` |
 | Debian, Ubuntu (Arm) | `mergelio_<version>_arm64.deb` | `sudo apt install ./mergelio_<version>_arm64.deb` |
 | Fedora (x64) | `mergelio-<version>-1.fc41.x86_64.rpm` | `sudo dnf install ./mergelio-<version>-1.fc41.x86_64.rpm` |
@@ -503,9 +503,14 @@ Both Linux packages put the app in `/opt/mergelio`, link `/usr/bin/mergelio`
 onto your `PATH`, and register a launcher entry with its icon. Remove them with
 `sudo apt remove mergelio` or `sudo dnf remove mergelio`.
 
-From 1.16.1 on, the Windows installer, the app and the uninstaller are signed
-with a Certum code signing certificate issued to **Serhii Kotenko**. Right-click
-`setup.exe` → **Properties → Digital Signatures** to see it. SmartScreen weighs
+From 1.17.0 on, Windows builds ship as an MSI package; 1.16.1 and earlier used
+an Inno Setup `setup.exe`. An install from `setup.exe` cannot update itself to
+the MSI: uninstall it in **Settings → Apps**, then run the MSI (it refuses to
+install while the old version is present). Settings and repositories are kept.
+
+From 1.16.1 on, the Windows installer and the app are signed with a Certum code
+signing certificate issued to **Serhii Kotenko**. Right-click the `.msi` →
+**Properties → Digital Signatures** to see it. SmartScreen weighs
 how often a signed file has been downloaded as well as the signature, so a new
 release can still show a warning for a while: **More info** names the publisher
 and **Run anyway** goes ahead. Releases before 1.16.1 are unsigned. Either way,
@@ -679,7 +684,7 @@ the better route on Windows, where `make` is usually absent:
 ./scripts/build-linux-tarball.sh         # bundle + tar.gz in dist/
 ./scripts/build-linux-deb.sh             # .deb installer in dist/
 ./scripts/build-linux-rpm.sh             # .rpm installer in dist/
-.\scripts\build-windows-installer.ps1    # exe + zip + setup.exe in dist/
+.\scripts\build-windows-installer.ps1    # exe + zip + setup.exe in dist/ (BUILD_MSI=1 adds the .msi)
 ```
 
 Each script fetches dependencies, runs code generation, builds, and archives the

@@ -35,6 +35,29 @@
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
 
+    <!--
+      Mergelio up to 1.16.1 was installed by Inno Setup. That install is not a
+      Windows Installer product, so MajorUpgrade cannot see or remove it, and
+      installing over it would leave two uninstall entries owning one folder.
+      Its uninstall key is named after the Inno Setup AppId; machine-wide
+      installs write it to the 64-bit view of HKLM, per-user ones to HKCU.
+    -->
+    <Property Id="INNO_INSTALL_MACHINE">
+      <RegistrySearch Root="HKLM"
+                      Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{625A1A4C-4114-431C-AB59-CF6DED3EF051}_is1"
+                      Name="UninstallString"
+                      Type="raw"
+                      Bitness="always64" />
+    </Property>
+    <Property Id="INNO_INSTALL_USER">
+      <RegistrySearch Root="HKCU"
+                      Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{625A1A4C-4114-431C-AB59-CF6DED3EF051}_is1"
+                      Name="UninstallString"
+                      Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR (NOT INNO_INSTALL_MACHINE AND NOT INNO_INSTALL_USER)"
+            Message="An earlier version of Mergelio, installed with setup.exe, is on this computer. Uninstall it first (Settings > Apps > Installed apps > Mergelio > Uninstall), then run this installer again. Your settings and repositories are kept." />
+
     <!-- One cabinet, embedded, so the MSI is a single file to download and sign. -->
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
