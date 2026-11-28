@@ -15,8 +15,7 @@ import '../workspace/forge_presentation.dart';
 
 /// One issue read in the centre column: its number, title, state, author,
 /// labels and description as it reads on the forge, then its comments.
-/// Read-only — nothing here
-/// writes to the forge.
+/// Read-only — nothing here writes to the forge.
 ///
 /// Everything shown comes from the single-issue read, never from the sidebar
 /// list entry, so a stale title cannot sit beside a fresh description.

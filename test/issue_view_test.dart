@@ -256,24 +256,25 @@ void main() {
   });
 
   testWidgets('comments fit narrow centre columns', (tester) async {
+    const login = 'a-very-long-login-name-that-keeps-going-and-going';
+    const opening = 'Reproduced on every platform';
     await _pump(
       tester,
       conversation: Conversation(
         entries: [
           ConversationEntry.comment(
-            _comment(
-              '1',
-              'a-very-long-login-name-that-keeps-going-and-going',
-              'word ' * 200,
-            ),
+            _comment('1', login, '$opening ${'word ' * 200}'),
           ),
         ],
       ),
     );
     for (final width in [336.0, 480.0, 800.0]) {
       tester.view.physicalSize = Size(width, 800);
+      addTearDown(tester.view.reset);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'at $width');
+      expect(find.textContaining(opening), findsOneWidget, reason: 'at $width');
+      expect(find.textContaining(login), findsOneWidget, reason: 'at $width');
     }
   });
 }
