@@ -67,7 +67,7 @@ class ForgeConversationList extends StatelessWidget {
                   child: Text(
                     shownUntil == null
                         ? l.convTruncatedUndated
-                        : l.convTruncated(shownUntil),
+                        : l.convTruncated(shownUntil.toLocal()),
                     style: TextStyle(color: t.textFaint, fontSize: 12),
                   ),
                 ),

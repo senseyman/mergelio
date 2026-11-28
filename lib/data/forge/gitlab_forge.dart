@@ -300,7 +300,8 @@ class GitlabForge implements Forge {
 
   /// Where a list that stopped early leaves the timeline: nothing after its
   /// newest parsed entry can be trusted to be complete. A cut list with no
-  /// timed entry yields no cutoff and so is not trimmed.
+  /// timed entry yields no cutoff: it is not trimmed, but is still reported
+  /// as cut.
   DateTime? _cutTime(bool cut, List<ConversationEntry> entries) =>
       cut ? latestTime(entries) : null;
 
@@ -308,7 +309,11 @@ class GitlabForge implements Forge {
     // Addressed by iid, the number a person sees.
     final list = await _readDiscussions('/issues/$number/discussions');
     final entries = parseGitlabDiscussions(list.items);
-    return assembleConversation(entries, cutoff: _cutTime(list.cut, entries));
+    return assembleConversation(
+      entries,
+      cutoff: _cutTime(list.cut, entries),
+      truncated: list.cut,
+    );
   }
 
   Future<Conversation> _readMergeRequestConversation(int number) async {
@@ -325,6 +330,7 @@ class GitlabForge implements Forge {
       entries,
       verdicts: verdicts,
       cutoff: _cutTime(list.cut, entries),
+      truncated: list.cut,
     );
   }
 

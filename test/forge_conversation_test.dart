@@ -67,6 +67,16 @@ void main() {
     expect(ids(c), ['1']);
   });
 
+  test('truncated with no cutoff keeps every entry and has no date', () {
+    final c = assembleConversation([
+      comment('1', t(1)),
+      comment('x', null),
+    ], truncated: true);
+    expect(ids(c), ['1', 'x']);
+    expect(c.truncated, isTrue);
+    expect(c.shownUntil, isNull);
+  });
+
   test('no cutoff is not truncated', () {
     final c = assembleConversation([comment('1', t(1))]);
     expect(c.truncated, isFalse);

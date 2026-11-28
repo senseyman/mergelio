@@ -326,6 +326,7 @@ class GitHubForge implements Forge {
     return assembleConversation(
       entries,
       cutoff: _earliest([_cutTime(list.cut, entries)], [list.cut]),
+      truncated: list.cut,
     );
   }
 
@@ -358,6 +359,7 @@ class GitHubForge implements Forge {
       [...comments, ...shown, ...threads],
       verdicts: standingVerdicts(standing),
       cutoff: cutoff,
+      truncated: lists.any((l) => l.cut),
     );
   }
 }

@@ -502,6 +502,32 @@ void main() {
       expect(c.entries.length, 2);
     });
 
+    test('a cut discussion list with no dated note is still reported as cut', () async {
+      final forge = GitlabForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.gitlab,
+          client: MockClient((req) async {
+            return http.Response(
+              '[${note('a', 'not a date')}]',
+              200,
+              headers: {
+                'link':
+                    '<https://gitlab.com$base/issues/3/discussions?page=2>; rel="next"',
+              },
+            );
+          }),
+        ),
+      );
+
+      final c = await forge.issueConversation(3);
+
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, isNull);
+      expect(c.entries.length, 1);
+    });
+
     test(
       'a next link to another host is not followed or counted as a cut',
       () async {

@@ -2006,11 +2006,11 @@
   "convApproved": "Схвалено",
   "convChangesRequested": "Потрібні зміни",
   "convCommented": "Прокоментовано",
-  "convDismissed": "Відхилено",
+  "convDismissed": "Знято",
   "convApprovedBy": "Схвалили: {names}",
   "convChangesRequestedBy": "Просять змін: {names}",
   "convOutdated": "Застаріло",
-  "convResolved": "Розв'язано",
+  "convResolved": "Вирішено",
   "convTruncated": "Обговорення показано до {date}. Решту відкрийте в браузері.",
   "convTruncatedUndated": "Показано лише частину обговорення. Решту відкрийте в браузері.",
   "convRefresh": "Оновити обговорення"

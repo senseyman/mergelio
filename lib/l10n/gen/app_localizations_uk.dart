@@ -6406,7 +6406,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get convCommented => 'Прокоментовано';
 
   @override
-  String get convDismissed => 'Відхилено';
+  String get convDismissed => 'Знято';
 
   @override
   String convApprovedBy(String names) {
@@ -6422,7 +6422,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get convOutdated => 'Застаріло';
 
   @override
-  String get convResolved => 'Розв\'язано';
+  String get convResolved => 'Вирішено';
 
   @override
   String convTruncated(DateTime date) {

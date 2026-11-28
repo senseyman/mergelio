@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:mergelio/core/tokens.dart';
 import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
@@ -186,6 +187,24 @@ void main() {
   testWidgets('empty conversation says no comments yet', (tester) async {
     await _pump(tester, const Conversation());
     expect(find.text('No comments yet.'), findsOneWidget);
+  });
+
+  testWidgets('the cut note dates a UTC cutoff in local time', (tester) async {
+    // Late in the UTC day, so any zone east of UTC lands on the next date.
+    final at = DateTime.utc(2026, 11, 12, 23, 30);
+    await _pump(
+      tester,
+      Conversation(
+        entries: [ConversationEntry.comment(_comment('1', 'alice', 'Hi'))],
+        truncated: true,
+        shownUntil: at,
+      ),
+    );
+    final local = DateFormat.yMMMd('en').format(at.toLocal());
+    expect(
+      find.text('Discussion shown up to $local. Open in browser for the rest.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('truncated conversation shows the cut note', (tester) async {

@@ -3,11 +3,14 @@ import 'models.dart';
 /// Puts [entries] in reading order: oldest first, entries with no time last
 /// in the order given. With a [cutoff], keeps only entries up to and
 /// including it and marks the result truncated; entries with no time are
-/// dropped then, since where they belong is unknown.
+/// dropped then, since where they belong is unknown. With [truncated] and
+/// no [cutoff], a list stopped early but gave no time to trim to, so every
+/// entry is kept and the result is marked truncated with no date.
 Conversation assembleConversation(
   List<ConversationEntry> entries, {
   List<ReviewerVerdict> verdicts = const [],
   DateTime? cutoff,
+  bool truncated = false,
 }) {
   final indexed = [for (var i = 0; i < entries.length; i++) (i, entries[i])];
   indexed.sort((a, b) {
@@ -29,7 +32,7 @@ Conversation assembleConversation(
   return Conversation(
     entries: sorted,
     verdicts: verdicts,
-    truncated: cutoff != null,
+    truncated: truncated || cutoff != null,
     shownUntil: cutoff,
   );
 }
