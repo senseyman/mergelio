@@ -10057,6 +10057,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In {repo}, {remotes} {count, plural, one{connects} other{connect}} over ssh, which this setting does not cover: git sends ssh traffic straight to the server.'**
   String proxySshRemotes(int count, String repo, String remotes);
+
+  /// No description provided for @convTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get convTitle;
+
+  /// No description provided for @convTitleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation ({count})'**
+  String convTitleCount(int count);
+
+  /// No description provided for @convCommentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get convCommentsTitle;
+
+  /// No description provided for @convCommentsTitleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments ({count})'**
+  String convCommentsTitleCount(int count);
+
+  /// No description provided for @convEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No comments yet.'**
+  String get convEmpty;
+
+  /// No description provided for @convApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get convApproved;
+
+  /// No description provided for @convChangesRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes requested'**
+  String get convChangesRequested;
+
+  /// No description provided for @convCommented.
+  ///
+  /// In en, this message translates to:
+  /// **'Commented'**
+  String get convCommented;
+
+  /// No description provided for @convDismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismissed'**
+  String get convDismissed;
+
+  /// No description provided for @convApprovedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved: {names}'**
+  String convApprovedBy(String names);
+
+  /// No description provided for @convChangesRequestedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes requested: {names}'**
+  String convChangesRequestedBy(String names);
+
+  /// No description provided for @convOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Outdated'**
+  String get convOutdated;
+
+  /// No description provided for @convResolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolved'**
+  String get convResolved;
+
+  /// No description provided for @convTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Discussion shown up to {date}. Open in browser for the rest.'**
+  String convTruncated(DateTime date);
+
+  /// No description provided for @convRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh conversation'**
+  String get convRefresh;
 }
 
 class _AppLocalizationsDelegate

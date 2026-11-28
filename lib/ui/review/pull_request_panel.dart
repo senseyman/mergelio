@@ -109,6 +109,7 @@ class ReviewPullRequestPanel extends ConsumerWidget {
             onTap: () => setSections((
               checks: !sections.checks,
               description: sections.description,
+              conversation: sections.conversation,
             )),
           ),
           if (sections.checks)
@@ -125,6 +126,7 @@ class ReviewPullRequestPanel extends ConsumerWidget {
             onTap: () => setSections((
               checks: sections.checks,
               description: !sections.description,
+              conversation: sections.conversation,
             )),
           ),
           if (sections.description)
