@@ -6386,11 +6386,11 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get convCommentsTitle => 'Коментарі';
+  String get convCommentsTitle => 'КОМЕНТАРІ';
 
   @override
   String convCommentsTitleCount(int count) {
-    return 'Коментарі ($count)';
+    return 'КОМЕНТАРІ ($count)';
   }
 
   @override

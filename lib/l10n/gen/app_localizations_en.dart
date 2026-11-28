@@ -6266,11 +6266,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get convCommentsTitle => 'Comments';
+  String get convCommentsTitle => 'COMMENTS';
 
   @override
   String convCommentsTitleCount(int count) {
-    return 'Comments ($count)';
+    return 'COMMENTS ($count)';
   }
 
   @override

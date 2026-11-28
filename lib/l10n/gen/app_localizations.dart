@@ -10073,13 +10073,13 @@ abstract class AppLocalizations {
   /// No description provided for @convCommentsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Comments'**
+  /// **'COMMENTS'**
   String get convCommentsTitle;
 
   /// No description provided for @convCommentsTitleCount.
   ///
   /// In en, this message translates to:
-  /// **'Comments ({count})'**
+  /// **'COMMENTS ({count})'**
   String convCommentsTitleCount(int count);
 
   /// No description provided for @convEmpty.

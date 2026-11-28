@@ -6,9 +6,9 @@ import 'forge.dart';
 /// Which issue of which repository is open in the centre column.
 typedef IssueTarget = ({String repoPath, int number});
 
-/// The issue open in the centre column, or null for none. Like a review, it
-/// belongs to the repository that opened it; another tab shows its own
-/// centre column, and this comes back when that repository is active again.
+/// The issue open in the centre column, or null for none. One value for the
+/// whole app, not one per repository: switching to another tab only hides
+/// it, and opening an issue or a review anywhere replaces it.
 final issueTargetProvider = StateProvider<IssueTarget?>((_) => null);
 
 /// One issue with its description, or null when the repository no longer
