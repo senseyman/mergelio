@@ -267,11 +267,6 @@ List<ConversationEntry> parseGitlabDiscussions(Object? json) {
     }
     if (notes.isEmpty) continue;
 
-    if (discussion['individual_note'] == true) {
-      out.add(ConversationEntry.comment(comments.first));
-      continue;
-    }
-
     final first = notes.first;
     // Only resolvable threads have a state; the thread is resolved when
     // every note in it is.
@@ -281,6 +276,12 @@ List<ConversationEntry> parseGitlabDiscussions(Object? json) {
     final position = first['type'] == 'DiffNote'
         ? _obj(first['position'])
         : null;
+    // A diff note keeps its file anchor even when GitLab marks it
+    // individual; only an unanchored lone note is a plain comment.
+    if (position == null && discussion['individual_note'] == true) {
+      out.add(ConversationEntry.comment(comments.first));
+      continue;
+    }
     if (position == null) {
       out.add(
         ConversationEntry.thread(

@@ -428,6 +428,39 @@ void main() {
       expect(t.commitSha, '');
     });
 
+    test('a lone diff note marked individual is still a thread with its '
+        'file anchor', () {
+      final entries = parseGitlabDiscussions([
+        {
+          'id': 'z1',
+          'individual_note': true,
+          'notes': [
+            {
+              'id': 301,
+              'type': 'DiffNote',
+              'body': 'Nit',
+              'author': {'username': 'bob'},
+              'system': false,
+              'resolvable': true,
+              'resolved': false,
+              'position': {
+                'new_path': 'lib/c.dart',
+                'new_line': 4,
+                'head_sha': 'f00d',
+              },
+            },
+          ],
+        },
+      ]);
+      final t = entries.single as ConversationThread;
+      expect(t.id, 'z1');
+      expect(t.path, 'lib/c.dart');
+      expect(t.line, 4);
+      expect(t.side, DiffSide.right);
+      expect(t.commitSha, 'f00d');
+      expect(t.resolved, isFalse);
+    });
+
     test('a null author reads as unknown', () {
       final last = mr().last as ConversationComment;
       expect(last.comment.author.login, 'unknown');
