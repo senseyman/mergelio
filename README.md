@@ -347,7 +347,9 @@ change never needs a second window.*
   graph: its number, title, open/closed state, author, age and labels, and
   the description rendered as Markdown. One request per issue opened, and a
   refresh control to read it again. Opening a review puts an open issue away,
-  and the other way round. Read-only; comments are not shown.
+  and the other way round. Read-only. The issue's comments are listed under
+  the description, oldest first, and the refresh control reads them again too
+  (one more request).
 - **Create pull request…** (**Create merge request…** on GitLab) on a branch's
   right-click menu opens the forge's own new-request page for it, in your
   browser — no token needed, nothing is created until you submit it there.
@@ -366,6 +368,19 @@ change never needs a second window.*
   request's state, title and branches, the CI jobs the forge reports for the
   commit on screen, and the description rendered as Markdown, with a note
   when the request has been pushed to or retargeted since you opened it.
+  A third collapsible section, **Conversation**, follows the description:
+  the comments, each submitted review with its verdict (approved, changes
+  requested, commented or dismissed), and the inline review threads with
+  their file and line (or range), the quoted lines of code on GitHub,
+  "Outdated" and "Resolved" markers and the replies, oldest first. Its
+  summary line names who approved and who asked for changes
+  (GitLab has approvals only, no "changes requested"); GitLab's system
+  entries, such as pushes and label changes, are left out. It is read once
+  per opened review, so collapsing it, reopening it or switching tabs
+  reuses the answer; its own refresh button reads it again, and a section
+  you keep closed is never read. A discussion too long to read in full
+  (more than five pages of any one list) is shown up to a date, with a note to
+  open the rest in the browser.
   Read-only, like everything else here.
 - Preferences → Credentials lists your **forge accounts**, as many as you
   need: **Add account…** asks for GitHub or GitLab, then either the public
@@ -386,8 +401,9 @@ change never needs a second window.*
   way the token is never logged and never appears in an error message.
   Without a token the section still works, just against the forge's lower
   unauthenticated rate limit — on github.com that is 60 requests an hour, and
-  opening one repository costs about 23 of them; a self-hosted server applies
-  its own limits.
+  opening one repository costs about 23 of them, and opening a request's
+  conversation about 3 more (2 on GitLab; an issue's comments cost 1); a
+  self-hosted server applies its own limits.
 - **Desktop notifications** (Preferences → Notifications), all off by
   default: a long fetch, pull, push or clone finishing, a CI run passing or
   failing, and a pull/merge request being opened, merged or closed. They only
@@ -397,9 +413,9 @@ change never needs a second window.*
   override the global switches under Preferences → Repository. Clicking a
   notification brings up that repository's tab and, for a request, opens it
   in the review.
-- Nothing is ever written to the forge: no pull request is created, merged
-  or commented on from the app. The only writes are local — the branch a
-  checkout creates — and your token in the credential helper.
+- Nothing is ever written to the forge: no pull request is created, merged,
+  commented on or approved from the app. The only writes are local — the
+  branch a checkout creates — and your token in the credential helper.
 
 ### Merge tool
 
