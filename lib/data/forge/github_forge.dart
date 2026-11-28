@@ -94,17 +94,22 @@ class GitHubForge implements Forge {
   /// with entries that are dropped on the way out — the issues endpoint
   /// includes pull requests — and counting those would end the list short.
   ///
+  /// The result's `cut` is true only when paging ended because [maxPages] was
+  /// reached while the last response still linked to a further page. Ending
+  /// on [limit] is not a cut: the caller asked for no more than it got.
+  ///
   /// This repeats fetchWithCache rather than calling it because paging needs
   /// the response headers to find the next link, and fetchWithCache returns
   /// only a body. Collapsing the two would mean leaking headers out of it for
   /// one caller.
-  Future<List<Object?>> _readList(
+  Future<({List<Object?> items, bool cut})> _readList(
     Uri url, {
     required int limit,
     required int Function(List<Object?>) usableCount,
   }) async {
     final items = <Object?>[];
     Uri? next = url;
+    var cut = false;
     for (var page = 0; page < maxPages && next != null; page++) {
       final response = await _http.get(next, ifNoneMatch: _cache.etagFor(next));
       final String body;
@@ -122,13 +127,16 @@ class GitHubForge implements Forge {
       if (decoded is List) items.addAll(decoded);
       if (usableCount(items) >= limit) break;
       next = nextPageUrl(response.headers['link'], requestedFrom: next);
+      // The last page the loop may fetch: a link still present means rows
+      // were left behind, which no request count can reveal.
+      if (page == maxPages - 1 && next != null) cut = true;
     }
-    return items;
+    return (items: items, cut: cut);
   }
 
   @override
   Future<List<PullRequest>> pullRequests({int limit = 50}) async {
-    final items = await _readList(
+    final items = (await _readList(
       _repoUrl('/pulls', {
         'state': 'open',
         'sort': 'updated',
@@ -136,7 +144,7 @@ class GitHubForge implements Forge {
       }, limit),
       limit: limit,
       usableCount: (items) => parsePullRequests(items).length,
-    );
+    )).items;
     return parsePullRequests(items).take(limit).toList(growable: false);
   }
 
@@ -145,7 +153,7 @@ class GitHubForge implements Forge {
     String branch, {
     int limit = 50,
   }) async {
-    final items = await _readList(
+    final items = (await _readList(
       _repoUrl('/pulls', {
         'state': 'open',
         // The head filter is owner-qualified. Without the owner prefix GitHub
@@ -154,7 +162,7 @@ class GitHubForge implements Forge {
       }, limit),
       limit: limit,
       usableCount: (items) => parsePullRequests(items).length,
-    );
+    )).items;
     return parsePullRequests(items).take(limit).toList(growable: false);
   }
 
@@ -218,7 +226,7 @@ class GitHubForge implements Forge {
   Future<List<Issue>> issues({int limit = 50}) async {
     final List<Object?> items;
     try {
-      items = await _readList(
+      items = (await _readList(
         _repoUrl('/issues', {
           'state': 'open',
           'sort': 'updated',
@@ -226,7 +234,7 @@ class GitHubForge implements Forge {
         }, limit),
         limit: limit,
         usableCount: (items) => parseIssues(items).length,
-      );
+      )).items;
     } on ForgeServerFault catch (e) {
       // A repository can switch its issue tracker off, and forks and mirrors
       // often have. GitHub answers 410 Gone for the endpoint then. Nothing is

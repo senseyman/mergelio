@@ -91,13 +91,18 @@ class GitlabForge implements Forge {
 
   /// Reads pages until [limit] usable rows are in hand or [maxPages] is
   /// reached, concatenating the decoded lists.
-  Future<List<Object?>> _readList(
+  ///
+  /// The result's `cut` is true only when paging ended because [maxPages] was
+  /// reached while the last response still linked to a further page. Ending
+  /// on [limit] is not a cut: the caller asked for no more than it got.
+  Future<({List<Object?> items, bool cut})> _readList(
     Uri url, {
     required int limit,
     required int Function(List<Object?>) usableCount,
   }) async {
     final items = <Object?>[];
     Uri? next = url;
+    var cut = false;
     for (var page = 0; page < maxPages && next != null; page++) {
       final response = await _http.get(next, ifNoneMatch: _cache.etagFor(next));
       final String body;
@@ -115,8 +120,11 @@ class GitlabForge implements Forge {
       if (decoded is List) items.addAll(decoded);
       if (usableCount(items) >= limit) break;
       next = nextPageUrl(response.headers['link'], requestedFrom: next);
+      // The last page the loop may fetch: a link still present means rows
+      // were left behind, which no request count can reveal.
+      if (page == maxPages - 1 && next != null) cut = true;
     }
-    return items;
+    return (items: items, cut: cut);
   }
 
   Uri _mergeRequestsUrl(Map<String, String> query, int limit) => _projectUrl(
@@ -127,11 +135,11 @@ class GitlabForge implements Forge {
 
   @override
   Future<List<PullRequest>> pullRequests({int limit = 50}) async {
-    final items = await _readList(
+    final items = (await _readList(
       _mergeRequestsUrl(const {}, limit),
       limit: limit,
       usableCount: (items) => parseMergeRequests(items).length,
-    );
+    )).items;
     return parseMergeRequests(items).take(limit).toList(growable: false);
   }
 
@@ -140,11 +148,11 @@ class GitlabForge implements Forge {
     String branch, {
     int limit = 50,
   }) async {
-    final items = await _readList(
+    final items = (await _readList(
       _mergeRequestsUrl({'source_branch': branch}, limit),
       limit: limit,
       usableCount: (items) => parseMergeRequests(items).length,
-    );
+    )).items;
     return parseMergeRequests(items).take(limit).toList(growable: false);
   }
 
@@ -212,7 +220,7 @@ class GitlabForge implements Forge {
   Future<List<Issue>> issues({int limit = 50}) async {
     final List<Object?> items;
     try {
-      items = await _readList(
+      items = (await _readList(
         _projectUrl('/issues', {
           'state': 'opened',
           'order_by': 'updated_at',
@@ -220,7 +228,7 @@ class GitlabForge implements Forge {
         }, limit),
         limit: limit,
         usableCount: (items) => parseGitlabIssues(items).length,
-      );
+      )).items;
     } on ForgeNotVisible {
       // A project can switch its issue tracker off, and GitLab answers 403
       // or 404 for the endpoint then. It answers the same way for a project
