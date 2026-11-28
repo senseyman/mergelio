@@ -261,4 +261,12 @@ class GitlabForge implements Forge {
     }
     return detail;
   }
+
+  @override
+  Future<Conversation> pullRequestConversation(int number) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Conversation> issueConversation(int number) =>
+      throw UnimplementedError();
 }

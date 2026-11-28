@@ -34,6 +34,31 @@ class FakeForge implements Forge {
   /// [ForgeNotVisible].
   final Map<int, IssueDetail> issueDetails;
 
+  /// Conversations by number, used for both pull requests and issues. A
+  /// number with no entry answers [ForgeNotVisible].
+  final Map<int, Conversation> conversations;
+
+  /// Not final, so a test can make one conversation read fail and the next
+  /// succeed.
+  ForgeError? conversationError;
+  int conversationCalls = 0;
+
+  Future<Conversation> _conversation(int number) async {
+    conversationCalls++;
+    final error = conversationError;
+    if (error != null) throw error;
+    final c = conversations[number];
+    if (c == null) throw const ForgeNotVisible();
+    return c;
+  }
+
+  @override
+  Future<Conversation> pullRequestConversation(int number) =>
+      _conversation(number);
+
+  @override
+  Future<Conversation> issueConversation(int number) => _conversation(number);
+
   /// Not final, so a test can make one issue read fail and the next succeed.
   ForgeError? issueError;
   int issueCalls = 0;
@@ -70,6 +95,7 @@ class FakeForge implements Forge {
     this.details = const {},
     this.issueDetails = const {},
     this.issueError,
+    this.conversations = const {},
     Map<String, ChecksSummary>? checksBySha,
   }) : checksBySha = checksBySha ?? {},
        pullRequestsResult = pullRequests,

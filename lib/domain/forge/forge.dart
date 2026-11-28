@@ -45,6 +45,16 @@ abstract class Forge {
   /// number names a pull request rather than an issue.
   Future<IssueDetail> issue(int number);
 
+  /// Everything said on pull request [number]: comments, reviews and diff
+  /// threads, oldest first. Throws [ArgumentError] for `number < 1`
+  /// synchronously, before any request, and [ForgeError] otherwise.
+  Future<Conversation> pullRequestConversation(int number);
+
+  /// Everything said on issue [number], oldest first. Throws [ArgumentError]
+  /// for `number < 1` synchronously, before any request, and [ForgeError]
+  /// otherwise.
+  Future<Conversation> issueConversation(int number);
+
   /// The branch this repository treats as its trunk, or null when the forge
   /// did not say — because the repository is not visible, or answered
   /// without naming one.
