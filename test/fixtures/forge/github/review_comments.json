@@ -1,0 +1,5 @@
+[
+  {"id": 10, "user": {"login": "alice", "avatar_url": "https://a/1.png"}, "created_at": "2026-11-04T10:00:00Z", "body": "root", "path": "lib/a.dart", "line": 12, "original_line": 12, "start_line": 10, "original_start_line": 10, "side": "RIGHT", "commit_id": "abc", "original_commit_id": "abc", "diff_hunk": "@@ -1,6 +1,6 @@\n l1\n l2\n l3\n l4\n l5"},
+  {"id": 11, "user": {"login": "bob"}, "created_at": "2026-11-04T11:00:00Z", "body": "r1", "path": "lib/a.dart", "line": 12, "side": "RIGHT", "commit_id": "abc", "in_reply_to_id": 10, "diff_hunk": "@@ x @@"},
+  {"id": 12, "user": {"login": "alice"}, "created_at": "2026-11-04T12:00:00Z", "body": "r2", "path": "lib/a.dart", "line": 12, "side": "RIGHT", "commit_id": "abc", "in_reply_to_id": 10, "diff_hunk": "@@ x @@"}
+]

@@ -583,4 +583,122 @@ void main() {
       );
     });
   });
+
+  group('GitHub conversation', () {
+    test('issue comments parse id, author, time and body', () {
+      final out = parseGithubIssueComments(fixture('issue_comments.json'));
+      expect(out, hasLength(2));
+      final c = (out.first as ConversationComment).comment;
+      expect(c.id, '101');
+      expect(c.author.login, 'alice');
+      expect(c.createdAt, DateTime.utc(2026, 11, 1, 10));
+      expect(c.body, 'First!');
+    });
+
+    test('a null user reads as unknown', () {
+      final c =
+          parseGithubIssueComments(fixture('issue_comments.json'))[1]
+              as ConversationComment;
+      expect(c.comment.author.login, 'unknown');
+      final r = parseGithubReviews([
+        {'id': 1, 'user': null, 'state': 'APPROVED'},
+      ]);
+      expect(r.single.author.login, 'unknown');
+      final t = parseGithubReviewThreads([
+        {'id': 1, 'user': null, 'path': 'a'},
+      ]);
+      expect(t.single.comments.single.author.login, 'unknown');
+    });
+
+    test('reviews map states and skip pending', () {
+      final out = parseGithubReviews(fixture('reviews.json'));
+      expect(out.map((r) => r.id), ['1', '2', '4', '5', '6']);
+      expect(out.map((r) => r.verdict), [
+        ReviewVerdict.approved,
+        ReviewVerdict.changesRequested,
+        ReviewVerdict.commented,
+        ReviewVerdict.dismissed,
+        ReviewVerdict.unknown,
+      ]);
+      expect(out.first.submittedAt, DateTime.utc(2026, 11, 3, 10));
+    });
+
+    test('an empty commented review is not shown; one with a body is', () {
+      final out = parseGithubReviews(fixture('reviews.json'));
+      expect(isShownReview(out[2]), isFalse);
+      expect(isShownReview(out[0]), isTrue);
+      expect(
+        isShownReview(
+          const ConversationEntry.review(
+            id: '9',
+            author: ForgeUser(login: 'x'),
+            verdict: ReviewVerdict.commented,
+            body: 'hi',
+          ) as ConversationReview,
+        ),
+        isTrue,
+      );
+    });
+
+    test('review comments group into threads by their root', () {
+      final out = parseGithubReviewThreads(fixture('review_comments.json'));
+      expect(out, hasLength(1));
+      expect(out.single.id, '10');
+      expect(out.single.comments.map((c) => c.id), ['10', '11', '12']);
+    });
+
+    test('a reply whose root is missing becomes its own thread', () {
+      final out = parseGithubReviewThreads([
+        {
+          'id': 20,
+          'in_reply_to_id': 99,
+          'path': 'a',
+          'user': {'login': 'x'},
+        },
+      ]);
+      expect(out.single.id, '20');
+    });
+
+    test('thread carries path, line range, side, commit and the last four '
+        'hunk lines', () {
+      final t = parseGithubReviewThreads(fixture('review_comments.json'))
+          .single;
+      expect(t.path, 'lib/a.dart');
+      expect(t.line, 12);
+      expect(t.startLine, 10);
+      expect(t.side, DiffSide.right);
+      expect(t.commitSha, 'abc');
+      expect(t.outdated, isFalse);
+      expect(t.resolved, isNull);
+      expect(t.excerpt, ' l2\n l3\n l4\n l5');
+    });
+
+    test('a thread whose line is gone is outdated and falls back to '
+        'original_line', () {
+      final t = parseGithubReviewThreads([
+        {
+          'id': 1,
+          'path': 'a',
+          'line': null,
+          'original_line': 7,
+          'original_start_line': 5,
+          'original_commit_id': 'old',
+          'side': 'LEFT',
+          'diff_hunk': 'a\nb',
+        },
+      ]).single;
+      expect(t.outdated, isTrue);
+      expect(t.line, 7);
+      expect(t.startLine, 5);
+      expect(t.commitSha, 'old');
+      expect(t.side, DiffSide.left);
+      expect(t.excerpt, 'a\nb');
+    });
+
+    test('non-list input parses as empty', () {
+      expect(parseGithubIssueComments({'a': 1}), isEmpty);
+      expect(parseGithubReviews(null), isEmpty);
+      expect(parseGithubReviewThreads('x'), isEmpty);
+    });
+  });
 }

@@ -267,3 +267,127 @@ List<Issue> parseIssues(Object? json) {
   }
   return List.unmodifiable(out);
 }
+
+/// GitHub ids are JSON numbers; the models carry them as decimal strings.
+String? _id(Object? value) => _int(value)?.toString();
+
+ForgeComment? _comment(Map<String, Object?> json) {
+  final id = _id(json['id']);
+  if (id == null) return null;
+  return ForgeComment(
+    id: id,
+    author: _user(json['user']),
+    createdAt: _time(json['created_at']),
+    body: json['body'] is String ? json['body'] as String : '',
+  );
+}
+
+/// Plain comments on a pull request or issue. Entries without an id are
+/// skipped.
+List<ConversationEntry> parseGithubIssueComments(Object? json) {
+  if (json is! List) return const [];
+  final out = <ConversationEntry>[];
+  for (final item in json) {
+    final obj = _obj(item);
+    if (obj == null) continue;
+    final comment = _comment(obj);
+    if (comment != null) out.add(ConversationEntry.comment(comment));
+  }
+  return List.unmodifiable(out);
+}
+
+ReviewVerdict _verdict(Object? state) => switch (state) {
+  'APPROVED' => ReviewVerdict.approved,
+  'CHANGES_REQUESTED' => ReviewVerdict.changesRequested,
+  'COMMENTED' => ReviewVerdict.commented,
+  'DISMISSED' => ReviewVerdict.dismissed,
+  _ => ReviewVerdict.unknown,
+};
+
+/// Submitted reviews, every verdict included (verdicts are derived from the
+/// full set). Pending reviews belong to their author alone and are skipped.
+List<ConversationReview> parseGithubReviews(Object? json) {
+  if (json is! List) return const [];
+  final out = <ConversationReview>[];
+  for (final item in json) {
+    final obj = _obj(item);
+    if (obj == null) continue;
+    final id = _id(obj['id']);
+    if (id == null || obj['state'] == 'PENDING') continue;
+    out.add(
+      ConversationEntry.review(
+        id: id,
+        author: _user(obj['user']),
+        submittedAt: _time(obj['submitted_at']),
+        verdict: _verdict(obj['state']),
+        body: obj['body'] is String ? obj['body'] as String : '',
+      ) as ConversationReview,
+    );
+  }
+  return List.unmodifiable(out);
+}
+
+/// Whether a review earns a row of its own: a bare "commented" review is only
+/// the envelope for its inline threads.
+bool isShownReview(ConversationReview r) =>
+    !(r.verdict == ReviewVerdict.commented && r.body.trim().isEmpty);
+
+String _lastLines(Object? hunk, int count) {
+  if (hunk is! String || hunk.isEmpty) return '';
+  final lines = hunk.split('\n');
+  return lines.skip(lines.length > count ? lines.length - count : 0).join('\n');
+}
+
+DiffSide? _side(Object? value) => switch (value) {
+  'LEFT' => DiffSide.left,
+  'RIGHT' => DiffSide.right,
+  _ => null,
+};
+
+/// Inline review comments grouped into threads by their root comment. A reply
+/// whose root is absent becomes a thread of its own.
+List<ConversationThread> parseGithubReviewThreads(Object? json) {
+  if (json is! List) return const [];
+  final parsed = <({Map<String, Object?> raw, ForgeComment comment})>[];
+  for (final item in json) {
+    final obj = _obj(item);
+    if (obj == null) continue;
+    final comment = _comment(obj);
+    if (comment != null) parsed.add((raw: obj, comment: comment));
+  }
+  final ids = {for (final p in parsed) p.comment.id};
+  final roots = <String>[];
+  final members = <String, List<ForgeComment>>{};
+  final rootRaw = <String, Map<String, Object?>>{};
+  for (final p in parsed) {
+    final parent = _id(p.raw['in_reply_to_id']);
+    final key = parent != null && ids.contains(parent) ? parent : p.comment.id;
+    if (!members.containsKey(key)) {
+      roots.add(key);
+      members[key] = [];
+    }
+    members[key]!.add(p.comment);
+    if (key == p.comment.id) rootRaw[key] = p.raw;
+  }
+  final out = <ConversationThread>[];
+  for (final key in roots) {
+    final raw =
+        rootRaw[key] ?? parsed.firstWhere((p) => p.comment.id == key).raw;
+    final line = _int(raw['line']);
+    out.add(
+      ConversationThread(
+        id: key,
+        path: _str(raw['path']) ?? '',
+        line: line ?? _int(raw['original_line']),
+        startLine: _int(raw['start_line']) ?? _int(raw['original_start_line']),
+        excerpt: _lastLines(raw['diff_hunk'], 4),
+        commitSha:
+            _str(raw['commit_id']) ?? _str(raw['original_commit_id']) ?? '',
+        side: _side(raw['side']),
+        outdated: line == null,
+        comments: List.unmodifiable(members[key]!),
+      ),
+    );
+  }
+  return List.unmodifiable(out);
+}
