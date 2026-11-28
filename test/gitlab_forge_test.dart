@@ -501,5 +501,39 @@ void main() {
       expect(c.shownUntil, DateTime.utc(2026, 9, 2));
       expect(c.entries.length, 2);
     });
+
+    test(
+      'a next link to another host is not followed or counted as a cut',
+      () async {
+        final hosts = <String>[];
+        final forge = GitlabForge(
+          host: _host,
+          maxPages: 10,
+          http: ForgeHttp(
+            kind: ForgeKind.gitlab,
+            client: MockClient((req) async {
+              hosts.add(req.url.host);
+              if (req.url.path.endsWith('/approvals')) {
+                return http.Response('{"approved_by":[]}', 200);
+              }
+              return http.Response(
+                '[${note('a', '2026-09-01T00:00:00Z')}]',
+                200,
+                headers: {
+                  'link': '<https://evil.example/api/v4/projects/o%2Fr/merge_requests/1/discussions?page=2>; rel="next"',
+                },
+              );
+            }),
+          ),
+        );
+
+        final c = await forge.pullRequestConversation(1);
+
+        expect(hosts, isNot(contains('evil.example')));
+        expect(c.truncated, isFalse);
+        expect(c.shownUntil, isNull);
+        expect(c.entries.length, 1);
+      },
+    );
   });
 }
