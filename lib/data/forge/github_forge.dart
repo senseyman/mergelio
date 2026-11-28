@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
@@ -273,10 +274,90 @@ class GitHubForge implements Forge {
   }
 
   @override
-  Future<Conversation> pullRequestConversation(int number) =>
-      throw UnimplementedError();
+  Future<Conversation> pullRequestConversation(int number) {
+    // Thrown rather than returned as a failed future, like issue(): a bad
+    // number is a caller's bug and never a request.
+    if (number < 1) {
+      throw ArgumentError.value(number, 'number', 'must be positive');
+    }
+    return _readPullRequestConversation(number);
+  }
 
   @override
-  Future<Conversation> issueConversation(int number) =>
-      throw UnimplementedError();
+  Future<Conversation> issueConversation(int number) {
+    if (number < 1) {
+      throw ArgumentError.value(number, 'number', 'must be positive');
+    }
+    return _readIssueConversation(number);
+  }
+
+  /// Reads a whole conversation list. Paging is bounded only by [maxPages];
+  /// the row limit is effectively unlimited because every comment matters.
+  Future<({List<Object?> items, bool cut})> _readConversationList(
+    String path,
+  ) => _readList(
+    _repoUrl(path),
+    limit: 1 << 30,
+    usableCount: (items) => items.length,
+  );
+
+  /// Where a list that stopped early leaves the timeline: nothing after its
+  /// newest parsed entry can be trusted to be complete.
+  DateTime? _cutTime(bool cut, List<ConversationEntry> entries) =>
+      cut ? latestTime(entries) : null;
+
+  /// The earliest of the given cutoffs, or null when no list was cut.
+  DateTime? _earliest(Iterable<DateTime?> times, Iterable<bool> cuts) {
+    DateTime? best;
+    var anyCut = false;
+    for (final c in cuts) {
+      anyCut = anyCut || c;
+    }
+    if (!anyCut) return null;
+    for (final t in times) {
+      if (t != null && (best == null || t.isBefore(best))) best = t;
+    }
+    return best;
+  }
+
+  Future<Conversation> _readIssueConversation(int number) async {
+    final list = await _readConversationList('/issues/$number/comments');
+    final entries = parseGithubIssueComments(list.items);
+    return assembleConversation(
+      entries,
+      cutoff: _earliest([_cutTime(list.cut, entries)], [list.cut]),
+    );
+  }
+
+  Future<Conversation> _readPullRequestConversation(int number) async {
+    final lists = await Future.wait([
+      _readConversationList('/issues/$number/comments'),
+      _readConversationList('/pulls/$number/reviews'),
+      _readConversationList('/pulls/$number/comments'),
+    ]);
+    final comments = parseGithubIssueComments(lists[0].items);
+    final reviews = parseGithubReviews(lists[1].items);
+    final threads = parseGithubReviewThreads(lists[2].items);
+    final shown = reviews.where(isShownReview).toList();
+    final cutoff = _earliest(
+      [
+        _cutTime(lists[0].cut, comments),
+        _cutTime(lists[1].cut, reviews),
+        _cutTime(lists[2].cut, threads),
+      ],
+      [lists[0].cut, lists[1].cut, lists[2].cut],
+    );
+    // A review after the cutoff is not on screen, so it must not decide a
+    // verdict either; one with no time cannot be placed, so it is left out.
+    final standing = cutoff == null
+        ? reviews
+        : reviews.where(
+            (r) => r.submittedAt != null && !r.submittedAt!.isAfter(cutoff),
+          );
+    return assembleConversation(
+      [...comments, ...shown, ...threads],
+      verdicts: standingVerdicts(standing),
+      cutoff: cutoff,
+    );
+  }
 }
