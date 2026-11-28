@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
@@ -271,10 +272,74 @@ class GitlabForge implements Forge {
   }
 
   @override
-  Future<Conversation> pullRequestConversation(int number) =>
-      throw UnimplementedError();
+  Future<Conversation> pullRequestConversation(int number) {
+    // Thrown rather than returned as a failed future, like pullRequest(): a
+    // bad number is a caller's bug and never a request.
+    if (number < 1) {
+      throw ArgumentError.value(number, 'number', 'must be positive');
+    }
+    return _readMergeRequestConversation(number);
+  }
 
   @override
-  Future<Conversation> issueConversation(int number) =>
-      throw UnimplementedError();
+  Future<Conversation> issueConversation(int number) {
+    if (number < 1) {
+      throw ArgumentError.value(number, 'number', 'must be positive');
+    }
+    return _readIssueConversation(number);
+  }
+
+  /// Reads every discussion page up to [maxPages]; the row limit is
+  /// effectively unlimited because every comment matters.
+  Future<({List<Object?> items, bool cut})> _readDiscussions(String path) =>
+      _readList(
+        _projectUrl(path),
+        limit: 1 << 30,
+        usableCount: (items) => items.length,
+      );
+
+  /// Where a list that stopped early leaves the timeline: nothing after its
+  /// newest parsed entry can be trusted to be complete. A cut list with no
+  /// timed entry yields no cutoff and so is not trimmed.
+  DateTime? _cutTime(bool cut, List<ConversationEntry> entries) =>
+      cut ? latestTime(entries) : null;
+
+  Future<Conversation> _readIssueConversation(int number) async {
+    // Addressed by iid, the number a person sees.
+    final list = await _readDiscussions('/issues/$number/discussions');
+    final entries = parseGitlabDiscussions(list.items);
+    return assembleConversation(entries, cutoff: _cutTime(list.cut, entries));
+  }
+
+  Future<Conversation> _readMergeRequestConversation(int number) async {
+    final results = await Future.wait<Object>([
+      _readDiscussions('/merge_requests/$number/discussions'),
+      _readApprovals(number),
+    ]);
+    final list = results[0] as ({List<Object?> items, bool cut});
+    final verdicts = results[1] as List<ReviewerVerdict>;
+    final entries = parseGitlabDiscussions(list.items);
+    // Approvals carry no timestamp, so a truncated conversation cannot trim
+    // them to its cutoff; they are shown as the current standing.
+    return assembleConversation(
+      entries,
+      verdicts: verdicts,
+      cutoff: _cutTime(list.cut, entries),
+    );
+  }
+
+  /// Approvals are best-effort: a project that hides them from this account
+  /// still has a readable discussion.
+  Future<List<ReviewerVerdict>> _readApprovals(int number) async {
+    try {
+      final body = await fetchWithCache(
+        _http,
+        _cache,
+        _projectUrl('/merge_requests/$number/approvals'),
+      );
+      return parseGitlabApprovals(_decode(body));
+    } on ForgeNotVisible {
+      return const [];
+    }
+  }
 }
