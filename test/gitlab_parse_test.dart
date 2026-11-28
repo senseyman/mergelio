@@ -365,4 +365,96 @@ void main() {
       expect(() => issues.add(issues.first), throwsUnsupportedError);
     });
   });
+
+  group('GitLab conversation', () {
+    List<ConversationEntry> mr() =>
+        parseGitlabDiscussions(fixture('mr_discussions.json'));
+    ConversationThread thread(String id) =>
+        mr().whereType<ConversationThread>().firstWhere((t) => t.id == id);
+
+    test('individual notes become comments', () {
+      final first = mr().first as ConversationComment;
+      expect(first.comment.id, '101');
+      expect(first.comment.author.login, 'ada');
+      expect(first.comment.body, 'Looks good overall');
+      expect(first.comment.createdAt, DateTime.utc(2026, 9, 20, 10));
+      final issue = parseGitlabDiscussions(fixture('issue_discussions.json'));
+      expect(issue, hasLength(1));
+      expect((issue.single as ConversationComment).comment.body, 'Reproduced');
+    });
+
+    test('system notes are dropped, and a discussion of only system notes '
+        'disappears', () {
+      expect(
+        mr().whereType<ConversationComment>().map((c) => c.comment.id),
+        isNot(contains('102')),
+      );
+      expect(thread('a5').comments.map((c) => c.id), ['106', '107']);
+      expect(mr(), hasLength(5));
+    });
+
+    test('a diff discussion becomes a thread with path, line, range, side '
+        'and sha', () {
+      final t = thread('a3');
+      expect(t.path, 'lib/a.dart');
+      expect(t.line, 12);
+      expect(t.startLine, 10);
+      expect(t.side, DiffSide.right);
+      expect(t.commitSha, 'deadbeef');
+      expect(t.outdated, isFalse);
+      expect(t.comments.map((c) => c.id), ['103', '104']);
+    });
+
+    test('a deleted line reads the old side', () {
+      final t = thread('a4');
+      expect(t.path, 'lib/b.dart');
+      expect(t.line, 7);
+      expect(t.side, DiffSide.left);
+      expect(t.startLine, isNull);
+    });
+
+    test("resolved is the whole thread's state when resolvable, null "
+        'otherwise', () {
+      expect(thread('a3').resolved, isTrue);
+      expect(thread('a5').resolved, isFalse);
+      expect(thread('a4').resolved, isNull);
+    });
+
+    test('a threaded general discussion is a thread with no path', () {
+      final t = thread('a5');
+      expect(t.path, '');
+      expect(t.line, isNull);
+      expect(t.side, isNull);
+      expect(t.commitSha, '');
+    });
+
+    test('a null author reads as unknown', () {
+      final last = mr().last as ConversationComment;
+      expect(last.comment.author.login, 'unknown');
+    });
+
+    test('malformed input yields nothing instead of throwing', () {
+      expect(parseGitlabDiscussions(null), isEmpty);
+      expect(parseGitlabDiscussions({'a': 1}), isEmpty);
+      expect(
+        parseGitlabDiscussions([
+          1,
+          'x',
+          {'id': 'q', 'notes': 3},
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('approvals list approvers as approved, sorted by username', () {
+      final v = parseGitlabApprovals(fixture('approvals.json'));
+      expect(v.map((e) => e.reviewer.login), ['ada', 'zed']);
+      expect(v.every((e) => e.verdict == ReviewVerdict.approved), isTrue);
+    });
+
+    test('approvals without approved_by is empty', () {
+      expect(parseGitlabApprovals({'approved': false}), isEmpty);
+      expect(parseGitlabApprovals(null), isEmpty);
+    });
+  });
 }
