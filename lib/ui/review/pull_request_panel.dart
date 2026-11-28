@@ -9,6 +9,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../state/feedback.dart';
 import '../../state/forge.dart';
 import '../../state/review.dart';
+import '../common/forge_conversation.dart';
 import '../common/markdown_view.dart';
 import '../workspace/forge_presentation.dart';
 
@@ -145,10 +146,78 @@ class ReviewPullRequestPanel extends ConsumerWidget {
               // A failed or pending read already says so in the heading.
               _ => const SizedBox.shrink(),
             },
+          ..._conversation(ref, l, sectionsKey, sections, setSections, server),
         ],
         Divider(height: 1, color: t.border),
       ],
     );
+  }
+
+  /// The conversation's toggle and, while open, its body. Read only while
+  /// the section is open, so a review that never shows it costs no request;
+  /// the provider keeps its answer when the section closes, so reopening
+  /// shows it again without asking the forge.
+  List<Widget> _conversation(
+    WidgetRef ref,
+    AppLocalizations l,
+    PullRequestKey key,
+    ReviewPullRequestSections sections,
+    void Function(ReviewPullRequestSections) setSections,
+    ForgeServer server,
+  ) {
+    final open = sections.conversation;
+    final provider = pullRequestConversationProvider(key);
+    // Closed, an answer already held still names the count; reading one that
+    // is not held would start the request the closed section is avoiding.
+    final AsyncValue<Conversation?> conversation = open
+        ? ref.watch(provider)
+        : ref.exists(provider)
+        ? ref.read(provider)
+        : const AsyncLoading();
+    return [
+      _Toggle(
+        // A count only once the forge has answered, as for CI.
+        label: switch (conversation.valueOrNull) {
+          final c? => l.convTitleCount(c.entries.length),
+          null => l.convTitle,
+        }.toUpperCase(),
+        open: open,
+        onTap: () => setSections((
+          checks: sections.checks,
+          description: sections.description,
+          conversation: !open,
+        )),
+        // Offered only while the section shows, so refreshing never asks
+        // the forge for something nobody is looking at.
+        trailing: open
+            ? IconButton(
+                iconSize: 15,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 26,
+                  height: 26,
+                ),
+                tooltip: l.convRefresh,
+                icon: const Icon(Icons.refresh),
+                onPressed: () => ref.invalidate(provider),
+              )
+            : null,
+      ),
+      if (open)
+        conversation.when(
+          // A refresh keeps the last answer on screen until the new one
+          // lands.
+          skipLoadingOnRefresh: true,
+          loading: () => const _Spinner(),
+          error: (e, _) => _Note(forgePanelMessage(e, l, server)),
+          data: (c) => c == null
+              ? const SizedBox.shrink()
+              : ForgeConversationList(
+                  conversation: c,
+                  padding: const EdgeInsets.fromLTRB(28, 2, 14, 8),
+                ),
+        ),
+    ];
   }
 
   Future<void> _open(
@@ -340,14 +409,23 @@ class _Toggle extends StatelessWidget {
   final String label;
   final bool open;
   final VoidCallback onTap;
-  const _Toggle({required this.label, required this.open, required this.onTap});
+
+  /// Shown at the end of the row, outside the toggle itself so its own tap
+  /// and its own semantics stay separate from the section's.
+  final Widget? trailing;
+  const _Toggle({
+    required this.label,
+    required this.open,
+    required this.onTap,
+    this.trailing,
+  });
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     // Merged rather than replaced, so the ink well's own focus and tap stay
     // on the one node the label and state are announced from.
-    return MergeSemantics(
+    final toggle = MergeSemantics(
       child: Semantics(
         button: true,
         toggled: open,
@@ -380,6 +458,14 @@ class _Toggle extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final trailing = this.trailing;
+    if (trailing == null) return toggle;
+    return Row(
+      children: [
+        Expanded(child: toggle),
+        Padding(padding: const EdgeInsets.only(right: 8), child: trailing),
+      ],
     );
   }
 }
