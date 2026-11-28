@@ -56,7 +56,8 @@ class ForgeConversationList extends StatelessWidget {
                 ConversationThread() => _Thread(entry),
               },
             ),
-          if (conversation.truncated && shownUntil != null)
+          // A cut is always said, dated when the forge gave a date.
+          if (conversation.truncated)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -64,7 +65,9 @@ class ForgeConversationList extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    l.convTruncated(shownUntil),
+                    shownUntil == null
+                        ? l.convTruncatedUndated
+                        : l.convTruncated(shownUntil),
                     style: TextStyle(color: t.textFaint, fontSize: 12),
                   ),
                 ),

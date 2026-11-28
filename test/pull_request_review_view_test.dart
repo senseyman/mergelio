@@ -471,6 +471,7 @@ void main() {
     );
 
     expect(find.text('CONVERSATION'), findsOneWidget);
+    expect(find.byTooltip('Refresh conversation'), findsNothing);
     expect(forge.conversationCalls, 0);
   });
 

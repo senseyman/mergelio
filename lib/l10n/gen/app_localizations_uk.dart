@@ -6378,11 +6378,11 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get convTitle => 'Обговорення';
+  String get convTitle => 'ОБГОВОРЕННЯ';
 
   @override
   String convTitleCount(int count) {
-    return 'Обговорення ($count)';
+    return 'ОБГОВОРЕННЯ ($count)';
   }
 
   @override
@@ -6431,6 +6431,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
     return 'Обговорення показано до $dateString. Решту відкрийте в браузері.';
   }
+
+  @override
+  String get convTruncatedUndated =>
+      'Показано лише частину обговорення. Решту відкрийте в браузері.';
 
   @override
   String get convRefresh => 'Оновити обговорення';

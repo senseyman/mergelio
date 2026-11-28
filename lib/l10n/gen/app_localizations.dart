@@ -10061,13 +10061,13 @@ abstract class AppLocalizations {
   /// No description provided for @convTitle.
   ///
   /// In en, this message translates to:
-  /// **'Conversation'**
+  /// **'CONVERSATION'**
   String get convTitle;
 
   /// No description provided for @convTitleCount.
   ///
   /// In en, this message translates to:
-  /// **'Conversation ({count})'**
+  /// **'CONVERSATION ({count})'**
   String convTitleCount(int count);
 
   /// No description provided for @convCommentsTitle.
@@ -10141,6 +10141,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Discussion shown up to {date}. Open in browser for the rest.'**
   String convTruncated(DateTime date);
+
+  /// No description provided for @convTruncatedUndated.
+  ///
+  /// In en, this message translates to:
+  /// **'Only part of the discussion is shown. Open in browser for the rest.'**
+  String get convTruncatedUndated;
 
   /// No description provided for @convRefresh.
   ///

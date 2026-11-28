@@ -3276,8 +3276,8 @@
   "@proxyForGitTooOld": {"placeholders": {"version": {"type": "String"}}},
   "proxySshRemotes": "In {repo}, {remotes} {count, plural, one{connects} other{connect}} over ssh, which this setting does not cover: git sends ssh traffic straight to the server.",
   "@proxySshRemotes": {"placeholders": {"count": {"type": "int"}, "repo": {"type": "String"}, "remotes": {"type": "String"}}},
-  "convTitle": "Conversation",
-  "convTitleCount": "Conversation ({count})",
+  "convTitle": "CONVERSATION",
+  "convTitleCount": "CONVERSATION ({count})",
   "@convTitleCount": {"placeholders": {"count": {"type": "int"}}},
   "convCommentsTitle": "Comments",
   "convCommentsTitleCount": "Comments ({count})",
@@ -3295,5 +3295,6 @@
   "convResolved": "Resolved",
   "convTruncated": "Discussion shown up to {date}. Open in browser for the rest.",
   "@convTruncated": {"placeholders": {"date": {"type": "DateTime", "format": "yMMMd"}}},
+  "convTruncatedUndated": "Only part of the discussion is shown. Open in browser for the rest.",
   "convRefresh": "Refresh conversation"
 }

@@ -6258,11 +6258,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get convTitle => 'Conversation';
+  String get convTitle => 'CONVERSATION';
 
   @override
   String convTitleCount(int count) {
-    return 'Conversation ($count)';
+    return 'CONVERSATION ($count)';
   }
 
   @override
@@ -6311,6 +6311,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
     return 'Discussion shown up to $dateString. Open in browser for the rest.';
   }
+
+  @override
+  String get convTruncatedUndated =>
+      'Only part of the discussion is shown. Open in browser for the rest.';
 
   @override
   String get convRefresh => 'Refresh conversation';

@@ -205,6 +205,24 @@ void main() {
     );
   });
 
+  testWidgets('a cut with no date still says the list is partial', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      Conversation(
+        entries: [ConversationEntry.comment(_comment('1', 'alice', 'Hi'))],
+        truncated: true,
+      ),
+    );
+    expect(
+      find.text(
+        'Only part of the discussion is shown. Open in browser for the rest.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a body with a relative image renders without throwing', (
     tester,
   ) async {

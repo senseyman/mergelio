@@ -180,7 +180,7 @@ class ReviewPullRequestPanel extends ConsumerWidget {
         label: switch (conversation.valueOrNull) {
           final c? => l.convTitleCount(c.entries.length),
           null => l.convTitle,
-        }.toUpperCase(),
+        },
         open: open,
         onTap: () => setSections((
           checks: sections.checks,
