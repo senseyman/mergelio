@@ -528,6 +528,37 @@ void main() {
       expect(c.entries.length, 1);
     });
 
+    test('a merge request whose cut discussion list has no dated note is still '
+        'reported as cut', () async {
+      final forge = GitlabForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.gitlab,
+          client: MockClient((req) async {
+            if (req.url.path.endsWith('/approvals')) {
+              return http.Response('{"approved_by": []}', 200);
+            }
+            return http.Response(
+              '[${note('a', 'not a date')}]',
+              200,
+              headers: {
+                'link':
+                    '<https://gitlab.com$base/merge_requests/3/discussions'
+                    '?page=2>; rel="next"',
+              },
+            );
+          }),
+        ),
+      );
+
+      final c = await forge.pullRequestConversation(3);
+
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, isNull);
+      expect(c.entries.length, 1);
+    });
+
     test(
       'a next link to another host is not followed or counted as a cut',
       () async {

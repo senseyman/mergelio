@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:mergelio/domain/forge/forge.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
@@ -43,8 +45,13 @@ class FakeForge implements Forge {
   ForgeError? conversationError;
   int conversationCalls = 0;
 
+  /// When set, a conversation read waits on it before answering, so a test
+  /// can act while the read is still under way.
+  Completer<void>? conversationGate;
+
   Future<Conversation> _conversation(int number) async {
     conversationCalls++;
+    await conversationGate?.future;
     final error = conversationError;
     if (error != null) throw error;
     final c = conversations[number];

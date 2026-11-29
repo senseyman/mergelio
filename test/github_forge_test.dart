@@ -694,6 +694,33 @@ void main() {
       expect(c.entries, hasLength(1));
     });
 
+    test('a pull request whose cut list has no dated entry is still reported '
+        'as cut', () async {
+      final forge = GitHubForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.github,
+          client: MockClient((req) async {
+            if (req.url.path.endsWith('/issues/7/comments')) {
+              return json('[${comment(1, 'not a date')}]', {
+                'link':
+                    '<https://api.github.com/repos/o/r/issues/7/comments'
+                    '?per_page=100&page=2>; rel="next"',
+              });
+            }
+            return json('[]');
+          }),
+        ),
+      );
+
+      final c = await forge.pullRequestConversation(7);
+
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, isNull);
+      expect(c.entries, hasLength(1));
+    });
+
     test('a review after the cutoff does not set a verdict', () async {
       final forge = GitHubForge(
         host: _host,

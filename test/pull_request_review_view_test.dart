@@ -462,6 +462,23 @@ void main() {
     expect(forge.conversationCalls, 1);
   });
 
+  testWidgets('collapsing during the first read still shows the count once '
+      'it lands', (tester) async {
+    final forge = _forge()..conversationGate = Completer<void>();
+    await _pump(tester, forge: forge, settle: false);
+    await tester.pump();
+    expect(forge.conversationCalls, 1);
+
+    await tester.tap(find.text('CONVERSATION'));
+    await tester.pump();
+    forge.conversationGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('CONVERSATION (1)'), findsOneWidget);
+    expect(find.text('Looks reasonable.'), findsNothing);
+    expect(forge.conversationCalls, 1);
+  });
+
   testWidgets('a closed conversation section is never read', (tester) async {
     final forge = _forge();
     await _pump(

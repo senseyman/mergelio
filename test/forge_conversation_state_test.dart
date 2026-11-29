@@ -165,6 +165,17 @@ void main() {
       expect(await c.read(issueConversationProvider(_issue).future), isNull);
     });
 
+    test('a read for an issue not on screen is not kept', () async {
+      final forge = FakeForge(host: _host, conversations: {7: _conversation});
+      final c = _container(forge);
+
+      await c.read(issueConversationProvider(_issue).future);
+      await _settle();
+      await c.read(issueConversationProvider(_issue).future);
+
+      expect(forge.conversationCalls, 2);
+    });
+
     test('result survives losing its last listener while the issue stays '
         'open', () async {
       final forge = FakeForge(host: _host, conversations: {7: _conversation});

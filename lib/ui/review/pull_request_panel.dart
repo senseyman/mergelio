@@ -167,12 +167,11 @@ class ReviewPullRequestPanel extends ConsumerWidget {
   ) {
     final open = sections.conversation;
     final provider = pullRequestConversationProvider(key);
-    // Closed, an answer already held still names the count; reading one that
-    // is not held would start the request the closed section is avoiding.
-    final AsyncValue<Conversation?> conversation = open
+    // Closed, a read already started is still watched, so the count appears
+    // when it lands; watching one that was never started would start the
+    // request the closed section is avoiding.
+    final AsyncValue<Conversation?> conversation = open || ref.exists(provider)
         ? ref.watch(provider)
-        : ref.exists(provider)
-        ? ref.read(provider)
         : const AsyncLoading();
     return [
       _Toggle(
