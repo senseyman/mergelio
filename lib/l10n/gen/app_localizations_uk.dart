@@ -6376,4 +6376,66 @@ class AppLocalizationsUk extends AppLocalizations {
     );
     return 'У $repo $_temp0 через ssh, на який це налаштування не поширюється: git надсилає ssh-трафік напряму на сервер.';
   }
+
+  @override
+  String get convTitle => 'ОБГОВОРЕННЯ';
+
+  @override
+  String convTitleCount(int count) {
+    return 'ОБГОВОРЕННЯ ($count)';
+  }
+
+  @override
+  String get convCommentsTitle => 'КОМЕНТАРІ';
+
+  @override
+  String convCommentsTitleCount(int count) {
+    return 'КОМЕНТАРІ ($count)';
+  }
+
+  @override
+  String get convEmpty => 'Коментарів поки немає.';
+
+  @override
+  String get convApproved => 'Схвалено';
+
+  @override
+  String get convChangesRequested => 'Потрібні зміни';
+
+  @override
+  String get convCommented => 'Прокоментовано';
+
+  @override
+  String get convDismissed => 'Знято';
+
+  @override
+  String convApprovedBy(String names) {
+    return 'Схвалили: $names';
+  }
+
+  @override
+  String convChangesRequestedBy(String names) {
+    return 'Просять змін: $names';
+  }
+
+  @override
+  String get convOutdated => 'Застаріло';
+
+  @override
+  String get convResolved => 'Вирішено';
+
+  @override
+  String convTruncated(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Обговорення показано до $dateString. Решту відкрийте в браузері.';
+  }
+
+  @override
+  String get convTruncatedUndated =>
+      'Показано лише частину обговорення. Решту відкрийте в браузері.';
+
+  @override
+  String get convRefresh => 'Оновити обговорення';
 }

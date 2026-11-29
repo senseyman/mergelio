@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
@@ -91,32 +92,53 @@ class GitlabForge implements Forge {
 
   /// Reads pages until [limit] usable rows are in hand or [maxPages] is
   /// reached, concatenating the decoded lists.
-  Future<List<Object?>> _readList(
+  ///
+  /// The result's `cut` is true when rows were left behind: paging reached
+  /// [maxPages] while the last response still linked to a further page, or a
+  /// response named a next page on a host this caller will not follow.
+  /// Ending on [limit] is not a cut: the caller asked for no more than it
+  /// got.
+  Future<({List<Object?> items, bool cut})> _readList(
     Uri url, {
     required int limit,
     required int Function(List<Object?>) usableCount,
   }) async {
     final items = <Object?>[];
     Uri? next = url;
+    var cut = false;
     for (var page = 0; page < maxPages && next != null; page++) {
       final response = await _http.get(next, ifNoneMatch: _cache.etagFor(next));
       final String body;
+      final String? link;
       if (response.notModified) {
         final cached = _cache.bodyFor(next);
         if (cached == null) {
           throw const ForgeMalformed('cache miss on a revalidated response');
         }
         body = cached;
+        // A 304 may omit the Link header; the page's own is still current,
+        // since the validator just said nothing about the page changed.
+        link = response.headers['link'] ?? _cache.linkFor(next);
       } else {
-        _cache.store(next, response.etag, response.body);
+        link = response.headers['link'];
+        _cache.store(next, response.etag, response.body, link: link);
         body = response.body;
       }
       final decoded = _decode(body);
       if (decoded is List) items.addAll(decoded);
       if (usableCount(items) >= limit) break;
-      next = nextPageUrl(response.headers['link'], requestedFrom: next);
+      final requested = next;
+      next = nextPageUrl(link, requestedFrom: requested);
+      // Rows were left behind when the last page the loop may fetch still
+      // links onward, or when the forge named a next page this caller
+      // refuses to follow — the refusal protects the token, but the rows
+      // past it are just as missing.
+      if ((page == maxPages - 1 && next != null) ||
+          (next == null && hasNextLink(link))) {
+        cut = true;
+      }
     }
-    return items;
+    return (items: items, cut: cut);
   }
 
   Uri _mergeRequestsUrl(Map<String, String> query, int limit) => _projectUrl(
@@ -127,11 +149,11 @@ class GitlabForge implements Forge {
 
   @override
   Future<List<PullRequest>> pullRequests({int limit = 50}) async {
-    final items = await _readList(
+    final items = (await _readList(
       _mergeRequestsUrl(const {}, limit),
       limit: limit,
       usableCount: (items) => parseMergeRequests(items).length,
-    );
+    )).items;
     return parseMergeRequests(items).take(limit).toList(growable: false);
   }
 
@@ -140,11 +162,11 @@ class GitlabForge implements Forge {
     String branch, {
     int limit = 50,
   }) async {
-    final items = await _readList(
+    final items = (await _readList(
       _mergeRequestsUrl({'source_branch': branch}, limit),
       limit: limit,
       usableCount: (items) => parseMergeRequests(items).length,
-    );
+    )).items;
     return parseMergeRequests(items).take(limit).toList(growable: false);
   }
 
@@ -212,7 +234,7 @@ class GitlabForge implements Forge {
   Future<List<Issue>> issues({int limit = 50}) async {
     final List<Object?> items;
     try {
-      items = await _readList(
+      items = (await _readList(
         _projectUrl('/issues', {
           'state': 'opened',
           'order_by': 'updated_at',
@@ -220,7 +242,7 @@ class GitlabForge implements Forge {
         }, limit),
         limit: limit,
         usableCount: (items) => parseGitlabIssues(items).length,
-      );
+      )).items;
     } on ForgeNotVisible {
       // A project can switch its issue tracker off, and GitLab answers 403
       // or 404 for the endpoint then. It answers the same way for a project
@@ -260,5 +282,83 @@ class GitlabForge implements Forge {
       throw const ForgeMalformed('response did not describe the issue');
     }
     return detail;
+  }
+
+  @override
+  Future<Conversation> pullRequestConversation(int number) {
+    // Thrown rather than returned as a failed future, like pullRequest(): a
+    // bad number is a caller's bug and never a request.
+    if (number < 1) {
+      throw ArgumentError.value(number, 'number', 'must be positive');
+    }
+    return _readMergeRequestConversation(number);
+  }
+
+  @override
+  Future<Conversation> issueConversation(int number) {
+    if (number < 1) {
+      throw ArgumentError.value(number, 'number', 'must be positive');
+    }
+    return _readIssueConversation(number);
+  }
+
+  /// Reads every discussion page up to [maxPages]; the row limit is
+  /// effectively unlimited because every comment matters.
+  Future<({List<Object?> items, bool cut})> _readDiscussions(String path) =>
+      _readList(
+        _projectUrl(path),
+        limit: 1 << 30,
+        usableCount: (items) => items.length,
+      );
+
+  /// Where a list that stopped early leaves the timeline: nothing after its
+  /// newest parsed entry can be trusted to be complete. A cut list with no
+  /// timed entry yields no cutoff: it is not trimmed, but is still reported
+  /// as cut.
+  DateTime? _cutTime(bool cut, List<ConversationEntry> entries) =>
+      cut ? latestTime(entries) : null;
+
+  Future<Conversation> _readIssueConversation(int number) async {
+    // Addressed by iid, the number a person sees.
+    final list = await _readDiscussions('/issues/$number/discussions');
+    final entries = parseGitlabDiscussions(list.items);
+    return assembleConversation(
+      entries,
+      cutoff: _cutTime(list.cut, entries),
+      truncated: list.cut,
+    );
+  }
+
+  Future<Conversation> _readMergeRequestConversation(int number) async {
+    final results = await Future.wait<Object>([
+      _readDiscussions('/merge_requests/$number/discussions'),
+      _readApprovals(number),
+    ]);
+    final list = results[0] as ({List<Object?> items, bool cut});
+    final verdicts = results[1] as List<ReviewerVerdict>;
+    final entries = parseGitlabDiscussions(list.items);
+    // Approvals carry no timestamp, so a truncated conversation cannot trim
+    // them to its cutoff; they are shown as the current standing.
+    return assembleConversation(
+      entries,
+      verdicts: verdicts,
+      cutoff: _cutTime(list.cut, entries),
+      truncated: list.cut,
+    );
+  }
+
+  /// Approvals are best-effort: a project that hides them from this account
+  /// still has a readable discussion.
+  Future<List<ReviewerVerdict>> _readApprovals(int number) async {
+    try {
+      final body = await fetchWithCache(
+        _http,
+        _cache,
+        _projectUrl('/merge_requests/$number/approvals'),
+      );
+      return parseGitlabApprovals(_decode(body));
+    } on ForgeNotVisible {
+      return const [];
+    }
   }
 }

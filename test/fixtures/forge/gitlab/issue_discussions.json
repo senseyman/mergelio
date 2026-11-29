@@ -1,0 +1,6 @@
+[
+  {"id": "b1", "individual_note": true, "notes": [
+    {"id": 201, "type": null, "body": "Reproduced", "author": {"username": "ada", "name": "Ada L."}, "created_at": "2026-09-21T09:00:00.000Z", "system": false}]},
+  {"id": "b2", "individual_note": true, "notes": [
+    {"id": 202, "type": null, "body": "closed", "author": {"username": "ada"}, "created_at": "2026-09-21T09:30:00.000Z", "system": true}]}
+]

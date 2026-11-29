@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/tokens.dart';
+import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/forge_server.dart';
 import '../../domain/forge/models.dart';
@@ -9,12 +10,13 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../state/feedback.dart';
 import '../../state/forge.dart';
 import '../../state/issue_view.dart';
+import '../common/forge_conversation.dart';
 import '../common/markdown_view.dart';
 import '../workspace/forge_presentation.dart';
 
 /// One issue read in the centre column: its number, title, state, author,
-/// labels and description as it reads on the forge. Read-only — nothing here
-/// writes to the forge.
+/// labels and description as it reads on the forge, then its comments.
+/// Read-only — nothing here writes to the forge.
 ///
 /// Everything shown comes from the single-issue read, never from the sidebar
 /// list entry, so a stale title cannot sit beside a fresh description.
@@ -29,6 +31,7 @@ class IssueView extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final host = ref.watch(forgeHostProvider(target.repoPath)).valueOrNull;
     final detail = ref.watch(issueDetailProvider(target));
+    final conversation = ref.watch(issueConversationProvider(target));
     // The installation errors are worded for. Without a resolved host the
     // read fails before reaching any forge, so the public service stands in.
     final ForgeServer server = host?.server ?? kGithubCloud;
@@ -38,16 +41,25 @@ class IssueView extends ConsumerWidget {
       children: [
         _Header(
           number: target.number,
-          onRefresh: detail.isLoading
+          // Held until both reads have answered: refreshing one still under
+          // way would only start the same request again.
+          onRefresh: detail.isLoading || conversation.isLoading
               ? null
-              : () => ref.invalidate(issueDetailProvider(target)),
+              : () {
+                  ref.invalidate(issueDetailProvider(target));
+                  ref.invalidate(issueConversationProvider(target));
+                },
           onOpen: host == null ? null : () => _open(context, ref, host, target),
           onClose: () => ref.read(issueTargetProvider.notifier).state = null,
         ),
         Expanded(
           child: switch (detail) {
             AsyncData(value: null) => _Note(l.issueViewNoForge),
-            AsyncData(value: final d?) => _Body(detail: d),
+            AsyncData(value: final d?) => _Body(
+              detail: d,
+              target: target,
+              server: server,
+            ),
             AsyncError(:final error) => _Note(
               forgePanelMessage(error, l, server),
             ),
@@ -136,15 +148,25 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// The issue itself: state, title, who opened it and when, labels, then the
-/// description.
-class _Body extends StatelessWidget {
+/// The issue itself: state, title, who opened it and when, labels, the
+/// description, then the comments.
+///
+/// The comments are a read of their own; while it is under way or after it
+/// fails, the issue and its description stay on screen above it.
+class _Body extends ConsumerWidget {
   final IssueDetail detail;
-  const _Body({required this.detail});
+  final IssueTarget target;
+  final ForgeServer server;
+  const _Body({
+    required this.detail,
+    required this.target,
+    required this.server,
+  });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.tokens;
+    final conversation = ref.watch(issueConversationProvider(target));
     final l = AppLocalizations.of(context);
     final issue = detail.issue;
     final (stateLabel, stateColor) = switch (issue.state) {
@@ -208,6 +230,37 @@ class _Body extends StatelessWidget {
             path: '',
             scrollable: false,
           ),
+        const SizedBox(height: 16),
+        Text(
+          // A count only once the forge has answered.
+          switch (conversation.valueOrNull) {
+            final c? => l.convCommentsTitleCount(conversationCommentCount(c)),
+            null => l.convCommentsTitle,
+          },
+          style: TextStyle(
+            color: t.textFaint,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+          ),
+        ),
+        const SizedBox(height: 6),
+        conversation.when(
+          // A refresh keeps the last answer on screen until the new one
+          // lands.
+          skipLoadingOnRefresh: true,
+          loading: () => const ForgeLoadingRow(),
+          error: (e, _) => Text(
+            forgePanelMessage(e, l, server),
+            style: TextStyle(color: t.textMuted, fontSize: 12),
+          ),
+          data: (c) => c == null
+              ? const SizedBox.shrink()
+              : ForgeConversationList(
+                  conversation: c,
+                  padding: EdgeInsets.zero,
+                ),
+        ),
       ],
     );
   }

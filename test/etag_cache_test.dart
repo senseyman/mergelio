@@ -195,4 +195,19 @@ void main() {
       expect(cache.etagFor(_url), 'W/"b"');
     });
   });
+
+  group('page links', () {
+    test('keeps the link header a page was stored with', () {
+      final cache = EtagCache()
+        ..store(_url, 'W/"a"', '[1]', link: '<https://x/?page=2>; rel="next"');
+      expect(cache.linkFor(_url), '<https://x/?page=2>; rel="next"');
+    });
+
+    test('a store without a link forgets the old one', () {
+      final cache = EtagCache()
+        ..store(_url, 'W/"a"', '[1]', link: '<https://x/?page=2>; rel="next"')
+        ..store(_url, 'W/"b"', '[1]');
+      expect(cache.linkFor(_url), isNull);
+    });
+  });
 }

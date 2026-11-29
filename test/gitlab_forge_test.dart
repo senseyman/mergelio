@@ -372,4 +372,266 @@ void main() {
       );
     });
   });
+
+  group('conversations', () {
+    const base = '/api/v4/projects/group%2Fsub%2Fapp';
+
+    String note(String id, String at) =>
+        '{"id":"$id","notes":[{"id":${id.hashCode.abs()},"type":null,'
+        '"body":"hi $id","author":{"username":"ada"},'
+        '"created_at":"$at","system":false}]}';
+
+    test(
+      'merge request conversation reads discussions and approvals',
+      () async {
+        final paths = <String>[];
+        final forge = forgeWith(
+          MockClient((req) async {
+            paths.add(req.url.path);
+            if (req.url.path.endsWith('/approvals')) {
+              return http.Response(fixture('approvals.json'), 200);
+            }
+            return http.Response(fixture('mr_discussions.json'), 200);
+          }),
+        );
+
+        final c = await forge.pullRequestConversation(7);
+
+        expect(
+          paths,
+          unorderedEquals([
+            '$base/merge_requests/7/discussions',
+            '$base/merge_requests/7/approvals',
+          ]),
+        );
+        expect(c.entries, isNotEmpty);
+        expect(c.verdicts, isNotEmpty);
+        expect(c.truncated, isFalse);
+      },
+    );
+
+    test(
+      'approvals not visible leave verdicts empty but keep the discussion',
+      () async {
+        final forge = forgeWith(
+          MockClient((req) async {
+            if (req.url.path.endsWith('/approvals')) {
+              return http.Response('', 403);
+            }
+            return http.Response(fixture('mr_discussions.json'), 200);
+          }),
+        );
+
+        final c = await forge.pullRequestConversation(7);
+
+        expect(c.verdicts, isEmpty);
+        expect(c.entries, isNotEmpty);
+      },
+    );
+
+    test('a 404 on discussions fails the conversation', () async {
+      final forge = forgeWith(
+        MockClient((req) async {
+          if (req.url.path.endsWith('/approvals')) {
+            return http.Response(fixture('approvals.json'), 200);
+          }
+          return http.Response('', 404);
+        }),
+      );
+
+      await expectLater(
+        forge.pullRequestConversation(7),
+        throwsA(isA<ForgeNotVisible>()),
+      );
+    });
+
+    test('issue conversation reads the issue discussions endpoint', () async {
+      final paths = <String>[];
+      final forge = forgeWith(
+        MockClient((req) async {
+          paths.add(req.url.path);
+          return http.Response(fixture('issue_discussions.json'), 200);
+        }),
+      );
+
+      final c = await forge.issueConversation(3);
+
+      expect(paths, ['$base/issues/3/discussions']);
+      expect(c.entries.length, 1);
+      expect(c.verdicts, isEmpty);
+    });
+
+    test('numbers below one throw before any request', () {
+      var calls = 0;
+      final forge = forgeWith(
+        MockClient((_) async {
+          calls++;
+          return http.Response('[]', 200);
+        }),
+      );
+
+      expect(() => forge.pullRequestConversation(0), throwsArgumentError);
+      expect(() => forge.issueConversation(-1), throwsArgumentError);
+      expect(calls, 0);
+    });
+
+    test('a cut discussion list trims to a true prefix', () async {
+      final forge = GitlabForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.gitlab,
+          client: MockClient((req) async {
+            return http.Response(
+              '[${note('a', '2026-09-01T00:00:00Z')},'
+              '${note('b', '2026-09-02T00:00:00Z')}]',
+              200,
+              headers: {
+                'link':
+                    '<https://gitlab.com$base/issues/3/discussions?page=2>; rel="next"',
+              },
+            );
+          }),
+        ),
+      );
+
+      final c = await forge.issueConversation(3);
+
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, DateTime.utc(2026, 9, 2));
+      expect(c.entries.length, 2);
+    });
+
+    test('a cut discussion list with no dated note is still reported as cut', () async {
+      final forge = GitlabForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.gitlab,
+          client: MockClient((req) async {
+            return http.Response(
+              '[${note('a', 'not a date')}]',
+              200,
+              headers: {
+                'link':
+                    '<https://gitlab.com$base/issues/3/discussions?page=2>; rel="next"',
+              },
+            );
+          }),
+        ),
+      );
+
+      final c = await forge.issueConversation(3);
+
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, isNull);
+      expect(c.entries.length, 1);
+    });
+
+    test('a merge request whose cut discussion list has no dated note is still '
+        'reported as cut', () async {
+      final forge = GitlabForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.gitlab,
+          client: MockClient((req) async {
+            if (req.url.path.endsWith('/approvals')) {
+              return http.Response('{"approved_by": []}', 200);
+            }
+            return http.Response(
+              '[${note('a', 'not a date')}]',
+              200,
+              headers: {
+                'link':
+                    '<https://gitlab.com$base/merge_requests/3/discussions'
+                    '?page=2>; rel="next"',
+              },
+            );
+          }),
+        ),
+      );
+
+      final c = await forge.pullRequestConversation(3);
+
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, isNull);
+      expect(c.entries.length, 1);
+    });
+
+    test(
+      'a next link to another host is not followed, but is reported as a cut',
+      () async {
+        final hosts = <String>[];
+        final forge = GitlabForge(
+          host: _host,
+          maxPages: 10,
+          http: ForgeHttp(
+            kind: ForgeKind.gitlab,
+            client: MockClient((req) async {
+              hosts.add(req.url.host);
+              if (req.url.path.endsWith('/approvals')) {
+                return http.Response('{"approved_by":[]}', 200);
+              }
+              return http.Response(
+                '[${note('a', '2026-09-01T00:00:00Z')}]',
+                200,
+                headers: {
+                  'link': '<https://evil.example/api/v4/projects/o%2Fr/merge_requests/1/discussions?page=2>; rel="next"',
+                },
+              );
+            }),
+          ),
+        );
+
+        final c = await forge.pullRequestConversation(1);
+
+        expect(hosts, isNot(contains('evil.example')));
+        expect(c.truncated, isTrue);
+        expect(c.shownUntil, DateTime.utc(2026, 9, 1));
+        expect(c.entries.length, 1);
+      },
+    );
+
+    test('a revalidated first page still leads on to the second', () async {
+      var revalidated = 0;
+      final forge = GitlabForge(
+        host: _host,
+        http: ForgeHttp(
+          kind: ForgeKind.gitlab,
+          client: MockClient((req) async {
+            if (req.headers['if-none-match'] != null) {
+              revalidated++;
+              return http.Response('', 304);
+            }
+            if (req.url.queryParameters['page'] == '2') {
+              return http.Response(
+                '[${note('b', '2026-09-02T00:00:00Z')}]',
+                200,
+                headers: {'etag': 'W/"p2"'},
+              );
+            }
+            return http.Response(
+              '[${note('a', '2026-09-01T00:00:00Z')}]',
+              200,
+              headers: {
+                'etag': 'W/"p1"',
+                'link':
+                    '<https://gitlab.com$base/issues/3/discussions'
+                    '?per_page=100&page=2>; rel="next"',
+              },
+            );
+          }),
+        ),
+      );
+
+      final first = await forge.issueConversation(3);
+      final second = await forge.issueConversation(3);
+
+      expect(first.entries, hasLength(2));
+      expect(revalidated, 2);
+      expect(second.entries, hasLength(2));
+      expect(second.truncated, isFalse);
+    });
+  });
 }

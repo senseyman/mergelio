@@ -27,6 +27,14 @@ PullRequest _prWithSha(int n, String sha) => PullRequest(
 
 class _FakeForge implements Forge {
   @override
+  Future<Conversation> pullRequestConversation(int number) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Conversation> issueConversation(int number) =>
+      throw UnimplementedError();
+
+  @override
   Future<PullRequestDetail> pullRequest(int number) =>
       throw UnimplementedError();
 

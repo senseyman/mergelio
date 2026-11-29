@@ -18,6 +18,8 @@ import 'package:mergelio/state/settings_controller.dart';
 import 'package:mergelio/ui/review/review_view.dart';
 import 'package:mergelio/ui/workspace/forge_presentation.dart';
 
+import 'support/fake_forge.dart';
+
 const _host = ForgeHost(
   kind: ForgeKind.github,
   host: 'github.com',
@@ -76,6 +78,22 @@ final _summary = ReviewSummary(
   ],
 );
 
+Conversation _conversation({String body = 'Looks reasonable.'}) => Conversation(
+  entries: [
+    ConversationEntry.comment(
+      ForgeComment(
+        id: '1',
+        author: const ForgeUser(login: 'carol'),
+        createdAt: DateTime(2026, 10, 2),
+        body: body,
+      ),
+    ),
+  ],
+);
+
+FakeForge _forge({Conversation? conversation}) =>
+    FakeForge(host: _host, conversations: {7: conversation ?? _conversation()});
+
 class _Seen {
   final details = <PullRequestKey>[];
   final checks = <ReviewChecksKey>[];
@@ -91,6 +109,8 @@ Future<_Seen> _pump(
   double width = 1200,
   bool settle = true,
   bool onForge = true,
+  FakeForge? forge,
+  ReviewPullRequestSections? sections,
 }) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
@@ -102,7 +122,7 @@ Future<_Seen> _pump(
       reviewFileDiffProvider.overrideWith((ref, k) async => null),
       reviewPrQueryProvider.overrideWith((ref, t) async => null),
       forgeHostProvider.overrideWith((ref, p) async => onForge ? _host : null),
-      forgeProvider.overrideWith((ref, p) async => null),
+      forgeProvider.overrideWith((ref, p) async => forge),
       pullRequestDetailProvider.overrideWith((ref, k) async {
         seen.details.add(k);
         return (detail ?? () async => _detail())();
@@ -133,6 +153,19 @@ Future<_Seen> _pump(
   );
   addTearDown(container.dispose);
   container.read(reviewTargetProvider.notifier).state = target ?? _target();
+  if (sections != null) {
+    final t = target ?? _target();
+    container
+            .read(
+              reviewPullRequestSectionsProvider((
+                repoPath: t.repoPath,
+                number: t.pullRequest!.number,
+                head: t.head,
+              )).notifier,
+            )
+            .state =
+        sections;
+  }
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
@@ -395,6 +428,166 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       expect(find.text('lint'), findsOneWidget);
+    });
+  }
+
+  testWidgets(
+    'conversation section lists the discussion under the description',
+    (tester) async {
+      await _pump(tester, forge: _forge());
+
+      expect(find.text('CONVERSATION (1)'), findsOneWidget);
+      expect(find.text('Looks reasonable.'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Looks reasonable.')).dy,
+        greaterThan(tester.getTopLeft(find.text('Because it helps.')).dy),
+      );
+    },
+  );
+
+  testWidgets('collapsing and reopening does not read the forge again', (
+    tester,
+  ) async {
+    final forge = _forge();
+    await _pump(tester, forge: forge);
+    expect(forge.conversationCalls, 1);
+
+    await tester.tap(find.text('CONVERSATION (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Looks reasonable.'), findsNothing);
+
+    await tester.tap(find.text('CONVERSATION (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Looks reasonable.'), findsOneWidget);
+    expect(forge.conversationCalls, 1);
+  });
+
+  testWidgets('collapsing during the first read still shows the count once '
+      'it lands', (tester) async {
+    final forge = _forge()..conversationGate = Completer<void>();
+    await _pump(tester, forge: forge, settle: false);
+    await tester.pump();
+    expect(forge.conversationCalls, 1);
+
+    await tester.tap(find.text('CONVERSATION'));
+    await tester.pump();
+    forge.conversationGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text('CONVERSATION (1)'), findsOneWidget);
+    expect(find.text('Looks reasonable.'), findsNothing);
+    expect(forge.conversationCalls, 1);
+  });
+
+  testWidgets('the conversation count includes every reply in a thread', (
+    tester,
+  ) async {
+    ForgeComment reply(String id) => ForgeComment(
+      id: id,
+      author: const ForgeUser(login: 'dan'),
+      createdAt: DateTime(2026, 10, 3),
+      body: 'reply $id',
+    );
+    final forge = _forge(
+      conversation: Conversation(
+        entries: [
+          ..._conversation().entries,
+          ConversationEntry.thread(
+            id: 't',
+            path: 'lib/a.dart',
+            line: 3,
+            comments: [reply('2'), reply('3')],
+          ),
+        ],
+      ),
+    );
+    await _pump(tester, forge: forge);
+
+    expect(find.text('CONVERSATION (3)'), findsOneWidget);
+  });
+
+  testWidgets('conversation refresh waits for the read under way', (
+    tester,
+  ) async {
+    final forge = _forge()..conversationGate = Completer<void>();
+    await _pump(tester, forge: forge, settle: false);
+    await tester.pump();
+    expect(forge.conversationCalls, 1);
+
+    await tester.tap(find.byTooltip('Refresh conversation'));
+    await tester.pump();
+    expect(forge.conversationCalls, 1);
+
+    forge.conversationGate!.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Refresh conversation'));
+    await tester.pumpAndSettle();
+    expect(forge.conversationCalls, 2);
+  });
+
+  testWidgets('a closed conversation section is never read', (tester) async {
+    final forge = _forge();
+    await _pump(
+      tester,
+      forge: forge,
+      sections: (checks: true, description: true, conversation: false),
+    );
+
+    expect(find.text('CONVERSATION'), findsOneWidget);
+    expect(find.byTooltip('Refresh conversation'), findsNothing);
+    expect(forge.conversationCalls, 0);
+  });
+
+  testWidgets('refresh reads only the conversation again', (tester) async {
+    final forge = _forge();
+    final seen = await _pump(tester, forge: forge);
+    final details = seen.details.length;
+    final checks = seen.checks.length;
+
+    await tester.tap(find.byTooltip('Refresh conversation'));
+    await tester.pumpAndSettle();
+
+    expect(forge.conversationCalls, 2);
+    expect(seen.details.length, details);
+    expect(seen.checks.length, checks);
+    expect(find.text('Looks reasonable.'), findsOneWidget);
+  });
+
+  testWidgets('a conversation failure keeps description and CI', (
+    tester,
+  ) async {
+    final forge = _forge()..conversationError = const ForgeOffline('x');
+    await _pump(tester, forge: forge);
+
+    expect(find.text('Could not reach GitHub.'), findsOneWidget);
+    expect(find.text('CONVERSATION'), findsOneWidget);
+    expect(find.text('Because it helps.'), findsOneWidget);
+    expect(find.text('lint'), findsOneWidget);
+  });
+
+  testWidgets('off forge shows no conversation section', (tester) async {
+    await _pump(
+      tester,
+      onForge: false,
+      detail: () async => null,
+      checks: () async => null,
+    );
+
+    expect(find.textContaining('CONVERSATION'), findsNothing);
+    expect(find.byTooltip('Refresh conversation'), findsNothing);
+  });
+
+  for (final width in [336.0, 480.0, 800.0]) {
+    testWidgets('conversation lays out without overflow at ${width}px', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        width: width,
+        forge: _forge(conversation: _conversation(body: 'A long word ' * 40)),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('Refresh conversation'), findsOneWidget);
     });
   }
 }

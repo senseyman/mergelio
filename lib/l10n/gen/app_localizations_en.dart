@@ -6256,4 +6256,66 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return 'In $repo, $remotes $_temp0 over ssh, which this setting does not cover: git sends ssh traffic straight to the server.';
   }
+
+  @override
+  String get convTitle => 'CONVERSATION';
+
+  @override
+  String convTitleCount(int count) {
+    return 'CONVERSATION ($count)';
+  }
+
+  @override
+  String get convCommentsTitle => 'COMMENTS';
+
+  @override
+  String convCommentsTitleCount(int count) {
+    return 'COMMENTS ($count)';
+  }
+
+  @override
+  String get convEmpty => 'No comments yet.';
+
+  @override
+  String get convApproved => 'Approved';
+
+  @override
+  String get convChangesRequested => 'Changes requested';
+
+  @override
+  String get convCommented => 'Commented';
+
+  @override
+  String get convDismissed => 'Dismissed';
+
+  @override
+  String convApprovedBy(String names) {
+    return 'Approved: $names';
+  }
+
+  @override
+  String convChangesRequestedBy(String names) {
+    return 'Changes requested: $names';
+  }
+
+  @override
+  String get convOutdated => 'Outdated';
+
+  @override
+  String get convResolved => 'Resolved';
+
+  @override
+  String convTruncated(DateTime date) {
+    final intl.DateFormat dateDateFormat = intl.DateFormat.yMMMd(localeName);
+    final String dateString = dateDateFormat.format(date);
+
+    return 'Discussion shown up to $dateString. Open in browser for the rest.';
+  }
+
+  @override
+  String get convTruncatedUndated =>
+      'Only part of the discussion is shown. Open in browser for the rest.';
+
+  @override
+  String get convRefresh => 'Refresh conversation';
 }

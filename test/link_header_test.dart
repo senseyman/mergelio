@@ -207,4 +207,32 @@ void main() {
       );
     });
   });
+
+  group('hasNextLink', () {
+    test('sees a next link even when it would be refused', () {
+      // Refusing to follow a link must not erase the fact that the server
+      // said there was more.
+      const header = '<https://evil.example/x?page=2>; rel="next"';
+      expect(nextPageUrl(header, requestedFrom: _from), isNull);
+      expect(hasNextLink(header), isTrue);
+    });
+
+    test('is false with no next section', () {
+      expect(hasNextLink(null), isFalse);
+      expect(hasNextLink(''), isFalse);
+      expect(
+        hasNextLink(
+          '<https://api.github.com/repos/o/r/pulls?page=1>; rel="prev"',
+        ),
+        isFalse,
+      );
+    });
+
+    test('does not mistake a rel that merely starts with next', () {
+      expect(
+        hasNextLink('<https://api.github.com/x?page=2>; rel="nextish"'),
+        isFalse,
+      );
+    });
+  });
 }

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "a1",
+    "individual_note": true,
+    "notes": [
+      {"id": 101, "type": null, "body": "Looks good overall", "author": {"username": "ada", "name": "Ada L.", "avatar_url": "https://x/a.png"}, "created_at": "2026-09-20T10:00:00.000Z", "system": false, "resolvable": false}
+    ]
+  },
+  {
+    "id": "a2",
+    "individual_note": true,
+    "notes": [
+      {"id": 102, "type": null, "body": "assigned to @bob", "author": {"username": "ada", "name": "Ada L."}, "created_at": "2026-09-20T10:01:00.000Z", "system": true, "resolvable": false}
+    ]
+  },
+  {
+    "id": "a3",
+    "individual_note": false,
+    "notes": [
+      {"id": 103, "type": "DiffNote", "body": "Rename this", "author": {"username": "bob", "name": "Bob"}, "created_at": "2026-09-20T11:00:00.000Z", "system": false, "resolvable": true, "resolved": true,
+       "position": {"new_path": "lib/a.dart", "old_path": "lib/a.dart", "new_line": 12, "old_line": null, "head_sha": "deadbeef",
+         "line_range": {"start": {"new_line": 10, "old_line": null}, "end": {"new_line": 12, "old_line": null}}}},
+      {"id": 104, "type": "DiffNote", "body": "Done", "author": {"username": "ada", "name": "Ada L."}, "created_at": "2026-09-20T11:05:00.000Z", "system": false, "resolvable": true, "resolved": true}
+    ]
+  },
+  {
+    "id": "a4",
+    "individual_note": false,
+    "notes": [
+      {"id": 105, "type": "DiffNote", "body": "Why remove?", "author": {"username": "bob", "name": "Bob"}, "created_at": "2026-09-20T12:00:00.000Z", "system": false, "resolvable": false,
+       "position": {"new_path": null, "old_path": "lib/b.dart", "new_line": null, "old_line": 7, "head_sha": "cafe"}}
+    ]
+  },
+  {
+    "id": "a5",
+    "individual_note": false,
+    "notes": [
+      {"id": 106, "type": "DiscussionNote", "body": "Thoughts?", "author": {"username": "bob", "name": "Bob"}, "created_at": "2026-09-20T13:00:00.000Z", "system": false, "resolvable": true, "resolved": true},
+      {"id": 107, "type": "DiscussionNote", "body": "Unsure", "author": {"username": "ada", "name": "Ada L."}, "created_at": "2026-09-20T13:05:00.000Z", "system": false, "resolvable": true, "resolved": false},
+      {"id": 108, "type": "DiscussionNote", "body": "label added", "author": {"username": "ada"}, "created_at": "2026-09-20T13:06:00.000Z", "system": true}
+    ]
+  },
+  {
+    "id": "a6",
+    "individual_note": true,
+    "notes": [
+      {"id": 109, "type": null, "body": "ghost note", "author": null, "created_at": "2026-09-20T14:00:00.000Z", "system": false, "resolvable": false}
+    ]
+  }
+]

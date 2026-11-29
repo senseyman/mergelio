@@ -148,3 +148,83 @@ abstract class ChecksSummary with _$ChecksSummary {
     return ChecksSummary(overall: overall, runs: runs);
   }
 }
+
+/// What a reviewer concluded when submitting a review. [unknown] is what a
+/// state this version does not recognise becomes.
+enum ReviewVerdict { approved, changesRequested, commented, dismissed, unknown }
+
+/// Which side of a diff a review thread is anchored to.
+enum DiffSide { left, right }
+
+/// One comment by someone on a request or issue.
+@freezed
+abstract class ForgeComment with _$ForgeComment {
+  const factory ForgeComment({
+    required String id,
+    required ForgeUser author,
+    DateTime? createdAt,
+    @Default('') String body,
+  }) = _ForgeComment;
+}
+
+/// One item in a conversation: a plain comment, a submitted review, or a
+/// thread of comments anchored to a line of the diff.
+@freezed
+sealed class ConversationEntry with _$ConversationEntry {
+  const ConversationEntry._();
+
+  const factory ConversationEntry.comment(ForgeComment comment) =
+      ConversationComment;
+
+  const factory ConversationEntry.review({
+    required String id,
+    required ForgeUser author,
+    DateTime? submittedAt,
+    required ReviewVerdict verdict,
+    @Default('') String body,
+  }) = ConversationReview;
+
+  const factory ConversationEntry.thread({
+    required String id,
+    @Default('') String path,
+    int? line,
+    int? startLine,
+    @Default('') String excerpt,
+    @Default('') String commitSha,
+    DiffSide? side,
+    @Default(false) bool outdated,
+    bool? resolved,
+    required List<ForgeComment> comments,
+  }) = ConversationThread;
+
+  /// When this entry happened, or null when the forge did not say. A thread
+  /// is dated by its first comment.
+  DateTime? get at => switch (this) {
+    ConversationComment(:final comment) => comment.createdAt,
+    ConversationReview(:final submittedAt) => submittedAt,
+    ConversationThread(:final comments) =>
+      comments.isEmpty ? null : comments.first.createdAt,
+  };
+}
+
+/// A reviewer's standing decision on a request.
+@freezed
+abstract class ReviewerVerdict with _$ReviewerVerdict {
+  const factory ReviewerVerdict({
+    required ForgeUser reviewer,
+    required ReviewVerdict verdict,
+  }) = _ReviewerVerdict;
+}
+
+/// Everything said on a request or issue, oldest first. When [truncated], the
+/// forge held more than could be read and [shownUntil] is the time up to
+/// which the entries are complete.
+@freezed
+abstract class Conversation with _$Conversation {
+  const factory Conversation({
+    @Default([]) List<ConversationEntry> entries,
+    @Default([]) List<ReviewerVerdict> verdicts,
+    @Default(false) bool truncated,
+    DateTime? shownUntil,
+  }) = _Conversation;
+}

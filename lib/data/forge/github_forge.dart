@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
@@ -94,41 +95,62 @@ class GitHubForge implements Forge {
   /// with entries that are dropped on the way out — the issues endpoint
   /// includes pull requests — and counting those would end the list short.
   ///
+  /// The result's `cut` is true when rows were left behind: paging reached
+  /// [maxPages] while the last response still linked to a further page, or a
+  /// response named a next page on a host this caller will not follow.
+  /// Ending on [limit] is not a cut: the caller asked for no more than it
+  /// got.
+  ///
   /// This repeats fetchWithCache rather than calling it because paging needs
   /// the response headers to find the next link, and fetchWithCache returns
   /// only a body. Collapsing the two would mean leaking headers out of it for
   /// one caller.
-  Future<List<Object?>> _readList(
+  Future<({List<Object?> items, bool cut})> _readList(
     Uri url, {
     required int limit,
     required int Function(List<Object?>) usableCount,
   }) async {
     final items = <Object?>[];
     Uri? next = url;
+    var cut = false;
     for (var page = 0; page < maxPages && next != null; page++) {
       final response = await _http.get(next, ifNoneMatch: _cache.etagFor(next));
       final String body;
+      final String? link;
       if (response.notModified) {
         final cached = _cache.bodyFor(next);
         if (cached == null) {
           throw const ForgeMalformed('cache miss on a revalidated response');
         }
         body = cached;
+        // A 304 may omit the Link header; the page's own is still current,
+        // since the validator just said nothing about the page changed.
+        link = response.headers['link'] ?? _cache.linkFor(next);
       } else {
-        _cache.store(next, response.etag, response.body);
+        link = response.headers['link'];
+        _cache.store(next, response.etag, response.body, link: link);
         body = response.body;
       }
       final decoded = _decode(body);
       if (decoded is List) items.addAll(decoded);
       if (usableCount(items) >= limit) break;
-      next = nextPageUrl(response.headers['link'], requestedFrom: next);
+      final requested = next;
+      next = nextPageUrl(link, requestedFrom: requested);
+      // Rows were left behind when the last page the loop may fetch still
+      // links onward, or when the forge named a next page this caller
+      // refuses to follow — the refusal protects the token, but the rows
+      // past it are just as missing.
+      if ((page == maxPages - 1 && next != null) ||
+          (next == null && hasNextLink(link))) {
+        cut = true;
+      }
     }
-    return items;
+    return (items: items, cut: cut);
   }
 
   @override
   Future<List<PullRequest>> pullRequests({int limit = 50}) async {
-    final items = await _readList(
+    final items = (await _readList(
       _repoUrl('/pulls', {
         'state': 'open',
         'sort': 'updated',
@@ -136,7 +158,7 @@ class GitHubForge implements Forge {
       }, limit),
       limit: limit,
       usableCount: (items) => parsePullRequests(items).length,
-    );
+    )).items;
     return parsePullRequests(items).take(limit).toList(growable: false);
   }
 
@@ -145,7 +167,7 @@ class GitHubForge implements Forge {
     String branch, {
     int limit = 50,
   }) async {
-    final items = await _readList(
+    final items = (await _readList(
       _repoUrl('/pulls', {
         'state': 'open',
         // The head filter is owner-qualified. Without the owner prefix GitHub
@@ -154,7 +176,7 @@ class GitHubForge implements Forge {
       }, limit),
       limit: limit,
       usableCount: (items) => parsePullRequests(items).length,
-    );
+    )).items;
     return parsePullRequests(items).take(limit).toList(growable: false);
   }
 
@@ -218,7 +240,7 @@ class GitHubForge implements Forge {
   Future<List<Issue>> issues({int limit = 50}) async {
     final List<Object?> items;
     try {
-      items = await _readList(
+      items = (await _readList(
         _repoUrl('/issues', {
           'state': 'open',
           'sort': 'updated',
@@ -226,7 +248,7 @@ class GitHubForge implements Forge {
         }, limit),
         limit: limit,
         usableCount: (items) => parseIssues(items).length,
-      );
+      )).items;
     } on ForgeServerFault catch (e) {
       // A repository can switch its issue tracker off, and forks and mirrors
       // often have. GitHub answers 410 Gone for the endpoint then. Nothing is
@@ -262,5 +284,95 @@ class GitHubForge implements Forge {
       throw const ForgeMalformed('response did not describe the issue');
     }
     return detail;
+  }
+
+  @override
+  Future<Conversation> pullRequestConversation(int number) {
+    // Thrown rather than returned as a failed future, like issue(): a bad
+    // number is a caller's bug and never a request.
+    if (number < 1) {
+      throw ArgumentError.value(number, 'number', 'must be positive');
+    }
+    return _readPullRequestConversation(number);
+  }
+
+  @override
+  Future<Conversation> issueConversation(int number) {
+    if (number < 1) {
+      throw ArgumentError.value(number, 'number', 'must be positive');
+    }
+    return _readIssueConversation(number);
+  }
+
+  /// Reads a whole conversation list. Paging is bounded only by [maxPages];
+  /// the row limit is effectively unlimited because every comment matters.
+  Future<({List<Object?> items, bool cut})> _readConversationList(
+    String path,
+  ) => _readList(
+    _repoUrl(path),
+    limit: 1 << 30,
+    usableCount: (items) => items.length,
+  );
+
+  /// Where a list that stopped early leaves the timeline: nothing after its
+  /// newest parsed entry can be trusted to be complete.
+  DateTime? _cutTime(bool cut, List<ConversationEntry> entries) =>
+      cut ? latestTime(entries) : null;
+
+  /// The earliest of the given cutoffs, or null when no list was cut.
+  DateTime? _earliest(Iterable<DateTime?> times, Iterable<bool> cuts) {
+    DateTime? best;
+    var anyCut = false;
+    for (final c in cuts) {
+      anyCut = anyCut || c;
+    }
+    if (!anyCut) return null;
+    for (final t in times) {
+      if (t != null && (best == null || t.isBefore(best))) best = t;
+    }
+    return best;
+  }
+
+  Future<Conversation> _readIssueConversation(int number) async {
+    final list = await _readConversationList('/issues/$number/comments');
+    final entries = parseGithubIssueComments(list.items);
+    return assembleConversation(
+      entries,
+      cutoff: _earliest([_cutTime(list.cut, entries)], [list.cut]),
+      truncated: list.cut,
+    );
+  }
+
+  Future<Conversation> _readPullRequestConversation(int number) async {
+    final lists = await Future.wait([
+      _readConversationList('/issues/$number/comments'),
+      _readConversationList('/pulls/$number/reviews'),
+      _readConversationList('/pulls/$number/comments'),
+    ]);
+    final comments = parseGithubIssueComments(lists[0].items);
+    final reviews = parseGithubReviews(lists[1].items);
+    final threads = parseGithubReviewThreads(lists[2].items);
+    final shown = reviews.where(isShownReview).toList();
+    final cutoff = _earliest(
+      [
+        _cutTime(lists[0].cut, comments),
+        _cutTime(lists[1].cut, reviews),
+        _cutTime(lists[2].cut, threads),
+      ],
+      [lists[0].cut, lists[1].cut, lists[2].cut],
+    );
+    // A review after the cutoff is not on screen, so it must not decide a
+    // verdict either; one with no time cannot be placed, so it is left out.
+    final standing = cutoff == null
+        ? reviews
+        : reviews.where(
+            (r) => r.submittedAt != null && !r.submittedAt!.isAfter(cutoff),
+          );
+    return assembleConversation(
+      [...comments, ...shown, ...threads],
+      verdicts: standingVerdicts(standing),
+      cutoff: cutoff,
+      truncated: lists.any((l) => l.cut),
+    );
   }
 }

@@ -1,0 +1,8 @@
+[
+  {"id": 1, "user": {"login": "alice", "avatar_url": "https://a/1.png"}, "state": "APPROVED", "submitted_at": "2026-11-03T10:00:00Z", "body": "LGTM"},
+  {"id": 2, "user": {"login": "bob"}, "state": "CHANGES_REQUESTED", "submitted_at": "2026-11-03T11:00:00Z", "body": "fix"},
+  {"id": 3, "user": {"login": "carol"}, "state": "PENDING", "body": "draft"},
+  {"id": 4, "user": {"login": "dan"}, "state": "COMMENTED", "submitted_at": "2026-11-03T12:00:00Z", "body": ""},
+  {"id": 5, "user": {"login": "eve"}, "state": "DISMISSED", "submitted_at": "2026-11-03T13:00:00Z", "body": ""},
+  {"id": 6, "user": {"login": "fay"}, "state": "WEIRD", "submitted_at": "2026-11-03T14:00:00Z", "body": ""}
+]

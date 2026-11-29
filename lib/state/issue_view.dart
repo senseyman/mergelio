@@ -6,9 +6,9 @@ import 'forge.dart';
 /// Which issue of which repository is open in the centre column.
 typedef IssueTarget = ({String repoPath, int number});
 
-/// The issue open in the centre column, or null for none. Like a review, it
-/// belongs to the repository that opened it; another tab shows its own
-/// centre column, and this comes back when that repository is active again.
+/// The issue open in the centre column, or null for none. One value for the
+/// whole app, not one per repository: switching to another tab only hides
+/// it, and opening an issue or a review anywhere replaces it.
 final issueTargetProvider = StateProvider<IssueTarget?>((_) => null);
 
 /// One issue with its description, or null when the repository no longer
@@ -22,4 +22,24 @@ final issueDetailProvider = FutureProvider.family
       final forge = await ref.watch(forgeProvider(target.repoPath).future);
       if (forge == null) return null;
       return forge.issue(target.number);
+    });
+
+/// Every comment on an issue, oldest first. Null when the repository no
+/// longer resolves to a forge.
+///
+/// Read once per opened issue. The result outlives its last listener until
+/// the centre column stops showing this issue, so nothing that rebuilds the
+/// view in the meantime costs a request; the view's refresh reads it again.
+final issueConversationProvider = FutureProvider.family
+    .autoDispose<Conversation?, IssueTarget>((ref, target) async {
+      final link = ref.keepAlive();
+      ref.listen(issueTargetProvider, (_, next) {
+        if (next != target) link.close();
+      });
+      // Read for an issue that is not on screen, nothing would ever let it
+      // go; such a read lives only as long as its listeners.
+      if (ref.read(issueTargetProvider) != target) link.close();
+      final forge = await ref.watch(forgeProvider(target.repoPath).future);
+      if (forge == null) return null;
+      return forge.issueConversation(target.number);
     });

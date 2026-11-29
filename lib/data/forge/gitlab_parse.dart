@@ -226,3 +226,108 @@ List<Issue> parseGitlabIssues(Object? json) {
   }
   return List.unmodifiable(out);
 }
+
+/// One person-written note as a comment. A note without an id has nothing
+/// to key a row on, so it is skipped.
+ForgeComment? _note(Map<String, Object?> note) {
+  final id = _int(note['id']);
+  if (id == null) return null;
+  return ForgeComment(
+    id: '$id',
+    author: _user(note['author']),
+    createdAt: _time(note['created_at']),
+    body: note['body'] is String ? note['body'] as String : '',
+  );
+}
+
+/// Conversation entries from a `/discussions` response, in the order sent.
+///
+/// System notes (label changes, assignments, state changes) are history, not
+/// conversation, so they are dropped, and a discussion left with nothing
+/// disappears. A standalone note is a plain comment; a note with replies, or
+/// anchored to a diff line, is a thread.
+List<ConversationEntry> parseGitlabDiscussions(Object? json) {
+  if (json is! List) return const [];
+  final out = <ConversationEntry>[];
+  for (final entry in json) {
+    final discussion = _obj(entry);
+    final id = _str(discussion?['id']);
+    final rawNotes = discussion?['notes'];
+    if (discussion == null || id == null || rawNotes is! List) continue;
+
+    final notes = <Map<String, Object?>>[];
+    final comments = <ForgeComment>[];
+    for (final raw in rawNotes) {
+      final note = _obj(raw);
+      if (note == null || note['system'] == true) continue;
+      final comment = _note(note);
+      if (comment == null) continue;
+      notes.add(note);
+      comments.add(comment);
+    }
+    if (notes.isEmpty) continue;
+
+    final first = notes.first;
+    // Only resolvable threads have a state; the thread is resolved when
+    // every note in it is.
+    final resolved = first['resolvable'] == true
+        ? notes.every((n) => n['resolved'] == true)
+        : null;
+    final position = first['type'] == 'DiffNote'
+        ? _obj(first['position'])
+        : null;
+    // A diff note keeps its file anchor even when GitLab marks it
+    // individual; only an unanchored lone note is a plain comment.
+    if (position == null && discussion['individual_note'] == true) {
+      out.add(ConversationEntry.comment(comments.first));
+      continue;
+    }
+    if (position == null) {
+      out.add(
+        ConversationEntry.thread(
+          id: id,
+          resolved: resolved,
+          comments: comments,
+        ),
+      );
+      continue;
+    }
+
+    final newLine = _int(position['new_line']);
+    final oldLine = _int(position['old_line']);
+    final start = _obj(_obj(position['line_range'])?['start']);
+    out.add(
+      ConversationEntry.thread(
+        id: id,
+        path: _str(position['new_path']) ?? _str(position['old_path']) ?? '',
+        line: newLine ?? oldLine,
+        startLine: start == null
+            ? null
+            : _int(start['new_line']) ?? _int(start['old_line']),
+        commitSha: _str(position['head_sha']) ?? '',
+        side: newLine != null
+            ? DiffSide.right
+            : (oldLine != null ? DiffSide.left : null),
+        resolved: resolved,
+        comments: comments,
+      ),
+    );
+  }
+  return List.unmodifiable(out);
+}
+
+/// Approvers from a merge request's `/approvals` response, by username.
+List<ReviewerVerdict> parseGitlabApprovals(Object? json) {
+  final approvedBy = _obj(json)?['approved_by'];
+  if (approvedBy is! List) return const [];
+  final out = <ReviewerVerdict>[];
+  for (final entry in approvedBy) {
+    final user = _obj(_obj(entry)?['user']);
+    if (user == null) continue;
+    out.add(
+      ReviewerVerdict(reviewer: _user(user), verdict: ReviewVerdict.approved),
+    );
+  }
+  out.sort((a, b) => a.reviewer.login.compareTo(b.reviewer.login));
+  return List.unmodifiable(out);
+}

@@ -286,6 +286,34 @@ final pullRequestDetailProvider = FutureProvider.family
       return forge.pullRequest(key.number);
     });
 
+/// Everything said on the request a review was opened from: comments,
+/// submitted reviews and line threads. Null when the repository is not on a
+/// forge; forge failures reach the reader.
+///
+/// Read once per opened review. The result outlives its last listener — so
+/// collapsing the section and opening it again costs no request — until the
+/// review stops showing this fetch of this request: closed, moved to another
+/// request, or reopened at a new head. The section's own refresh is the only
+/// other way it is read again.
+final pullRequestConversationProvider = FutureProvider.family
+    .autoDispose<Conversation?, PullRequestKey>((ref, key) async {
+      bool showing(ReviewTarget? target) =>
+          target != null &&
+          target.repoPath == key.repoPath &&
+          target.pullRequest?.number == key.number &&
+          target.head == key.head;
+      final link = ref.keepAlive();
+      ref.listen(reviewTargetProvider, (_, next) {
+        if (!showing(next)) link.close();
+      });
+      // Read for a review that is not on screen, nothing would ever let it
+      // go; such a read lives only as long as its listeners.
+      if (!showing(ref.read(reviewTargetProvider))) link.close();
+      final forge = await ref.watch(forgeProvider(key.repoPath).future);
+      if (forge == null) return null;
+      return forge.pullRequestConversation(key.number);
+    });
+
 /// Which commit of which repository a review's CI list reads.
 typedef ReviewChecksKey = ({String repoPath, String sha});
 
@@ -299,9 +327,13 @@ final pullRequestChecksProvider = FutureProvider.family
       return forge.checksForRef(key.sha);
     });
 
-/// Which of a request review's sections are open. Both start open the first
+/// Which of a request review's sections are open. All start open the first
 /// time a given fetch of a request is reviewed.
-typedef ReviewPullRequestSections = ({bool checks, bool description});
+typedef ReviewPullRequestSections = ({
+  bool checks,
+  bool description,
+  bool conversation,
+});
 
 /// Which request review a set of open sections belongs to: one fetch of one
 /// request, so a refetch starts open again and a diff mode switch does not.
@@ -320,4 +352,4 @@ final reviewPullRequestSectionsProvider =
     StateProvider.family<
       ReviewPullRequestSections,
       ReviewPullRequestSectionsKey
-    >((ref, _) => (checks: true, description: true));
+    >((ref, _) => (checks: true, description: true, conversation: true));

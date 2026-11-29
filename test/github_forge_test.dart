@@ -533,4 +533,390 @@ void main() {
     // Ending paging is not an error: the rows already in hand are returned.
     expect(prs, isNotEmpty);
   });
+
+  group('conversations', () {
+    String comment(int id, String at, [String login = 'ann']) =>
+        '{"id":$id,"user":{"login":"$login"},"created_at":"$at","body":"c$id"}';
+    String review(int id, String at, String state, String body, String login) =>
+        '{"id":$id,"user":{"login":"$login"},"submitted_at":"$at",'
+        '"state":"$state","body":"$body"}';
+
+    http.Response json(String body, [Map<String, String> headers = const {}]) =>
+        http.Response(body, 200, headers: headers);
+
+    test('pull request conversation reads three endpoints and merges them '
+        'oldest first', () async {
+      final paths = <String>[];
+      final forge = forgeWith(
+        MockClient((req) async {
+          paths.add(req.url.path);
+          if (req.url.path.endsWith('/issues/7/comments')) {
+            return json('[${comment(1, '2024-01-01T00:00:03Z')}]');
+          }
+          if (req.url.path.endsWith('/pulls/7/reviews')) {
+            return json(
+              '[${review(2, '2024-01-01T00:00:01Z', 'APPROVED', 'ok', 'bob')}]',
+            );
+          }
+          return json('[${comment(3, '2024-01-01T00:00:02Z')}]');
+        }),
+      );
+
+      final c = await forge.pullRequestConversation(7);
+
+      expect(
+        paths,
+        unorderedEquals([
+          '/repos/o/r/issues/7/comments',
+          '/repos/o/r/pulls/7/reviews',
+          '/repos/o/r/pulls/7/comments',
+        ]),
+      );
+      expect(c.entries.map((e) => e.runtimeType.toString()), [
+        'ConversationReview',
+        'ConversationThread',
+        'ConversationComment',
+      ]);
+      expect(c.truncated, isFalse);
+    });
+
+    test(
+      'verdicts come from every review, including empty commented ones',
+      () async {
+        final forge = forgeWith(
+          MockClient((req) async {
+            if (req.url.path.endsWith('/reviews')) {
+              return json(
+                '[${review(1, '2024-01-01T00:00:01Z', 'APPROVED', '', 'bob')},'
+                '${review(2, '2024-01-01T00:00:02Z', 'COMMENTED', '', 'bob')}]',
+              );
+            }
+            return json('[]');
+          }),
+        );
+
+        final c = await forge.pullRequestConversation(7);
+
+        expect(c.verdicts.single.reviewer.login, 'bob');
+        expect(c.verdicts.single.verdict, ReviewVerdict.approved);
+        // The empty commented review is only an envelope, so it has no row.
+        expect(c.entries.whereType<ConversationReview>().length, 1);
+      },
+    );
+
+    test('issue conversation reads only the issue comments endpoint', () async {
+      final paths = <String>[];
+      final forge = forgeWith(
+        MockClient((req) async {
+          paths.add(req.url.path);
+          return json('[${comment(1, '2024-01-01T00:00:01Z')}]');
+        }),
+      );
+
+      final c = await forge.issueConversation(4);
+
+      expect(paths, ['/repos/o/r/issues/4/comments']);
+      expect(c.entries, hasLength(1));
+      expect(c.verdicts, isEmpty);
+    });
+
+    test('a number below one throws before any request', () {
+      var calls = 0;
+      final forge = forgeWith(
+        MockClient((_) async {
+          calls++;
+          return json('[]');
+        }),
+      );
+
+      expect(() => forge.pullRequestConversation(0), throwsArgumentError);
+      expect(() => forge.issueConversation(0), throwsArgumentError);
+      expect(calls, 0);
+    });
+
+    test('a list cut at the page cap trims the timeline to a true prefix', () async {
+      final forge = GitHubForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.github,
+          client: MockClient((req) async {
+            if (req.url.path.endsWith('/issues/7/comments')) {
+              return json(
+                '[${comment(1, '2024-01-01T00:00:01Z')},'
+                '${comment(2, '2024-01-01T00:00:02Z')}]',
+                {
+                  'link':
+                      '<https://api.github.com/repos/o/r/issues/7/comments'
+                      '?per_page=100&page=2>; rel="next"',
+                },
+              );
+            }
+            if (req.url.path.endsWith('/reviews')) {
+              return json(
+                '[${review(3, '2024-01-01T00:00:01Z', 'APPROVED', 'a', 'bob')},'
+                '${review(4, '2024-01-01T00:00:03Z', 'COMMENTED', 'late', 'bob')}]',
+              );
+            }
+            return json('[]');
+          }),
+        ),
+      );
+
+      final c = await forge.pullRequestConversation(7);
+
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, DateTime.utc(2024, 1, 1, 0, 0, 2));
+      expect(c.entries, hasLength(3));
+      expect(c.entries.every((e) => !e.at!.isAfter(c.shownUntil!)), isTrue);
+    });
+
+    test('a cut list with no dated entry is still reported as cut', () async {
+      final forge = GitHubForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.github,
+          client: MockClient((req) async {
+            return json('[${comment(1, 'not a date')}]', {
+              'link':
+                  '<https://api.github.com/repos/o/r/issues/7/comments'
+                  '?per_page=100&page=2>; rel="next"',
+            });
+          }),
+        ),
+      );
+
+      final c = await forge.issueConversation(7);
+
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, isNull);
+      expect(c.entries, hasLength(1));
+    });
+
+    test('a pull request whose cut list has no dated entry is still reported '
+        'as cut', () async {
+      final forge = GitHubForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.github,
+          client: MockClient((req) async {
+            if (req.url.path.endsWith('/issues/7/comments')) {
+              return json('[${comment(1, 'not a date')}]', {
+                'link':
+                    '<https://api.github.com/repos/o/r/issues/7/comments'
+                    '?per_page=100&page=2>; rel="next"',
+              });
+            }
+            return json('[]');
+          }),
+        ),
+      );
+
+      final c = await forge.pullRequestConversation(7);
+
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, isNull);
+      expect(c.entries, hasLength(1));
+    });
+
+    test('a review after the cutoff does not set a verdict', () async {
+      final forge = GitHubForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.github,
+          client: MockClient((req) async {
+            if (req.url.path.endsWith('/issues/7/comments')) {
+              return json('[${comment(1, '2024-01-01T00:00:02Z')}]', {
+                'link':
+                    '<https://api.github.com/repos/o/r/issues/7/comments'
+                    '?per_page=100&page=2>; rel="next"',
+              });
+            }
+            if (req.url.path.endsWith('/reviews')) {
+              return json(
+                '[${review(3, '2024-01-01T00:00:01Z', 'COMMENTED', 'hm', 'bob')},'
+                '${review(4, '2024-01-01T00:00:09Z', 'APPROVED', '', 'bob')}]',
+              );
+            }
+            return json('[]');
+          }),
+        ),
+      );
+
+      final c = await forge.pullRequestConversation(7);
+
+      expect(c.truncated, isTrue);
+      expect(c.verdicts, isEmpty);
+    });
+
+    test('with two lists cut, the earlier cutoff wins', () async {
+      String next(String path) =>
+          '<https://api.github.com/repos/o/r$path?per_page=100&page=2>; '
+          'rel="next"';
+      final forge = GitHubForge(
+        host: _host,
+        maxPages: 1,
+        http: ForgeHttp(
+          kind: ForgeKind.github,
+          client: MockClient((req) async {
+            if (req.url.path.endsWith('/issues/7/comments')) {
+              return json(
+                '[${comment(1, '2024-01-01T00:00:01Z')},'
+                '${comment(2, '2024-01-01T00:00:02Z')}]',
+                {'link': next('/issues/7/comments')},
+              );
+            }
+            if (req.url.path.endsWith('/pulls/7/comments')) {
+              return json(
+                '[${comment(3, '2024-01-01T00:00:03Z')},'
+                '${comment(4, '2024-01-01T00:00:04Z')}]',
+                {'link': next('/pulls/7/comments')},
+              );
+            }
+            return json('[]');
+          }),
+        ),
+      );
+
+      final c = await forge.pullRequestConversation(7);
+
+      expect(c.shownUntil, DateTime.utc(2024, 1, 1, 0, 0, 2));
+      expect(c.entries, hasLength(2));
+      expect(c.entries.every((e) => !e.at!.isAfter(c.shownUntil!)), isTrue);
+    });
+
+    test(
+      'an untimed review sets no verdict once the conversation is cut',
+      () async {
+        final forge = GitHubForge(
+          host: _host,
+          maxPages: 1,
+          http: ForgeHttp(
+            kind: ForgeKind.github,
+            client: MockClient((req) async {
+              if (req.url.path.endsWith('/issues/7/comments')) {
+                return json('[${comment(1, '2024-01-01T00:00:02Z')}]', {
+                  'link':
+                      '<https://api.github.com/repos/o/r/issues/7/comments'
+                      '?per_page=100&page=2>; rel="next"',
+                });
+              }
+              if (req.url.path.endsWith('/reviews')) {
+                return json(
+                  '[{"id":5,"user":{"login":"bob"},"state":"APPROVED",'
+                  '"body":"ok"}]',
+                );
+              }
+              return json('[]');
+            }),
+          ),
+        );
+
+        final c = await forge.pullRequestConversation(7);
+
+        expect(c.truncated, isTrue);
+        expect(c.verdicts, isEmpty);
+      },
+    );
+
+    test('lists that each fit one page are not truncated', () async {
+      final forge = forgeWith(
+        MockClient(
+          (_) async => json('[${comment(1, '2024-01-01T00:00:01Z')}]'),
+        ),
+      );
+
+      final c = await forge.pullRequestConversation(7);
+
+      expect(c.truncated, isFalse);
+      expect(c.shownUntil, isNull);
+    });
+
+    test('a next link to another host is not followed', () async {
+      final hosts = <String>[];
+      final forge = forgeWith(
+        MockClient((req) async {
+          hosts.add(req.url.host);
+          return json('[${comment(1, '2024-01-01T00:00:01Z')}]', {
+            'link': '<https://evil.example/x?page=2>; rel="next"',
+          });
+        }),
+      );
+
+      final c = await forge.issueConversation(4);
+
+      expect(hosts.toSet(), {'api.github.com'});
+      // Not followed, but rows were left behind, so the cut is said.
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, DateTime.utc(2024, 1, 1, 0, 0, 1));
+      expect(c.entries, hasLength(1));
+    });
+
+    test('a revalidated first page still leads on to the second', () async {
+      // GitHub answers a 304 without the Link header. Paging that read the
+      // header alone would stop after the cached first page and report the
+      // discussion as complete.
+      const page2 =
+          'https://api.github.com/repos/o/r/issues/4/comments?per_page=100&page=2';
+      var revalidated = 0;
+      final forge = forgeWith(
+        MockClient((req) async {
+          if (req.headers['if-none-match'] != null) {
+            revalidated++;
+            return http.Response('', 304);
+          }
+          if (req.url.queryParameters['page'] == '2') {
+            return json('[${comment(2, '2024-01-01T00:00:02Z')}]', {
+              'etag': 'W/"p2"',
+            });
+          }
+          return json('[${comment(1, '2024-01-01T00:00:01Z')}]', {
+            'etag': 'W/"p1"',
+            'link': '<$page2>; rel="next"',
+          });
+        }),
+      );
+
+      final first = await forge.issueConversation(4);
+      final second = await forge.issueConversation(4);
+
+      expect(first.entries, hasLength(2));
+      expect(revalidated, 2, reason: 'both pages are revalidated');
+      expect(second.entries, hasLength(2));
+      expect(second.truncated, isFalse);
+    });
+
+    test('a 404 on review comments fails the conversation', () async {
+      final forge = forgeWith(
+        MockClient((req) async {
+          if (req.url.path.endsWith('/pulls/7/comments')) {
+            return http.Response('', 404);
+          }
+          return json('[]');
+        }),
+      );
+
+      await expectLater(
+        forge.pullRequestConversation(7),
+        throwsA(isA<ForgeNotVisible>()),
+      );
+    });
+
+    test(
+      'a 410 on issue comments reaches the caller as a server fault',
+      () async {
+        final forge = forgeWith(
+          MockClient((_) async => http.Response('', 410)),
+        );
+
+        await expectLater(
+          forge.issueConversation(4),
+          throwsA(isA<ForgeServerFault>()),
+        );
+      },
+    );
+  });
 }
