@@ -479,6 +479,52 @@ void main() {
     expect(forge.conversationCalls, 1);
   });
 
+  testWidgets('the conversation count includes every reply in a thread', (
+    tester,
+  ) async {
+    ForgeComment reply(String id) => ForgeComment(
+      id: id,
+      author: const ForgeUser(login: 'dan'),
+      createdAt: DateTime(2026, 10, 3),
+      body: 'reply $id',
+    );
+    final forge = _forge(
+      conversation: Conversation(
+        entries: [
+          ..._conversation().entries,
+          ConversationEntry.thread(
+            id: 't',
+            path: 'lib/a.dart',
+            line: 3,
+            comments: [reply('2'), reply('3')],
+          ),
+        ],
+      ),
+    );
+    await _pump(tester, forge: forge);
+
+    expect(find.text('CONVERSATION (3)'), findsOneWidget);
+  });
+
+  testWidgets('conversation refresh waits for the read under way', (
+    tester,
+  ) async {
+    final forge = _forge()..conversationGate = Completer<void>();
+    await _pump(tester, forge: forge, settle: false);
+    await tester.pump();
+    expect(forge.conversationCalls, 1);
+
+    await tester.tap(find.byTooltip('Refresh conversation'));
+    await tester.pump();
+    expect(forge.conversationCalls, 1);
+
+    forge.conversationGate!.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Refresh conversation'));
+    await tester.pumpAndSettle();
+    expect(forge.conversationCalls, 2);
+  });
+
   testWidgets('a closed conversation section is never read', (tester) async {
     final forge = _forge();
     await _pump(

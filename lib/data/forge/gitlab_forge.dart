@@ -93,9 +93,11 @@ class GitlabForge implements Forge {
   /// Reads pages until [limit] usable rows are in hand or [maxPages] is
   /// reached, concatenating the decoded lists.
   ///
-  /// The result's `cut` is true only when paging ended because [maxPages] was
-  /// reached while the last response still linked to a further page. Ending
-  /// on [limit] is not a cut: the caller asked for no more than it got.
+  /// The result's `cut` is true when rows were left behind: paging reached
+  /// [maxPages] while the last response still linked to a further page, or a
+  /// response named a next page on a host this caller will not follow.
+  /// Ending on [limit] is not a cut: the caller asked for no more than it
+  /// got.
   Future<({List<Object?> items, bool cut})> _readList(
     Uri url, {
     required int limit,
@@ -107,23 +109,34 @@ class GitlabForge implements Forge {
     for (var page = 0; page < maxPages && next != null; page++) {
       final response = await _http.get(next, ifNoneMatch: _cache.etagFor(next));
       final String body;
+      final String? link;
       if (response.notModified) {
         final cached = _cache.bodyFor(next);
         if (cached == null) {
           throw const ForgeMalformed('cache miss on a revalidated response');
         }
         body = cached;
+        // A 304 may omit the Link header; the page's own is still current,
+        // since the validator just said nothing about the page changed.
+        link = response.headers['link'] ?? _cache.linkFor(next);
       } else {
-        _cache.store(next, response.etag, response.body);
+        link = response.headers['link'];
+        _cache.store(next, response.etag, response.body, link: link);
         body = response.body;
       }
       final decoded = _decode(body);
       if (decoded is List) items.addAll(decoded);
       if (usableCount(items) >= limit) break;
-      next = nextPageUrl(response.headers['link'], requestedFrom: next);
-      // The last page the loop may fetch: a link still present means rows
-      // were left behind, which no request count can reveal.
-      if (page == maxPages - 1 && next != null) cut = true;
+      final requested = next;
+      next = nextPageUrl(link, requestedFrom: requested);
+      // Rows were left behind when the last page the loop may fetch still
+      // links onward, or when the forge named a next page this caller
+      // refuses to follow — the refusal protects the token, but the rows
+      // past it are just as missing.
+      if ((page == maxPages - 1 && next != null) ||
+          (next == null && hasNextLink(link))) {
+        cut = true;
+      }
     }
     return (items: items, cut: cut);
   }

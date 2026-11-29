@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/tokens.dart';
+import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/forge_server.dart';
 import '../../domain/forge/models.dart';
@@ -30,6 +31,7 @@ class IssueView extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final host = ref.watch(forgeHostProvider(target.repoPath)).valueOrNull;
     final detail = ref.watch(issueDetailProvider(target));
+    final conversation = ref.watch(issueConversationProvider(target));
     // The installation errors are worded for. Without a resolved host the
     // read fails before reaching any forge, so the public service stands in.
     final ForgeServer server = host?.server ?? kGithubCloud;
@@ -39,7 +41,9 @@ class IssueView extends ConsumerWidget {
       children: [
         _Header(
           number: target.number,
-          onRefresh: detail.isLoading
+          // Held until both reads have answered: refreshing one still under
+          // way would only start the same request again.
+          onRefresh: detail.isLoading || conversation.isLoading
               ? null
               : () {
                   ref.invalidate(issueDetailProvider(target));
@@ -230,7 +234,7 @@ class _Body extends ConsumerWidget {
         Text(
           // A count only once the forge has answered.
           switch (conversation.valueOrNull) {
-            final c? => l.convCommentsTitleCount(c.entries.length),
+            final c? => l.convCommentsTitleCount(conversationCommentCount(c)),
             null => l.convCommentsTitle,
           },
           style: TextStyle(

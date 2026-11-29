@@ -110,4 +110,49 @@ void main() {
   test('thread at is its first comment time', () {
     expect(thread('th', t(5)).at, t(5));
   });
+
+  test('cutoff also drops thread replies written after it', () {
+    final c = assembleConversation([
+      ConversationEntry.thread(
+        id: 'th',
+        comments: [
+          ForgeComment(id: 'open', author: u('a'), createdAt: t(1)),
+          ForgeComment(id: 'early', author: u('b'), createdAt: t(2)),
+          ForgeComment(id: 'late', author: u('a'), createdAt: t(4)),
+          ForgeComment(id: 'untimed', author: u('b')),
+        ],
+      ),
+    ], cutoff: t(3));
+    final th = c.entries.single as ConversationThread;
+    expect([for (final x in th.comments) x.id], ['open', 'early']);
+  });
+
+  test('replies are kept whole when nothing was cut', () {
+    final c = assembleConversation([
+      ConversationEntry.thread(
+        id: 'th',
+        comments: [
+          ForgeComment(id: 'open', author: u('a'), createdAt: t(1)),
+          ForgeComment(id: 'untimed', author: u('b')),
+        ],
+      ),
+    ]);
+    expect((c.entries.single as ConversationThread).comments, hasLength(2));
+  });
+
+  test('comment count counts every comment in a thread', () {
+    final c = assembleConversation([
+      comment('c', t(1)),
+      review('bob', ReviewVerdict.approved, t(2)),
+      ConversationEntry.thread(
+        id: 'th',
+        comments: [
+          ForgeComment(id: '1', author: u('a'), createdAt: t(3)),
+          ForgeComment(id: '2', author: u('b'), createdAt: t(4)),
+          ForgeComment(id: '3', author: u('a'), createdAt: t(5)),
+        ],
+      ),
+    ]);
+    expect(conversationCommentCount(c), 5);
+  });
 }

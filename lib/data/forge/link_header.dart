@@ -65,6 +65,22 @@ List<String> _splitSections(String header) {
 /// pointing somewhere else is treated the same way — it ends paging with the
 /// rows already in hand rather than raising, since a response naming another
 /// host is not something the person did.
+/// Whether [linkHeader] names a next page at all, usable or not.
+///
+/// [nextPageUrl] refuses links it will not follow, and its null then means
+/// two different things: there is nothing more, or there is more that this
+/// caller will not fetch. A pager that has to say when rows were left behind
+/// needs this to tell them apart.
+bool hasNextLink(String? linkHeader) {
+  final header = linkHeader?.trim() ?? '';
+  if (header.isEmpty) return false;
+  for (final part in _splitSections(header)) {
+    final match = _section.firstMatch(part.trim());
+    if (match != null && _isNextRel(match.group(2)!)) return true;
+  }
+  return false;
+}
+
 Uri? nextPageUrl(String? linkHeader, {required Uri requestedFrom}) {
   final header = linkHeader?.trim() ?? '';
   if (header.isEmpty) return null;

@@ -2,10 +2,15 @@ import '../../domain/forge/forge_error.dart';
 import 'forge_http.dart';
 
 /// One cached answer and the validator that proves it is still current.
+///
+/// [link] is the `Link` header the answer came with. A 304 carries no body
+/// and, on GitHub, no `Link` either, so a pager revalidating a page needs the
+/// stored one to know whether more pages follow.
 class _Entry {
   final String etag;
   final String body;
-  const _Entry(this.etag, this.body);
+  final String? link;
+  const _Entry(this.etag, this.body, this.link);
 }
 
 /// Bodies kept against their validators, so an unchanged resource can be
@@ -36,6 +41,9 @@ class EtagCache {
 
   String? bodyFor(Uri url) => _touch(url)?.body;
 
+  /// The `Link` header [url]'s cached answer arrived with, if it had one.
+  String? linkFor(Uri url) => _touch(url)?.link;
+
   /// Reads [url]'s entry, if any, moving it to the most-recently-used end so
   /// a read counts as use exactly like a write does.
   _Entry? _touch(Uri url) {
@@ -45,16 +53,17 @@ class EtagCache {
     return entry;
   }
 
-  /// Records [body] against [etag]. A response with no validator is dropped:
-  /// there would be no way to revalidate it, so it could only be served stale.
-  void store(Uri url, String? etag, String body) {
+  /// Records [body] against [etag], with the [link] header it came with. A
+  /// response with no validator is dropped: there would be no way to
+  /// revalidate it, so it could only be served stale.
+  void store(Uri url, String? etag, String body, {String? link}) {
     if (etag == null || etag.isEmpty) return;
     // Removing before inserting means a store of a key already present moves
     // it to the most-recently-used end rather than keeping its old position
     // — an overwrite is a use too, and must not make its own key look like
     // the next thing due for eviction.
     _entries.remove(url);
-    _entries[url] = _Entry(etag, body);
+    _entries[url] = _Entry(etag, body, link);
     if (_entries.length > maxEntries) {
       _entries.remove(_entries.keys.first);
     }

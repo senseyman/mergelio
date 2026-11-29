@@ -3,7 +3,8 @@ import 'models.dart';
 /// Puts [entries] in reading order: oldest first, entries with no time last
 /// in the order given. With a [cutoff], keeps only entries up to and
 /// including it and marks the result truncated; entries with no time are
-/// dropped then, since where they belong is unknown. With [truncated] and
+/// dropped then, since where they belong is unknown, and so are thread
+/// replies written after the cutoff. With [truncated] and
 /// no [cutoff], a list stopped early but gave no time to trim to, so every
 /// entry is kept and the result is marked truncated with no date.
 Conversation assembleConversation(
@@ -24,9 +25,22 @@ Conversation assembleConversation(
   });
   var sorted = [for (final e in indexed) e.$2];
   if (cutoff != null) {
+    bool shown(DateTime? at) => at != null && !at.isAfter(cutoff);
     sorted = [
       for (final e in sorted)
-        if (e.at != null && !e.at!.isAfter(cutoff)) e,
+        if (shown(e.at))
+          // A thread is placed by its opening comment, but its replies run
+          // on; one written after the cutoff is past the point the
+          // conversation claims to be complete up to.
+          switch (e) {
+            ConversationThread(:final comments) => e.copyWith(
+              comments: [
+                for (final c in comments)
+                  if (shown(c.createdAt)) c,
+              ],
+            ),
+            _ => e,
+          },
     ];
   }
   return Conversation(
@@ -35,6 +49,19 @@ Conversation assembleConversation(
     truncated: truncated || cutoff != null,
     shownUntil: cutoff,
   );
+}
+
+/// How many comments [conversation] holds: a thread counts each of its
+/// comments, so a reply is counted like any other comment.
+int conversationCommentCount(Conversation conversation) {
+  var n = 0;
+  for (final e in conversation.entries) {
+    n += switch (e) {
+      ConversationThread(:final comments) => comments.length,
+      _ => 1,
+    };
+  }
+  return n;
 }
 
 /// Each reviewer's standing decision: their latest approving, requesting or

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +47,7 @@ Future<_Harness> _pump(
   ForgeError? conversationError,
   bool offForge = false,
   bool launchSucceeds = true,
+  Completer<void>? conversationGate,
 }) async {
   tester.view.physicalSize = const Size(1200, 800);
   tester.view.devicePixelRatio = 1;
@@ -58,6 +61,7 @@ Future<_Harness> _pump(
           conversations: {3: conversation ?? const Conversation()},
         );
   forge?.conversationError = conversationError;
+  forge?.conversationGate = conversationGate;
   final opened = <Uri>[];
   final c = ProviderContainer(
     overrides: [
@@ -84,7 +88,13 @@ Future<_Harness> _pump(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  // A held read keeps a spinner turning, which never settles.
+  if (conversationGate == null) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump();
+  }
   return (c: c, forge: forge, opened: opened);
 }
 
@@ -231,6 +241,47 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(h.forge!.issueCalls, 2);
+    expect(h.forge!.conversationCalls, 2);
+  });
+
+  testWidgets('the comments count includes every reply in a thread', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      conversation: Conversation(
+        entries: [
+          ConversationEntry.comment(_comment('1', 'bob', 'Same here')),
+          ConversationEntry.thread(
+            id: 't',
+            comments: [
+              _comment('2', 'cy', 'Which build?'),
+              _comment('3', 'bob', 'Nightly'),
+              _comment('4', 'cy', 'Thanks'),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    expect(find.text(_l(tester).convCommentsTitleCount(4)), findsOneWidget);
+  });
+
+  testWidgets('refresh waits until the comments have answered', (tester) async {
+    final gate = Completer<void>();
+    final h = await _pump(tester, conversationGate: gate);
+    expect(h.forge!.issueCalls, 1);
+    expect(h.forge!.conversationCalls, 1);
+
+    // The issue has answered; its comments have not.
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pump();
+    expect(h.forge!.conversationCalls, 1);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
     expect(h.forge!.conversationCalls, 2);
   });
 

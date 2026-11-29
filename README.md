@@ -371,16 +371,17 @@ change never needs a second window.*
   A third collapsible section, **Conversation**, follows the description:
   the comments, each submitted review with its verdict (approved, changes
   requested, commented or dismissed), and the inline review threads with
-  their file and line (or range), the quoted lines of code on GitHub,
-  "Outdated" and "Resolved" markers and the replies, oldest first. Its
-  summary line names who approved and who asked for changes
-  (GitLab has approvals only, no "changes requested"); GitLab's system
-  entries, such as pushes and label changes, are left out. It is read once
-  per opened review, so collapsing it, reopening it or switching tabs
-  reuses the answer; its own refresh button reads it again, and a section
-  you keep closed is never read. A discussion too long to read in full
-  (more than five pages of any one list) is shown up to a date, with a note to
-  open the rest in the browser.
+  their file and line (or range), the quoted lines of code and an
+  "Outdated" marker on GitHub, a "Resolved" marker on GitLab, and the
+  replies, oldest first. The section header counts every comment, replies
+  included. Its summary line names who approved and who asked for changes;
+  GitLab has approvals only, no "changes requested", and shows who approves
+  now. GitLab's system entries, such as pushes and label changes, are left
+  out. It is read once per opened review, so collapsing it, reopening it or
+  switching tabs reuses the answer; its own refresh button reads it again,
+  and a section you keep closed is never read. A discussion too long to read
+  in full (more than five pages of any one list) is shown up to a date — no
+  comment or reply after it — with a note to open the rest in the browser.
   Read-only, like everything else here.
 - Preferences → Credentials lists your **forge accounts**, as many as you
   need: **Add account…** asks for GitHub or GitLab, then either the public
@@ -401,9 +402,10 @@ change never needs a second window.*
   way the token is never logged and never appears in an error message.
   Without a token the section still works, just against the forge's lower
   unauthenticated rate limit — on github.com that is 60 requests an hour, and
-  opening one repository costs about 23 of them, and opening a request's
-  conversation about 3 more (2 on GitLab; an issue's comments cost 1); a
-  self-hosted server applies its own limits.
+  opening one repository costs about 23 of them. A request's conversation
+  costs about 3 more (2 on GitLab), and up to 15 for a very long discussion;
+  an issue's comments cost 1, up to 5. A self-hosted server applies its own
+  limits.
 - **Desktop notifications** (Preferences → Notifications), all off by
   default: a long fetch, pull, push or clone finishing, a CI run passing or
   failing, and a pull/merge request being opened, merged or closed. They only

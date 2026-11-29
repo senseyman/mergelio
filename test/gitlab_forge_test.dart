@@ -560,7 +560,7 @@ void main() {
     });
 
     test(
-      'a next link to another host is not followed or counted as a cut',
+      'a next link to another host is not followed, but is reported as a cut',
       () async {
         final hosts = <String>[];
         final forge = GitlabForge(
@@ -587,10 +587,51 @@ void main() {
         final c = await forge.pullRequestConversation(1);
 
         expect(hosts, isNot(contains('evil.example')));
-        expect(c.truncated, isFalse);
-        expect(c.shownUntil, isNull);
+        expect(c.truncated, isTrue);
+        expect(c.shownUntil, DateTime.utc(2026, 9, 1));
         expect(c.entries.length, 1);
       },
     );
+
+    test('a revalidated first page still leads on to the second', () async {
+      var revalidated = 0;
+      final forge = GitlabForge(
+        host: _host,
+        http: ForgeHttp(
+          kind: ForgeKind.gitlab,
+          client: MockClient((req) async {
+            if (req.headers['if-none-match'] != null) {
+              revalidated++;
+              return http.Response('', 304);
+            }
+            if (req.url.queryParameters['page'] == '2') {
+              return http.Response(
+                '[${note('b', '2026-09-02T00:00:00Z')}]',
+                200,
+                headers: {'etag': 'W/"p2"'},
+              );
+            }
+            return http.Response(
+              '[${note('a', '2026-09-01T00:00:00Z')}]',
+              200,
+              headers: {
+                'etag': 'W/"p1"',
+                'link':
+                    '<https://gitlab.com$base/issues/3/discussions'
+                    '?per_page=100&page=2>; rel="next"',
+              },
+            );
+          }),
+        ),
+      );
+
+      final first = await forge.issueConversation(3);
+      final second = await forge.issueConversation(3);
+
+      expect(first.entries, hasLength(2));
+      expect(revalidated, 2);
+      expect(second.entries, hasLength(2));
+      expect(second.truncated, isFalse);
+    });
   });
 }

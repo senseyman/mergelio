@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/tokens.dart';
+import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/forge_server.dart';
 import '../../domain/forge/models.dart';
@@ -177,7 +178,7 @@ class ReviewPullRequestPanel extends ConsumerWidget {
       _Toggle(
         // A count only once the forge has answered, as for CI.
         label: switch (conversation.valueOrNull) {
-          final c? => l.convTitleCount(c.entries.length),
+          final c? => l.convTitleCount(conversationCommentCount(c)),
           null => l.convTitle,
         },
         open: open,
@@ -198,7 +199,11 @@ class ReviewPullRequestPanel extends ConsumerWidget {
                 ),
                 tooltip: l.convRefresh,
                 icon: const Icon(Icons.refresh),
-                onPressed: () => ref.invalidate(provider),
+                // Held while a read is under way, which would only be
+                // started again.
+                onPressed: conversation.isLoading
+                    ? null
+                    : () => ref.invalidate(provider),
               )
             : null,
       ),

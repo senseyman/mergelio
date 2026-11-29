@@ -849,8 +849,44 @@ void main() {
       final c = await forge.issueConversation(4);
 
       expect(hosts.toSet(), {'api.github.com'});
-      expect(c.truncated, isFalse);
+      // Not followed, but rows were left behind, so the cut is said.
+      expect(c.truncated, isTrue);
+      expect(c.shownUntil, DateTime.utc(2024, 1, 1, 0, 0, 1));
       expect(c.entries, hasLength(1));
+    });
+
+    test('a revalidated first page still leads on to the second', () async {
+      // GitHub answers a 304 without the Link header. Paging that read the
+      // header alone would stop after the cached first page and report the
+      // discussion as complete.
+      const page2 =
+          'https://api.github.com/repos/o/r/issues/4/comments?per_page=100&page=2';
+      var revalidated = 0;
+      final forge = forgeWith(
+        MockClient((req) async {
+          if (req.headers['if-none-match'] != null) {
+            revalidated++;
+            return http.Response('', 304);
+          }
+          if (req.url.queryParameters['page'] == '2') {
+            return json('[${comment(2, '2024-01-01T00:00:02Z')}]', {
+              'etag': 'W/"p2"',
+            });
+          }
+          return json('[${comment(1, '2024-01-01T00:00:01Z')}]', {
+            'etag': 'W/"p1"',
+            'link': '<$page2>; rel="next"',
+          });
+        }),
+      );
+
+      final first = await forge.issueConversation(4);
+      final second = await forge.issueConversation(4);
+
+      expect(first.entries, hasLength(2));
+      expect(revalidated, 2, reason: 'both pages are revalidated');
+      expect(second.entries, hasLength(2));
+      expect(second.truncated, isFalse);
     });
 
     test('a 404 on review comments fails the conversation', () async {
