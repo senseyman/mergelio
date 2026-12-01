@@ -9,6 +9,7 @@ import '../../domain/forge/models.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../state/feedback.dart';
 import '../../state/forge.dart';
+import '../../state/forge_actions.dart';
 import '../../state/review.dart';
 import '../common/forge_conversation.dart';
 import '../common/markdown_view.dart';
@@ -207,7 +208,13 @@ class ReviewPullRequestPanel extends ConsumerWidget {
                 // started again.
                 onPressed: conversation.isLoading
                     ? null
-                    : () => ref.invalidate(provider),
+                    : () {
+                        ref.invalidate(provider);
+                        // A check that failed — offline for a moment — is
+                        // otherwise kept for the session, blocking writes.
+                        final access = forgeWriteAccessProvider(key.repoPath);
+                        if (ref.read(access).hasError) ref.invalidate(access);
+                      },
               )
             : null,
       ),
@@ -220,30 +227,29 @@ class ReviewPullRequestPanel extends ConsumerWidget {
           error: (e, _) => _Note(forgePanelMessage(e, l, server)),
           data: (c) => c == null
               ? const SizedBox.shrink()
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ForgeConversationList(
-                      conversation: c,
-                      padding: const EdgeInsets.fromLTRB(28, 2, 14, 8),
-                      // Offered only where a reply could be sent; when
-                      // writing is blocked the composer below says why.
-                      onReply: canWrite
-                          ? (thread, body) => runForgeWrite(
-                              ref,
-                              l: l,
-                              key: key,
-                              server: server,
-                              done: l.fwReplied,
-                              write: (a) =>
-                                  a.replyToThread(key.number, thread.id, body),
-                            )
-                          : null,
-                    ),
-                    PullRequestComposer(pullRequestKey: key, server: server),
-                  ],
+              : ForgeConversationList(
+                  conversation: c,
+                  padding: const EdgeInsets.fromLTRB(28, 2, 14, 8),
+                  // Offered only where a reply could be sent; when writing
+                  // is blocked the composer below says why.
+                  onReply: canWrite
+                      ? (thread, body) => runForgeWrite(
+                          ref,
+                          l: l,
+                          key: key,
+                          server: server,
+                          done: l.fwReplied,
+                          write: (a) =>
+                              a.replyToThread(key.number, thread.id, body),
+                        )
+                      : null,
                 ),
         ),
+      // Outside the conversation's own states, so a refresh that fails
+      // does not take a comment being written down with the list. Left out
+      // only once the repository is known not to be on a forge.
+      if (open && !(conversation is AsyncData && conversation.value == null))
+        PullRequestComposer(pullRequestKey: key, server: server),
     ];
   }
 

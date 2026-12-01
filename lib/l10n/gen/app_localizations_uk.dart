@@ -6519,4 +6519,8 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get pfForgeWritesBody =>
       'Дозволяє Mergelio коментувати, відповідати й надсилати рецензії в pull і merge requests вашим токеном — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
+
+  @override
+  String get fwMaybeSent =>
+      'Відповіді не дочекалися — можливо, все одно опубліковано. Перегляньте обговорення, перш ніж надсилати знову.';
 }

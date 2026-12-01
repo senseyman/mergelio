@@ -10285,6 +10285,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lets Mergelio comment, reply and submit reviews on pull and merge requests with your token, each only when you click it. Off: Mergelio only reads from forges.'**
   String get pfForgeWritesBody;
+
+  /// No description provided for @fwMaybeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer in time — it may have been posted anyway. Check the conversation before sending again.'**
+  String get fwMaybeSent;
 }
 
 class _AppLocalizationsDelegate

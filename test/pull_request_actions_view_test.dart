@@ -393,4 +393,89 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a failed access check is tried again on refresh', (
+    tester,
+  ) async {
+    final forge = _forge()..accessError = const ForgeOffline('down');
+    await _pump(tester, forge: forge);
+    expect(_enabled(tester, 'Approve'), isFalse);
+    expect(forge.writeAccessCalls, 1);
+
+    forge.accessError = null;
+    await tester.tap(find.byTooltip('Refresh conversation'));
+    await tester.pumpAndSettle();
+
+    expect(forge.writeAccessCalls, 2);
+    expect(_enabled(tester, 'Approve'), isTrue);
+  });
+
+  testWidgets('a failed refresh keeps the comment being written', (
+    tester,
+  ) async {
+    final forge = _forge();
+    await _pump(tester, forge: forge);
+
+    await tester.enterText(_field, 'Half a thought');
+    await tester.pump();
+    forge.conversationError = const ForgeOffline('down');
+    await tester.tap(find.byTooltip('Refresh conversation'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(_field).controller!.text, 'Half a thought');
+  });
+
+  testWidgets('a reply being written stays with its thread when the '
+      'conversation changes around it', (tester) async {
+    final forge = _forge();
+    await _pump(tester, forge: forge);
+
+    await tester.tap(find.text('Reply'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('fw-reply-field-555')),
+      'For 555',
+    );
+    // An earlier thread appears, ahead of the one being replied to.
+    forge.conversations[7] = Conversation(
+      entries: [
+        ConversationEntry.thread(
+          id: '444',
+          path: 'lib/b.dart',
+          line: 1,
+          comments: [
+            ForgeComment(
+              id: '444',
+              author: const ForgeUser(login: 'eve'),
+              createdAt: DateTime(2026, 10, 1),
+              body: 'Earlier',
+            ),
+          ],
+        ),
+        ..._conversation.entries,
+      ],
+    );
+    await tester.tap(find.byTooltip('Refresh conversation'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('fw-reply-field-444')), findsNothing);
+    final field = find.byKey(const ValueKey('fw-reply-field-555'));
+    expect(tester.widget<TextField>(field).controller!.text, 'For 555');
+  });
+
+  testWidgets('a write with no answer warns it may have been posted and '
+      'shows the conversation again', (tester) async {
+    final forge = _forge()..writeError = const ForgeOffline('timed out');
+    final c = await _pump(tester, forge: forge);
+
+    await tester.enterText(_field, 'Ship it');
+    await tester.pump();
+    await tester.tap(find.text('Comment'));
+    await tester.pumpAndSettle();
+
+    expect(c.read(toastProvider).last.description, contains('may have'));
+    expect(forge.conversationCalls, 2);
+    expect(tester.widget<TextField>(_field).controller!.text, 'Ship it');
+    await _drainToasts(tester);
+  });
 }

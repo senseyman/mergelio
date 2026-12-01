@@ -220,9 +220,14 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
   final List<(int, String, String)> replies = [];
   final List<(int, ReviewDecision, String, String)> reviews = [];
 
+  /// Armed to make the next access checks fail.
+  ForgeError? accessError;
+
   @override
   Future<ForgeWriteAccess> writeAccess() async {
     writeAccessCalls++;
+    final error = accessError;
+    if (error != null) throw error;
     return access;
   }
 

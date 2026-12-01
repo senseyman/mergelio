@@ -75,9 +75,15 @@ Future<bool> runForgeWrite(
   } on ForgeError catch (e) {
     toast.show(
       l.fwFailed(forgeServerDisplayName(server)),
-      description: forgeWriteMessage(e, l, server),
+      // With no answer the write may still have landed; sending it again
+      // blind would post it twice.
+      description: e is ForgeOffline
+          ? l.fwMaybeSent
+          : forgeWriteMessage(e, l, server),
       kind: ToastKind.error,
     );
+    // Shows whether it landed, so the person can tell before resending.
+    if (e is ForgeOffline) ref.invalidate(pullRequestConversationProvider(key));
     if (e is ForgeForbidden || e is ForgeUnauthenticated) {
       ref.invalidate(forgeWriteAccessProvider(key.repoPath));
     }

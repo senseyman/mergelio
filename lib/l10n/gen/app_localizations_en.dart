@@ -6399,4 +6399,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pfForgeWritesBody =>
       'Lets Mergelio comment, reply and submit reviews on pull and merge requests with your token, each only when you click it. Off: Mergelio only reads from forges.';
+
+  @override
+  String get fwMaybeSent =>
+      'No answer in time — it may have been posted anyway. Check the conversation before sending again.';
 }

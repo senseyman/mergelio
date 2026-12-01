@@ -55,6 +55,13 @@ class ForgeConversationList extends StatelessWidget {
             ),
           for (final entry in conversation.entries)
             Padding(
+              // Keyed so a reply being written stays with its thread when a
+              // refresh puts entries ahead of it. The key sits here, on the
+              // list's own child, because siblings are matched only there.
+              key: switch (entry) {
+                ConversationThread(:final id) => ValueKey(('thread', id)),
+                _ => null,
+              },
               padding: const EdgeInsets.only(bottom: 10),
               child: switch (entry) {
                 ConversationComment(:final comment) => _Comment(comment),
