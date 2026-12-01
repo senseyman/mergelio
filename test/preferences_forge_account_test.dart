@@ -257,4 +257,48 @@ void main() {
       expect(ctl.state.forgeRefreshIntervalSeconds, 300);
     });
   });
+
+  group('forge actions', () {
+    SwitchListTile tile(WidgetTester tester) => tester.widget<SwitchListTile>(
+      find.ancestor(
+        of: find.text('Allow actions on the forge'),
+        matching: find.byType(SwitchListTile),
+      ),
+    );
+
+    Future<void> reveal(WidgetTester tester) => tester.dragUntilVisible(
+      find.text('Allow actions on the forge'),
+      _credentialsListView,
+      const Offset(0, -80),
+    );
+
+    testWidgets('are off until turned on, and say what turning on allows', (
+      tester,
+    ) async {
+      await _openCredentialsTab(tester);
+      await reveal(tester);
+
+      expect(tile(tester).value, isFalse);
+      await tester.dragUntilVisible(
+        find.textContaining('only when you click it'),
+        _credentialsListView,
+        const Offset(0, -80),
+      );
+      expect(find.textContaining('only when you click it'), findsOneWidget);
+    });
+
+    testWidgets('turn on from the switch', (tester) async {
+      await _openCredentialsTab(tester);
+      await reveal(tester);
+
+      await tester.tap(find.text('Allow actions on the forge'));
+      await tester.pump();
+
+      expect(tile(tester).value, isTrue);
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('Allow actions on the forge')),
+      );
+      expect(container.read(settingsProvider).forgeWritesEnabled, isTrue);
+    });
+  });
 }

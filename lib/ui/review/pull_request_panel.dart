@@ -9,15 +9,18 @@ import '../../domain/forge/models.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../state/feedback.dart';
 import '../../state/forge.dart';
+import '../../state/forge_actions.dart';
 import '../../state/review.dart';
 import '../common/forge_conversation.dart';
 import '../common/markdown_view.dart';
 import '../workspace/forge_presentation.dart';
+import 'pull_request_composer.dart';
 
 /// What a review opened from a pull request shows above its commits: the
 /// request itself, the CI jobs the forge reports for the commit on screen
 /// (the first page of each source, up to a hundred), and the description as
-/// it reads on the forge. Read-only — nothing here writes to the forge.
+/// it reads on the forge, then its conversation. The conversation is the only
+/// part that writes, and only once the person has allowed forge actions.
 ///
 /// Each part fails on its own: a forge that cannot be read costs this panel
 /// its rows, never the diff below, which comes from local git.
@@ -168,6 +171,8 @@ class ReviewPullRequestPanel extends ConsumerWidget {
   ) {
     final open = sections.conversation;
     final provider = pullRequestConversationProvider(key);
+    final canWrite =
+        open && forgeWriteBlockedText(ref, l, key.repoPath, server) == null;
     // Closed, a read already started is still watched, so the count appears
     // when it lands; watching one that was never started would start the
     // request the closed section is avoiding.
@@ -203,7 +208,13 @@ class ReviewPullRequestPanel extends ConsumerWidget {
                 // started again.
                 onPressed: conversation.isLoading
                     ? null
-                    : () => ref.invalidate(provider),
+                    : () {
+                        ref.invalidate(provider);
+                        // A check that failed — offline for a moment — is
+                        // otherwise kept for the session, blocking writes.
+                        final access = forgeWriteAccessProvider(key.repoPath);
+                        if (ref.read(access).hasError) ref.invalidate(access);
+                      },
               )
             : null,
       ),
@@ -219,8 +230,26 @@ class ReviewPullRequestPanel extends ConsumerWidget {
               : ForgeConversationList(
                   conversation: c,
                   padding: const EdgeInsets.fromLTRB(28, 2, 14, 8),
+                  // Offered only where a reply could be sent; when writing
+                  // is blocked the composer below says why.
+                  onReply: canWrite
+                      ? (thread, body) => runForgeWrite(
+                          ref,
+                          l: l,
+                          key: key,
+                          server: server,
+                          done: l.fwReplied,
+                          write: (a) =>
+                              a.replyToThread(key.number, thread.id, body),
+                        )
+                      : null,
                 ),
         ),
+      // Outside the conversation's own states, so a refresh that fails
+      // does not take a comment being written down with the list. Left out
+      // only once the repository is known not to be on a forge.
+      if (open && !(conversation is AsyncData && conversation.value == null))
+        PullRequestComposer(pullRequestKey: key, server: server),
     ];
   }
 

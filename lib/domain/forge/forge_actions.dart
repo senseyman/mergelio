@@ -1,0 +1,159 @@
+// Writing to a forge: what may be sent, and whether this token may send it.
+// Kept apart from the read-only Forge interface so that everything that only
+// reads — and every fake standing in for it — stays untouched by writes.
+
+/// What a reviewer concludes when submitting a review. A plain comment is
+/// not one: it is sent with [ForgeActions.commentOnPullRequest].
+enum ReviewDecision { approve, requestChanges }
+
+/// Whether [decision] means anything without text. An approval stands on its
+/// own; a request for changes that says nothing is not one.
+bool reviewNeedsBody(ReviewDecision decision) =>
+    decision != ReviewDecision.approve;
+
+/// What the token in use may do on this repository, as far as the forge
+/// says.
+sealed class ForgeWriteAccess {
+  const ForgeWriteAccess();
+}
+
+/// Writes may be tried. [confirmed] is false when the forge does not report
+/// what a token may do — a fine-grained GitHub token, or a GitLab that keeps
+/// it to itself — so a refusal can still come back from the write itself.
+class WriteAllowed extends ForgeWriteAccess {
+  final bool confirmed;
+  const WriteAllowed({required this.confirmed});
+
+  @override
+  bool operator ==(Object other) =>
+      other is WriteAllowed && other.confirmed == confirmed;
+  @override
+  int get hashCode => Object.hash(WriteAllowed, confirmed);
+  @override
+  String toString() => 'WriteAllowed(confirmed: $confirmed)';
+}
+
+/// The token can read here but not write; [scope] is the one it lacks.
+class WriteReadOnly extends ForgeWriteAccess {
+  final String scope;
+  const WriteReadOnly(this.scope);
+
+  @override
+  bool operator ==(Object other) =>
+      other is WriteReadOnly && other.scope == scope;
+  @override
+  int get hashCode => Object.hash(WriteReadOnly, scope);
+  @override
+  String toString() => 'WriteReadOnly($scope)';
+}
+
+/// No token is on file for this forge, so nothing can be written.
+class WriteNoToken extends ForgeWriteAccess {
+  const WriteNoToken();
+
+  @override
+  bool operator ==(Object other) => other is WriteNoToken;
+  @override
+  int get hashCode => (WriteNoToken).hashCode;
+  @override
+  String toString() => 'WriteNoToken';
+}
+
+/// Why writing is not offered right now.
+enum WriteBlock {
+  /// The person has not turned forge actions on.
+  off,
+
+  /// The repository is not on a forge this app knows.
+  noForge,
+
+  /// No token is on file for the forge.
+  noToken,
+
+  /// The token may read but not write.
+  readOnly,
+}
+
+/// Why writing is blocked, or null when it may be tried. [access] is null
+/// when the repository is not on a forge. The switch comes first: with it
+/// off nothing about the token was ever asked.
+WriteBlock? writeBlock({
+  required bool enabled,
+  required ForgeWriteAccess? access,
+}) {
+  if (!enabled) return WriteBlock.off;
+  return switch (access) {
+    null => WriteBlock.noForge,
+    WriteNoToken() => WriteBlock.noToken,
+    WriteReadOnly() => WriteBlock.readOnly,
+    WriteAllowed() => null,
+  };
+}
+
+/// Write access to one repository's pull requests.
+///
+/// Every method checks its arguments before anything goes out and throws
+/// [ArgumentError] synchronously for one no forge would accept, so a caller's
+/// bug never becomes a request. Failures from the forge arrive as
+/// `ForgeError`s.
+abstract class ForgeActions {
+  /// The review decisions this forge can record.
+  Set<ReviewDecision> get reviewDecisions;
+
+  /// What the token in use may do here. Asks the forge at most once per
+  /// call, and never when there is no token.
+  Future<ForgeWriteAccess> writeAccess();
+
+  /// Adds a plain comment to request [number].
+  Future<void> commentOnPullRequest(int number, String body);
+
+  /// Adds [body] to the thread [threadId] on request [number] — an id as the
+  /// conversation read from this same forge reported it.
+  Future<void> replyToThread(int number, String threadId, String body);
+
+  /// Records [decision] on request [number] for the commit [headSha] the
+  /// reviewer was looking at.
+  Future<void> submitReview(
+    int number, {
+    required ReviewDecision decision,
+    required String headSha,
+    String body = '',
+  });
+}
+
+final _fullSha = RegExp(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})$');
+
+/// Checks what every write shares. Thrown, not returned, so it cannot be
+/// mistaken for a sanitiser.
+void checkWriteNumber(int number) {
+  if (number < 1) {
+    throw ArgumentError.value(number, 'number', 'must be positive');
+  }
+}
+
+void checkWriteBody(String body) {
+  if (body.trim().isEmpty) {
+    throw ArgumentError.value(body, 'body', 'must not be empty');
+  }
+}
+
+void checkWriteSha(String sha) {
+  if (!_fullSha.hasMatch(sha)) {
+    throw ArgumentError.value(sha, 'headSha', 'must be a full commit id');
+  }
+}
+
+/// Checks a review before it is sent: a decision this forge records, a full
+/// commit id, and text where the decision needs it.
+void checkReview(
+  Set<ReviewDecision> offered,
+  ReviewDecision decision,
+  String headSha,
+  String body,
+) {
+  if (!offered.contains(decision)) {
+    throw ArgumentError.value(decision, 'decision', 'not offered here');
+  }
+  checkWriteSha(headSha);
+  if (reviewNeedsBody(decision)) checkWriteBody(body);
+}

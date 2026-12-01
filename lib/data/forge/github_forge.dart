@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge.dart';
+import '../../domain/forge/forge_actions.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/models.dart';
@@ -10,8 +11,9 @@ import 'forge_http.dart';
 import 'github_parse.dart';
 import 'link_header.dart';
 
-/// Read access to one repository on github.com or GitHub Enterprise Server.
-class GitHubForge implements Forge {
+/// Access to one repository on github.com or GitHub Enterprise Server: every
+/// read, and the pull request writes a person has chosen to allow.
+class GitHubForge implements Forge, ForgeActions {
   @override
   final ForgeHost host;
 
@@ -374,5 +376,87 @@ class GitHubForge implements Forge {
       cutoff: cutoff,
       truncated: lists.any((l) => l.cut),
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Writes
+
+  Uri _repoApi(String path) =>
+      host.server.api('/repos/${host.owner}/${host.repo}$path');
+
+  /// A review comment id: GitHub's are integers, and this one is spliced
+  /// into a URL path, so anything else could address another endpoint.
+  static final _commentId = RegExp(r'^[0-9]+$');
+
+  @override
+  Set<ReviewDecision> get reviewDecisions => const {
+    ReviewDecision.approve,
+    ReviewDecision.requestChanges,
+  };
+
+  @override
+  Future<ForgeWriteAccess> writeAccess() async {
+    if (!_http.hasToken) return const WriteNoToken();
+    // Read directly rather than through the cache: the scope header is what
+    // this call is for, and the cache keeps only bodies.
+    final response = await _http.get(_repoApi(''));
+    final scopesHeader = response.headers['x-oauth-scopes'];
+    // Fine-grained tokens and app tokens report no scopes at all; what they
+    // may do only shows when a write is tried.
+    if (scopesHeader == null) return const WriteAllowed(confirmed: false);
+    final scopes = {
+      for (final s in scopesHeader.split(','))
+        if (s.trim().isNotEmpty) s.trim(),
+    };
+    final json = _decode(response.body);
+    // Unknown privacy counts as private: asking for the wider scope is the
+    // answer that cannot turn out wrong.
+    final public = json is Map && json['private'] == false;
+    if (scopes.contains('repo') || (public && scopes.contains('public_repo'))) {
+      return const WriteAllowed(confirmed: true);
+    }
+    return WriteReadOnly(public ? 'public_repo' : 'repo');
+  }
+
+  @override
+  Future<void> commentOnPullRequest(int number, String body) {
+    checkWriteNumber(number);
+    checkWriteBody(body);
+    // A pull request's own comments live on the issue it shares a number
+    // with; /pulls/n/comments holds only line comments.
+    return _http.post(_repoApi('/issues/$number/comments'), {'body': body});
+  }
+
+  @override
+  Future<void> replyToThread(int number, String threadId, String body) {
+    checkWriteNumber(number);
+    if (!_commentId.hasMatch(threadId)) {
+      throw ArgumentError.value(threadId, 'threadId', 'not a comment id');
+    }
+    checkWriteBody(body);
+    return _http.post(_repoApi('/pulls/$number/comments/$threadId/replies'), {
+      'body': body,
+    });
+  }
+
+  @override
+  Future<void> submitReview(
+    int number, {
+    required ReviewDecision decision,
+    required String headSha,
+    String body = '',
+  }) {
+    checkWriteNumber(number);
+    checkReview(reviewDecisions, decision, headSha, body);
+    return _http.post(_repoApi('/pulls/$number/reviews'), {
+      // Records the verdict against the commit the reviewer saw, not
+      // whatever the head has become by the time the request lands.
+      'commit_id': headSha,
+      'event': switch (decision) {
+        ReviewDecision.approve => 'APPROVE',
+        ReviewDecision.requestChanges => 'REQUEST_CHANGES',
+      },
+      'body': body,
+    });
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
@@ -72,22 +73,77 @@ class ForgeHttp {
     },
   };
 
+  /// Whether calls carry a token. Writes need one; reads do not.
+  bool get hasToken => _token != null;
+
   Future<ForgeHttpResponse> get(Uri url, {String? ifNoneMatch}) async {
+    final response = await _send('GET', url, {
+      'If-None-Match': ?ifNoneMatch,
+    }, null);
+    final status = response.status;
+    if (status == 304 || (status >= 200 && status < 300)) return response;
+    _refuseRedirect(status);
+    throw forgeErrorForStatus(status, response.headers);
+  }
+
+  /// Sends [json] to [url] as a write.
+  ///
+  /// The same rules as [get] — https only, no redirect followed, the same
+  /// timeout — plus one of its own: with no token there is nobody to write
+  /// as, so nothing goes out. Failures are read the way a write means them:
+  /// a 403 that is not a spent limit is a refusal of this token, and a 405,
+  /// 409 or 422 is the forge declining the change with its own reason.
+  Future<ForgeHttpResponse> post(Uri url, Map<String, Object?> json) async {
+    if (_token == null) {
+      // Checked after the scheme so a bad url is still reported as one.
+      _refuseInsecure(url);
+      throw const ForgeUnauthenticated();
+    }
+    final response = await _send('POST', url, const {
+      'Content-Type': 'application/json',
+    }, jsonEncode(json));
+    final status = response.status;
+    if (status >= 200 && status < 300) return response;
+    _refuseRedirect(status);
+    throw forgeWriteErrorForStatus(status, response.headers, response.body);
+  }
+
+  void _refuseInsecure(Uri url) {
     if (url.scheme != 'https') {
       // Refuse before this ever reaches the network: a forge is always
       // reached over https, no matter what a caller's URL says.
       throw const ForgeMalformed('refusing non-https url');
     }
+  }
+
+  void _refuseRedirect(int status) {
+    if (status >= 300 && status < 400) {
+      // GitHub answers 301 when a repository has been renamed. Refusing to
+      // follow it means that case surfaces as an error here rather than
+      // silently sending the token onward — resolving the new location is
+      // a job for the layer that knows what a repository is, not this one.
+      throw const ForgeMalformed('unexpected redirect');
+    }
+  }
+
+  Future<ForgeHttpResponse> _send(
+    String method,
+    Uri url,
+    Map<String, String> extraHeaders,
+    String? body,
+  ) async {
+    _refuseInsecure(url);
 
     final token = _token;
     // A client that follows redirects resends these headers, bearer token
     // included, to wherever the redirect points — a host this call never
     // chose to trust. Building the request by hand and disabling redirects
     // keeps the token from ever going out over a hop this code did not
-    // approve; a 3xx response is handled explicitly below instead.
-    final request = http.Request('GET', url)
+    // approve; a 3xx response is handled by the caller instead.
+    final request = http.Request(method, url)
       ..followRedirects = false
-      ..headers.addAll({..._headers(token), 'If-None-Match': ?ifNoneMatch});
+      ..headers.addAll({..._headers(token), ...extraHeaders});
+    if (body != null) request.body = body;
 
     final http.Response response;
     try {
@@ -104,24 +160,77 @@ class ForgeHttp {
       // "offline", which is the honest answer either way.
       throw const ForgeOffline('could not reach forge');
     }
-
-    final status = response.statusCode;
-    if (status == 304 || (status >= 200 && status < 300)) {
-      return ForgeHttpResponse(
-        status: status,
-        body: response.body,
-        headers: response.headers,
-      );
-    }
-    if (status >= 300 && status < 400) {
-      // GitHub answers 301 when a repository has been renamed. Refusing to
-      // follow it means that case surfaces as an error here rather than
-      // silently sending the token onward — resolving the new location is
-      // a job for the layer that knows what a repository is, not this one.
-      throw const ForgeMalformed('unexpected redirect');
-    }
-    throw forgeErrorForStatus(status, response.headers);
+    return ForgeHttpResponse(
+      status: response.statusCode,
+      body: response.body,
+      headers: response.headers,
+    );
   }
 
   void close() => _client.close();
+}
+
+/// The failure a write's non-success [status] represents. Differs from a
+/// read's only where a write means something else by the same status.
+ForgeError forgeWriteErrorForStatus(
+  int status,
+  Map<String, String> headers,
+  String body,
+) {
+  final read = forgeErrorForStatus(status, headers);
+  // A read's 403 is "not visible"; a write's is a token or role that may
+  // not do this, which is a different thing to tell the person.
+  if (status == 403 && read is ForgeNotVisible) return const ForgeForbidden();
+  if (status == 405 || status == 409 || status == 422) {
+    return ForgeRejected(status, forgeRejectionReason(body));
+  }
+  return read;
+}
+
+/// The longest reason kept from a forge's refusal.
+const _maxReason = 200;
+
+/// The forge's own one-line explanation in an error [body], or empty when
+/// there is none to read.
+///
+/// GitHub puts specifics in `errors` (strings or objects with `message`) and
+/// a generic word in `message`, so the specifics win. GitLab puts it in
+/// `message` — a string, a list, or field names mapped to lists — or in
+/// `error`.
+String forgeRejectionReason(String body) {
+  Object? json;
+  try {
+    json = jsonDecode(body);
+  } on FormatException {
+    return '';
+  }
+  if (json is! Map) return '';
+
+  String? first(Object? value) {
+    if (value is String) return value;
+    if (value is List) {
+      for (final v in value) {
+        final s = first(v);
+        if (s != null) return s;
+      }
+      return null;
+    }
+    if (value is Map) {
+      final message = value['message'];
+      if (message != null) return first(message);
+      for (final MapEntry(:key, value: inner) in value.entries) {
+        final s = first(inner);
+        if (s != null) return '$key $s';
+      }
+    }
+    return null;
+  }
+
+  final raw =
+      first(json['errors']) ??
+      first(json['message']) ??
+      first(json['error']) ??
+      '';
+  final line = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return line.length > _maxReason ? line.substring(0, _maxReason) : line;
 }

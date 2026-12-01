@@ -6438,4 +6438,94 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get convRefresh => 'Оновити обговорення';
+
+  @override
+  String get fwComposerHint => 'Залиште коментар';
+
+  @override
+  String get fwComment => 'Коментувати';
+
+  @override
+  String get fwApprove => 'Схвалити';
+
+  @override
+  String get fwRequestChanges => 'Попросити змін';
+
+  @override
+  String get fwReply => 'Відповісти';
+
+  @override
+  String get fwReplyHint => 'Напишіть відповідь';
+
+  @override
+  String get fwSend => 'Надіслати';
+
+  @override
+  String get fwPosted => 'Коментар опубліковано';
+
+  @override
+  String get fwReplied => 'Відповідь опубліковано';
+
+  @override
+  String get fwApprovedDone => 'Схвалено';
+
+  @override
+  String get fwChangesRequestedDone => 'Попрошено змін';
+
+  @override
+  String fwFailed(String forge) {
+    return 'Не вдалося надіслати до $forge';
+  }
+
+  @override
+  String get fwBlockedOff =>
+      'Дії на форджі вимкнено. Увімкніть їх у Налаштуваннях → Облікові дані, щоб коментувати й рецензувати тут.';
+
+  @override
+  String fwBlockedNoToken(String forge) {
+    return 'Додайте токен $forge у Налаштуваннях → Облікові дані, щоб коментувати й рецензувати тут.';
+  }
+
+  @override
+  String fwBlockedReadOnly(String scope) {
+    return 'Цей токен може лише читати. Для коментарів і рецензій потрібен дозвіл «$scope».';
+  }
+
+  @override
+  String get fwBlockedNoForge =>
+      'Цей репозиторій не на форджі, куди Mergelio може писати.';
+
+  @override
+  String get fwCheckingAccess => 'Перевіряємо, що дозволено цьому токену…';
+
+  @override
+  String fwErrForbidden(String forge) {
+    return '$forge відмовив: цей токен або обліковий запис не може цього робити тут.';
+  }
+
+  @override
+  String fwErrRejected(String forge, String reason) {
+    return '$forge відхилив: $reason';
+  }
+
+  @override
+  String fwErrRejectedNoReason(String forge) {
+    return '$forge відхилив зміну.';
+  }
+
+  @override
+  String get pfForgeWrites => 'Дозволити дії на форджі';
+
+  @override
+  String get pfForgeWritesBody =>
+      'Дозволяє Mergelio коментувати, відповідати й надсилати рецензії в pull і merge requests вашим токеном — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
+
+  @override
+  String get fwMaybeSent =>
+      'Відповіді не дочекалися — можливо, все одно опубліковано. Перегляньте обговорення, перш ніж надсилати знову.';
+
+  @override
+  String fwApprovedCommentFailed(String reason) {
+    return 'Коментар не опубліковано: $reason';
+  }
 }

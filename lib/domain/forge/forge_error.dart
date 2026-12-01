@@ -31,6 +31,37 @@ class ForgeNotVisible extends ForgeError {
   String toString() => 'ForgeNotVisible';
 }
 
+/// The token is accepted, but may not do what was asked here: it lacks a
+/// scope, or its owner lacks the role. Only writes report this; a read that
+/// is refused is indistinguishable from one that is not visible.
+class ForgeForbidden extends ForgeError {
+  const ForgeForbidden();
+  @override
+  String toString() => 'ForgeForbidden';
+}
+
+/// The forge understood a write and declined it — approving one's own
+/// request, a head that moved, a body too long. [reason] is the forge's own
+/// one-line explanation, empty when it gave none.
+class ForgeRejected extends ForgeError {
+  final int status;
+  final String reason;
+  const ForgeRejected(this.status, this.reason);
+  @override
+  String toString() => 'ForgeRejected($status)';
+}
+
+/// An approval went through, but the comment sent with it did not. Two
+/// requests on forges that record an approval without text; [cause] is why
+/// the second one failed. Kept apart from a plain failure because retrying
+/// the whole review would approve again and could still lose the comment.
+class ForgeApprovedCommentFailed extends ForgeError {
+  final ForgeError cause;
+  const ForgeApprovedCommentFailed(this.cause);
+  @override
+  String toString() => 'ForgeApprovedCommentFailed($cause)';
+}
+
 /// The request never reached the forge.
 ///
 /// [detail] is echoed verbatim by [toString], so whatever constructs this

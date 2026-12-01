@@ -159,6 +159,10 @@ abstract class AppSettings with _$AppSettings {
     // How long an operation must run before finishing it is worth a
     // notification, in seconds.
     @Default(10) int notifyLongOpSeconds,
+    // Whether Mergelio may write to a forge on the person's behalf —
+    // comment, reply, review. Off by default: the app only ever read from
+    // forges before, and turning that into writing is the person's call.
+    @Default(false) bool forgeWritesEnabled,
   }) = _AppSettings;
 
   factory AppSettings.fromJson(Map<String, dynamic> json) =>

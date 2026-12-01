@@ -6318,4 +6318,94 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get convRefresh => 'Refresh conversation';
+
+  @override
+  String get fwComposerHint => 'Leave a comment';
+
+  @override
+  String get fwComment => 'Comment';
+
+  @override
+  String get fwApprove => 'Approve';
+
+  @override
+  String get fwRequestChanges => 'Request changes';
+
+  @override
+  String get fwReply => 'Reply';
+
+  @override
+  String get fwReplyHint => 'Write a reply';
+
+  @override
+  String get fwSend => 'Send';
+
+  @override
+  String get fwPosted => 'Comment posted';
+
+  @override
+  String get fwReplied => 'Reply posted';
+
+  @override
+  String get fwApprovedDone => 'Approved';
+
+  @override
+  String get fwChangesRequestedDone => 'Changes requested';
+
+  @override
+  String fwFailed(String forge) {
+    return 'Could not post to $forge';
+  }
+
+  @override
+  String get fwBlockedOff =>
+      'Actions on the forge are off. Turn them on in Preferences → Credentials to comment and review here.';
+
+  @override
+  String fwBlockedNoToken(String forge) {
+    return 'Add a $forge token in Preferences → Credentials to comment and review here.';
+  }
+
+  @override
+  String fwBlockedReadOnly(String scope) {
+    return 'This token can only read. Commenting and reviewing need the “$scope” scope.';
+  }
+
+  @override
+  String get fwBlockedNoForge =>
+      'This repository is not on a forge Mergelio can write to.';
+
+  @override
+  String get fwCheckingAccess => 'Checking what this token may do…';
+
+  @override
+  String fwErrForbidden(String forge) {
+    return '$forge refused: this token or account may not do that here.';
+  }
+
+  @override
+  String fwErrRejected(String forge, String reason) {
+    return '$forge declined: $reason';
+  }
+
+  @override
+  String fwErrRejectedNoReason(String forge) {
+    return '$forge declined the change.';
+  }
+
+  @override
+  String get pfForgeWrites => 'Allow actions on the forge';
+
+  @override
+  String get pfForgeWritesBody =>
+      'Lets Mergelio comment, reply and submit reviews on pull and merge requests with your token, each only when you click it. Off: Mergelio only reads from forges.';
+
+  @override
+  String get fwMaybeSent =>
+      'No answer in time — it may have been posted anyway. Check the conversation before sending again.';
+
+  @override
+  String fwApprovedCommentFailed(String reason) {
+    return 'The comment was not posted: $reason';
+  }
 }
