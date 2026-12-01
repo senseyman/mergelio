@@ -1,3 +1,5 @@
+import 'forge_error.dart';
+
 // Writing to a forge: what may be sent, and whether this token may send it.
 // Kept apart from the read-only Forge interface so that everything that only
 // reads — and every fake standing in for it — stays untouched by writes.
@@ -5,6 +7,9 @@
 /// What a reviewer concludes when submitting a review. A plain comment is
 /// not one: it is sent with [ForgeActions.commentOnPullRequest].
 enum ReviewDecision { approve, requestChanges }
+
+/// How a request's commits land on its target branch.
+enum MergeMethod { merge, squash, rebase }
 
 /// Whether [decision] means anything without text. An approval stands on its
 /// own; a request for changes that says nothing is not one.
@@ -119,6 +124,75 @@ abstract class ForgeActions {
     required String headSha,
     String body = '',
   });
+
+  /// The merge methods this repository allows, as far as the forge says.
+  /// A read, made only when a merge is about to be offered.
+  Future<Set<MergeMethod>> mergeMethods();
+
+  /// Merges request [number] with [method]. The forge refuses when the
+  /// request's head is no longer [headSha], so a push made since the review
+  /// opened is never merged unseen. The merge commit, if any, is made by the
+  /// forge.
+  Future<void> mergePullRequest(
+    int number, {
+    required MergeMethod method,
+    required String headSha,
+  });
+
+  /// Closes request [number], or reopens it when [open].
+  Future<void> setPullRequestOpen(int number, {required bool open});
+
+  /// Starts again the CI runs on [headSha] that failed and that this forge
+  /// can restart, and says how many were restarted and how many the forge
+  /// refused. CI reported by an outside service cannot be restarted here.
+  Future<RerunResult> rerunFailedChecks(String headSha);
+}
+
+/// What re-running failed CI came to: runs restarted, and runs the forge
+/// refused to restart. Both zero when nothing had failed.
+class RerunResult {
+  final int started;
+  final int refused;
+  const RerunResult({required this.started, required this.refused});
+
+  @override
+  bool operator ==(Object other) =>
+      other is RerunResult &&
+      other.started == started &&
+      other.refused == refused;
+  @override
+  int get hashCode => Object.hash(started, refused);
+  @override
+  String toString() => 'RerunResult(started: $started, refused: $refused)';
+}
+
+/// Restarts each of [ids] with [restart] and says how many took.
+///
+/// One the forge refuses — too old to re-run, already running again, not
+/// allowed — does not stop the rest, since each run stands on its own. Only
+/// when every one was refused does the first refusal reach the caller, so a
+/// refusal is never reported as "nothing to restart". A failure that is not
+/// a refusal (offline, rate limited) stops at once.
+Future<RerunResult> restartEach(
+  List<int> ids,
+  Future<void> Function(int id) restart,
+) async {
+  var count = 0;
+  var refused = 0;
+  ForgeError? firstRefusal;
+  for (final id in ids) {
+    try {
+      await restart(id);
+      count++;
+    } on ForgeError catch (e) {
+      if (e is! ForgeRejected && e is! ForgeForbidden) rethrow;
+      firstRefusal ??= e;
+      refused++;
+    }
+  }
+  final refusal = firstRefusal;
+  if (count == 0 && refusal != null) throw refusal;
+  return RerunResult(started: count, refused: refused);
 }
 
 final _fullSha = RegExp(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})$');

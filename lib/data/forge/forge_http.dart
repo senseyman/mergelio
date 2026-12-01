@@ -92,14 +92,29 @@ class ForgeHttp {
   /// timeout — plus one of its own: with no token there is nobody to write
   /// as, so nothing goes out. Failures are read the way a write means them:
   /// a 403 that is not a spent limit is a refusal of this token, and a 405,
-  /// 409 or 422 is the forge declining the change with its own reason.
-  Future<ForgeHttpResponse> post(Uri url, Map<String, Object?> json) async {
+  /// 406, 409 or 422 is the forge declining the change with its own reason.
+  Future<ForgeHttpResponse> post(Uri url, Map<String, Object?> json) =>
+      _write('POST', url, json);
+
+  /// [post] with PUT, for the writes a forge models as replacing a state.
+  Future<ForgeHttpResponse> put(Uri url, Map<String, Object?> json) =>
+      _write('PUT', url, json);
+
+  /// [post] with PATCH, for the writes a forge models as editing a field.
+  Future<ForgeHttpResponse> patch(Uri url, Map<String, Object?> json) =>
+      _write('PATCH', url, json);
+
+  Future<ForgeHttpResponse> _write(
+    String method,
+    Uri url,
+    Map<String, Object?> json,
+  ) async {
     if (_token == null) {
       // Checked after the scheme so a bad url is still reported as one.
       _refuseInsecure(url);
       throw const ForgeUnauthenticated();
     }
-    final response = await _send('POST', url, const {
+    final response = await _send(method, url, const {
       'Content-Type': 'application/json',
     }, jsonEncode(json));
     final status = response.status;
@@ -181,7 +196,8 @@ ForgeError forgeWriteErrorForStatus(
   // A read's 403 is "not visible"; a write's is a token or role that may
   // not do this, which is a different thing to tell the person.
   if (status == 403 && read is ForgeNotVisible) return const ForgeForbidden();
-  if (status == 405 || status == 409 || status == 422) {
+  // 406 is GitLab's "this branch cannot be merged".
+  if (status == 405 || status == 406 || status == 409 || status == 422) {
     return ForgeRejected(status, forgeRejectionReason(body));
   }
   return read;

@@ -559,7 +559,7 @@ void main() {
         l: lookupAppLocalizations(const Locale('en')),
         key: (repoPath: '/repo', number: 7, head: _head),
         server: kGithubCloud,
-        done: 'done',
+        done: (_) => 'done',
         write: (_) async => called = true,
       );
 
@@ -569,4 +569,25 @@ void main() {
       await _drainToasts(tester);
     });
   }
+
+  testWidgets('closing the review while a comment is under way does not '
+      'fail once the forge answers', (tester) async {
+    final forge = _forge()..writeGate = Completer<void>();
+    final c = await _pump(tester, forge: forge);
+
+    await tester.enterText(_field, 'Ship it');
+    await tester.pump();
+    await tester.tap(find.text('Comment'));
+    await tester.pump();
+    c.read(reviewTargetProvider.notifier).state = null;
+    await tester.pumpAndSettle();
+
+    forge.writeGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(forge.comments, [(7, 'Ship it')]);
+    expect(c.read(toastProvider).last.title, 'Comment posted');
+    await _drainToasts(tester);
+  });
 }

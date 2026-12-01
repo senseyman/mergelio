@@ -126,7 +126,7 @@ void main() {
       expect(forge.post(_url, const {}), throwsA(isA<ForgeUnauthenticated>()));
     });
 
-    for (final status in [405, 409, 422]) {
+    for (final status in [405, 406, 409, 422]) {
       test('a $status is a refusal carrying the forge reason', () async {
         final forge = _http(
           (_) async => http.Response('{"message": "Nope"}', status),
@@ -211,5 +211,62 @@ void main() {
       expect(reason, isNot(contains('\n')));
       expect(reason.length, lessThanOrEqualTo(200));
     });
+  });
+
+  group('ForgeHttp.put and patch', () {
+    for (final (name, send) in [
+      ('PUT', (ForgeHttp h, Uri u) => h.put(u, {'a': 1})),
+      ('PATCH', (ForgeHttp h, Uri u) => h.patch(u, {'a': 1})),
+    ]) {
+      test('$name sends its method and JSON body without redirects', () async {
+        late http.Request seen;
+        final forge = _http((req) async {
+          seen = req;
+          return http.Response('{}', 200);
+        });
+
+        await send(forge, _url);
+
+        expect(seen.method, name);
+        expect(seen.followRedirects, isFalse);
+        expect(seen.headers['authorization'], 'Bearer ghp_secretvalue');
+        expect(jsonDecode(seen.body), {'a': 1});
+      });
+
+      test('$name refuses without a token or over http', () async {
+        var calls = 0;
+        final noToken = _http((_) async {
+          calls++;
+          return http.Response('{}', 200);
+        }, token: null);
+        final any = _http((_) async {
+          calls++;
+          return http.Response('{}', 200);
+        });
+
+        await expectLater(
+          send(noToken, _url),
+          throwsA(isA<ForgeUnauthenticated>()),
+        );
+        await expectLater(
+          send(any, Uri.parse('http://api.github.com/x')),
+          throwsA(isA<ForgeMalformed>()),
+        );
+        expect(calls, 0);
+      });
+
+      test('$name maps failures the way a write means them', () {
+        final forge = _http(
+          (_) async => http.Response('{"message": "Head moved"}', 409),
+        );
+
+        expect(
+          send(forge, _url),
+          throwsA(
+            isA<ForgeRejected>().having((e) => e.reason, 'r', 'Head moved'),
+          ),
+        );
+      });
+    }
   });
 }

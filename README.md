@@ -400,6 +400,25 @@ change never needs a second window.*
   fine-grained tokens do not report their permissions, so the buttons stay
   on and a refusal says why. With forge actions off nothing about the token
   is asked.
+- With forge actions on, the request's heading also offers **Merge…** and
+  **Close** on an open request, **Close** on a draft and **Reopen** on a
+  closed one. Merge always asks first — whatever the destructive-action
+  setting says — and offers only the methods the repository allows: merge
+  commit, squash or rebase on GitHub; merge or squash on GitLab, where
+  rebasing is the project's own setting. The forge makes the merge, not
+  Mergelio, which commits nothing locally; fetch afterwards to see it. The
+  merge is sent for the commit you reviewed, so the forge refuses it if the
+  request was pushed to since, and Merge is disabled once the review shows
+  that. Close and reopen need no confirmation; both can be reversed.
+- When a CI job failed, the CI section's header gets a **Re-run failed**
+  button: on GitHub it re-runs the failed jobs of each GitHub Actions run on
+  the reviewed commit, on GitLab it retries the newest failed pipeline of
+  each ref, reading up to five pages of runs. A cancelled run is left alone
+  — someone stopped it on purpose — and so is a GitHub run waiting for
+  approval ("action required"); checks reported by an outside service cannot
+  be restarted from here either, so the button can answer that there was
+  nothing it could re-run. Runs the forge refuses to restart, such as ones
+  too old, are skipped and counted in the message.
 - Preferences → Credentials lists your **forge accounts**, as many as you
   need: **Add account…** asks for GitHub or GitLab, then either the public
   service or a self-hosted server's address (`https://` only — over plain
@@ -433,9 +452,10 @@ change never needs a second window.*
   notification brings up that repository's tab and, for a request, opens it
   in the review.
 - Nothing is written to the forge unless you turn on forge actions, and
-  then only the comments, replies and reviews you send. No pull request is
-  created or merged from the app. Otherwise the only writes are local — the
-  branch a checkout creates — and your token in the credential helper.
+  then only what you click: comments, replies, reviews, merging, closing or
+  reopening a request, and re-running failed CI. No pull request is created
+  from the app. Otherwise the only writes are local — the branch a checkout
+  creates — and your token in the credential helper.
 
 ### Merge tool
 
@@ -860,7 +880,8 @@ Mergelio has no accounts and phones home to nothing by default.
   is polled while they are off, which is the default.
 - **Forge actions are opt-in.** Until you turn them on, Mergelio only reads
   from GitHub and GitLab. With them on, it writes only what you send by
-  clicking — a comment, a reply, a review — under your token's account, and
+  clicking — a comment, a reply, a review, a merge, closing or reopening a
+  request, re-running failed CI — under your token's account, and
   asks the forge once per repository what that token is allowed to do.
 - Credentials are handled by your existing git credential helper and
   `ssh-agent`; Mergelio does not store passwords or tokens itself. The one

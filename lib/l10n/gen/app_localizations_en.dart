@@ -6398,7 +6398,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pfForgeWritesBody =>
-      'Lets Mergelio comment, reply and submit reviews on pull and merge requests with your token, each only when you click it. Off: Mergelio only reads from forges.';
+      'Lets Mergelio comment, reply, submit reviews, merge, close or reopen pull and merge requests, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.';
 
   @override
   String get fwMaybeSent =>
@@ -6407,5 +6407,83 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String fwApprovedCommentFailed(String reason) {
     return 'The comment was not posted: $reason';
+  }
+
+  @override
+  String get fwMerge => 'Merge…';
+
+  @override
+  String fwMergeTitle(String label, String target) {
+    return 'Merge $label into $target?';
+  }
+
+  @override
+  String get fwMergeMethodMerge => 'Create a merge commit';
+
+  @override
+  String get fwMergeMethodSquash => 'Squash and merge';
+
+  @override
+  String get fwMergeMethodRebase => 'Rebase and merge';
+
+  @override
+  String get fwMergeConfirm => 'Merge';
+
+  @override
+  String fwMergeForgeCommits(String forge) {
+    return '$forge makes the merge on its side — Mergelio commits nothing locally. Fetch afterwards to see it here. This cannot be undone from Mergelio.';
+  }
+
+  @override
+  String get fwMergedDone => 'Merged';
+
+  @override
+  String get fwMergeHeadMoved =>
+      'New commits were pushed since this review opened. Open the review again to merge what you have seen.';
+
+  @override
+  String get fwMergeNoMethod =>
+      'This repository allows no merge method Mergelio can use.';
+
+  @override
+  String get fwClose => 'Close';
+
+  @override
+  String get fwReopen => 'Reopen';
+
+  @override
+  String get fwClosedDone => 'Closed';
+
+  @override
+  String get fwReopenedDone => 'Reopened';
+
+  @override
+  String get fwRerun => 'Re-run failed';
+
+  @override
+  String fwRerunDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Re-running $count failed runs',
+      one: 'Re-running 1 failed run',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fwRerunNothing(String forge) {
+    return 'No failed run here that $forge can re-run';
+  }
+
+  @override
+  String fwRerunRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count could not be re-run',
+      one: '1 could not be re-run',
+    );
+    return '$_temp0';
   }
 }

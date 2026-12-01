@@ -6518,7 +6518,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get pfForgeWritesBody =>
-      'Дозволяє Mergelio коментувати, відповідати й надсилати рецензії в pull і merge requests вашим токеном — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
+      'Дозволяє Mergelio вашим токеном коментувати, відповідати, надсилати рецензії, зливати, закривати чи знову відкривати pull і merge requests та перезапускати невдалий CI — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
 
   @override
   String get fwMaybeSent =>
@@ -6527,5 +6527,87 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String fwApprovedCommentFailed(String reason) {
     return 'Коментар не опубліковано: $reason';
+  }
+
+  @override
+  String get fwMerge => 'Злити…';
+
+  @override
+  String fwMergeTitle(String label, String target) {
+    return 'Злити $label у $target?';
+  }
+
+  @override
+  String get fwMergeMethodMerge => 'Створити коміт злиття';
+
+  @override
+  String get fwMergeMethodSquash => 'Об’єднати коміти й злити';
+
+  @override
+  String get fwMergeMethodRebase => 'Перебазувати й злити';
+
+  @override
+  String get fwMergeConfirm => 'Злити';
+
+  @override
+  String fwMergeForgeCommits(String forge) {
+    return 'Злиття робить $forge на своєму боці — Mergelio нічого не комітить локально. Щоб побачити його тут, зробіть fetch. Скасувати це з Mergelio не можна.';
+  }
+
+  @override
+  String get fwMergedDone => 'Злито';
+
+  @override
+  String get fwMergeHeadMoved =>
+      'Відтоді, як відкрили цей перегляд, з’явилися нові коміти. Відкрийте перегляд знову, щоб злити те, що ви бачили.';
+
+  @override
+  String get fwMergeNoMethod =>
+      'Цей репозиторій не дозволяє жодного способу злиття, доступного Mergelio.';
+
+  @override
+  String get fwClose => 'Закрити';
+
+  @override
+  String get fwReopen => 'Відкрити знову';
+
+  @override
+  String get fwClosedDone => 'Закрито';
+
+  @override
+  String get fwReopenedDone => 'Відкрито знову';
+
+  @override
+  String get fwRerun => 'Перезапустити невдалі';
+
+  @override
+  String fwRerunDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Перезапущено $count невдалого запуску',
+      many: 'Перезапущено $count невдалих запусків',
+      few: 'Перезапущено $count невдалі запуски',
+      one: 'Перезапущено 1 невдалий запуск',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fwRerunNothing(String forge) {
+    return 'Тут немає невдалих запусків, які $forge може перезапустити';
+  }
+
+  @override
+  String fwRerunRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count не вдалося перезапустити',
+      many: '$count не вдалося перезапустити',
+      few: '$count не вдалося перезапустити',
+      one: '1 не вдалося перезапустити',
+    );
+    return '$_temp0';
   }
 }

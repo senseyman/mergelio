@@ -459,4 +459,95 @@ class GitHubForge implements Forge, ForgeActions {
       'body': body,
     });
   }
+
+  @override
+  Future<Set<MergeMethod>> mergeMethods() async {
+    final json = _decode(await fetchWithCache(_http, _cache, _repoApi('')));
+    // GitHub shows these settings only to a token that may push; one it
+    // hides counts as allowed, and a merge it does not allow is refused by
+    // the forge with its own reason.
+    bool allowed(String key) => json is! Map || json[key] != false;
+    return {
+      if (allowed('allow_merge_commit')) MergeMethod.merge,
+      if (allowed('allow_squash_merge')) MergeMethod.squash,
+      if (allowed('allow_rebase_merge')) MergeMethod.rebase,
+    };
+  }
+
+  @override
+  Future<void> mergePullRequest(
+    int number, {
+    required MergeMethod method,
+    required String headSha,
+  }) {
+    checkWriteNumber(number);
+    checkWriteSha(headSha);
+    return _http.put(_repoApi('/pulls/$number/merge'), {
+      // Refused with 409 when the head moved past what was reviewed.
+      'sha': headSha,
+      'merge_method': switch (method) {
+        MergeMethod.merge => 'merge',
+        MergeMethod.squash => 'squash',
+        MergeMethod.rebase => 'rebase',
+      },
+    });
+  }
+
+  @override
+  Future<void> setPullRequestOpen(int number, {required bool open}) {
+    checkWriteNumber(number);
+    return _http.patch(_repoApi('/pulls/$number'), {
+      'state': open ? 'open' : 'closed',
+    });
+  }
+
+  /// Conclusions GitHub can re-run the failed jobs of. A cancelled run is
+  /// left alone: someone stopped it on purpose.
+  static const _rerunnable = {'failure', 'timed_out', 'startup_failure'};
+
+  @override
+  Future<RerunResult> rerunFailedChecks(String headSha) {
+    checkWriteSha(headSha);
+    return _rerunFailed(headSha);
+  }
+
+  Future<RerunResult> _rerunFailed(String headSha) async {
+    final runs = await _readFreshPages(
+      _repoUrl('/actions/runs', {'head_sha': headSha}),
+      (json) => json is Map ? json['workflow_runs'] : null,
+    );
+    final ids = <int>[];
+    for (final run in runs) {
+      if (run is! Map) continue;
+      final id = run['id'];
+      // The id is spliced into the path; only a real number may be.
+      if (id is! int || id < 1) continue;
+      if (run['status'] != 'completed') continue;
+      if (!_rerunnable.contains(run['conclusion'])) continue;
+      ids.add(id);
+    }
+    return restartEach(
+      ids,
+      (id) =>
+          _http.post(_repoApi('/actions/runs/$id/rerun-failed-jobs'), const {}),
+    );
+  }
+
+  /// Every page of a list read fresh, not through the cache — what failed a
+  /// moment ago is the whole question — up to [maxPages], following only a
+  /// next link on this host. [items] picks the list out of one page's body.
+  Future<List<Object?>> _readFreshPages(
+    Uri url,
+    Object? Function(Object? json) items,
+  ) async {
+    final all = <Object?>[];
+    Uri? next = url;
+    for (var page = 0; page < maxPages && next != null; page++) {
+      final response = await _http.get(next);
+      final list = items(_decode(response.body));
+      if (list is List) all.addAll(list);
+      next = nextPageUrl(response.headers['link'], requestedFrom: next);
+    }
+    return all;
+  }
 }

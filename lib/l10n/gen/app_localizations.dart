@@ -10283,7 +10283,7 @@ abstract class AppLocalizations {
   /// No description provided for @pfForgeWritesBody.
   ///
   /// In en, this message translates to:
-  /// **'Lets Mergelio comment, reply and submit reviews on pull and merge requests with your token, each only when you click it. Off: Mergelio only reads from forges.'**
+  /// **'Lets Mergelio comment, reply, submit reviews, merge, close or reopen pull and merge requests, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.'**
   String get pfForgeWritesBody;
 
   /// No description provided for @fwMaybeSent.
@@ -10297,6 +10297,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The comment was not posted: {reason}'**
   String fwApprovedCommentFailed(String reason);
+
+  /// No description provided for @fwMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge…'**
+  String get fwMerge;
+
+  /// No description provided for @fwMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge {label} into {target}?'**
+  String fwMergeTitle(String label, String target);
+
+  /// No description provided for @fwMergeMethodMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a merge commit'**
+  String get fwMergeMethodMerge;
+
+  /// No description provided for @fwMergeMethodSquash.
+  ///
+  /// In en, this message translates to:
+  /// **'Squash and merge'**
+  String get fwMergeMethodSquash;
+
+  /// No description provided for @fwMergeMethodRebase.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebase and merge'**
+  String get fwMergeMethodRebase;
+
+  /// No description provided for @fwMergeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get fwMergeConfirm;
+
+  /// No description provided for @fwMergeForgeCommits.
+  ///
+  /// In en, this message translates to:
+  /// **'{forge} makes the merge on its side — Mergelio commits nothing locally. Fetch afterwards to see it here. This cannot be undone from Mergelio.'**
+  String fwMergeForgeCommits(String forge);
+
+  /// No description provided for @fwMergedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged'**
+  String get fwMergedDone;
+
+  /// No description provided for @fwMergeHeadMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'New commits were pushed since this review opened. Open the review again to merge what you have seen.'**
+  String get fwMergeHeadMoved;
+
+  /// No description provided for @fwMergeNoMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'This repository allows no merge method Mergelio can use.'**
+  String get fwMergeNoMethod;
+
+  /// No description provided for @fwClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get fwClose;
+
+  /// No description provided for @fwReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen'**
+  String get fwReopen;
+
+  /// No description provided for @fwClosedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get fwClosedDone;
+
+  /// No description provided for @fwReopenedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopened'**
+  String get fwReopenedDone;
+
+  /// No description provided for @fwRerun.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-run failed'**
+  String get fwRerun;
+
+  /// No description provided for @fwRerunDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Re-running 1 failed run} other{Re-running {count} failed runs}}'**
+  String fwRerunDone(int count);
+
+  /// No description provided for @fwRerunNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No failed run here that {forge} can re-run'**
+  String fwRerunNothing(String forge);
+
+  /// No description provided for @fwRerunRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 could not be re-run} other{{count} could not be re-run}}'**
+  String fwRerunRefused(int count);
 }
 
 class _AppLocalizationsDelegate
