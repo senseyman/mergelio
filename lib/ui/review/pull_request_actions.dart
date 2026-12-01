@@ -48,9 +48,13 @@ class _PullRequestActionsRowState extends ConsumerState<PullRequestActionsRow> {
 
   /// Reads again everything a change of the request's state shows in: its
   /// own heading here, and the request list beside the review.
-  void _rereadRequest() {
-    ref.invalidate(pullRequestDetailProvider(_key));
-    ref.invalidate(pullRequestPanelProvider(_key.repoPath));
+  /// Takes the key now, not when it runs: by then this widget may be gone.
+  void Function(ProviderContainer) get _rereadRequest {
+    final key = _key;
+    return (container) {
+      container.invalidate(pullRequestDetailProvider(key));
+      container.invalidate(pullRequestPanelProvider(key.repoPath));
+    };
   }
 
   Future<void> _run(Future<void> Function() body) async {
@@ -275,7 +279,7 @@ class _RerunFailedChecksButtonState
         server: widget.server,
         done: (n) => n == 0 ? l.fwRerunNothing(forge) : l.fwRerunDone(n),
         write: (a) => a.rerunFailedChecks(key.head),
-        reread: () => ref.invalidate(
+        reread: (c) => c.invalidate(
           pullRequestChecksProvider((repoPath: key.repoPath, sha: key.head)),
         ),
       );

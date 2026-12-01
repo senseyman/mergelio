@@ -549,9 +549,9 @@ class GitlabForge implements Forge, ForgeActions {
       for (final p in newest.values)
         if (p.status == 'failed') p.id,
     ]..sort();
-    for (final id in retry) {
-      await _http.post(_projectApi('/pipelines/$id/retry'), const {});
-    }
-    return retry.length;
+    return restartEach(
+      retry,
+      (id) => _http.post(_projectApi('/pipelines/$id/retry'), const {}),
+    );
   }
 }

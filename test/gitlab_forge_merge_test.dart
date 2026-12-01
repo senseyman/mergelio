@@ -193,4 +193,21 @@ void main() {
       expect(r.seen, hasLength(1));
     });
   });
+
+  test('GitLab: one refused retry does not stop the rest', () async {
+    final r = _forge((req) {
+      if (req.method == 'GET') {
+        return _json([
+          {'id': 30, 'ref': 'a', 'status': 'failed'},
+          {'id': 40, 'ref': 'b', 'status': 'failed'},
+        ]);
+      }
+      return req.url.path.contains('/30/')
+          ? _json({'message': 'Pipeline cannot be retried'}, 422)
+          : http.Response('{}', 201);
+    });
+
+    expect(await r.forge.rerunFailedChecks(_sha), 1);
+    expect(r.seen, hasLength(3));
+  });
 }

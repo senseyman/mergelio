@@ -33,14 +33,20 @@ String? forgeWriteBlockedText(
   WidgetRef ref,
   AppLocalizations l,
   String repoPath,
+  ForgeServer server,
+) => _blockedText(
+  l,
+  server,
+  enabled: ref.watch(settingsProvider.select((s) => s.forgeWritesEnabled)),
+  access: ref.watch(forgeWriteAccessProvider(repoPath)),
+);
+
+String? _blockedText(
+  AppLocalizations l,
   ForgeServer server, {
-  bool watch = true,
+  required bool enabled,
+  required AsyncValue<ForgeWriteAccess?> access,
 }) {
-  final enabled = watch
-      ? ref.watch(settingsProvider.select((s) => s.forgeWritesEnabled))
-      : ref.read(settingsProvider).forgeWritesEnabled;
-  final provider = forgeWriteAccessProvider(repoPath);
-  final access = watch ? ref.watch(provider) : ref.read(provider);
   if (enabled && access.isLoading) return l.fwCheckingAccess;
   if (enabled && access.hasError) {
     return forgePanelMessage(access.error!, l, server);
@@ -60,6 +66,8 @@ String? forgeWriteBlockedText(
 ///
 /// On success, and when no answer came so it may have landed, [reread]
 /// runs so what changed shows; by default it reads the conversation again.
+/// It is handed the container rather than using the caller's ref, which may
+/// be gone by then.
 /// On a refusal of the token the write access is asked about again, so the
 /// composer stops offering what the forge will not take. [done] words the
 /// success from what the write returned.
@@ -70,12 +78,16 @@ Future<bool> runForgeWrite<T>(
   required ForgeServer server,
   required String Function(T result) done,
   required Future<T> Function(ForgeActions actions) write,
-  void Function()? reread,
+  void Function(ProviderContainer container)? reread,
 }) async {
+  // Everything after the first await goes through the container, not [ref]:
+  // the widget that started the write may be gone by the time the forge
+  // answers — the review closed — and the write still has to be reported.
+  final container = ProviderScope.containerOf(ref.context, listen: false);
   void readAgain() => reread != null
-      ? reread()
-      : ref.invalidate(pullRequestConversationProvider(key));
-  final toast = ref.read(toastProvider.notifier);
+      ? reread(container)
+      : container.invalidate(pullRequestConversationProvider(key));
+  final toast = container.read(toastProvider.notifier);
   void failed([String? why]) => toast.show(
     l.fwFailed(forgeServerDisplayName(server)),
     description: why,
@@ -86,15 +98,19 @@ Future<bool> runForgeWrite<T>(
     // Checked here, where every write passes, not only by what the composer
     // enables: no caller may send while writes are off or the token is
     // known to be read-only.
-    final enabled = ref.read(settingsProvider).forgeWritesEnabled;
+    final enabled = container.read(settingsProvider).forgeWritesEnabled;
     final access = enabled
-        ? await ref.read(forgeWriteAccessProvider(key.repoPath).future)
+        ? await container.read(forgeWriteAccessProvider(key.repoPath).future)
         : null;
     if (writeBlock(enabled: enabled, access: access) != null) {
-      failed(forgeWriteBlockedText(ref, l, key.repoPath, server, watch: false));
+      failed(
+        _blockedText(l, server, enabled: enabled, access: AsyncData(access)),
+      );
       return false;
     }
-    final actions = await ref.read(forgeActionsProvider(key.repoPath).future);
+    final actions = await container.read(
+      forgeActionsProvider(key.repoPath).future,
+    );
     if (actions == null) throw const ForgeNotVisible();
     result = await write(actions);
   } on ForgeApprovedCommentFailed catch (e) {
@@ -107,7 +123,7 @@ Future<bool> runForgeWrite<T>(
     );
     // The approval landed and should show; the text stays to send again as
     // a comment.
-    ref.invalidate(pullRequestConversationProvider(key));
+    container.invalidate(pullRequestConversationProvider(key));
     return false;
   } on ForgeError catch (e) {
     toast.show(
@@ -122,7 +138,7 @@ Future<bool> runForgeWrite<T>(
     // Shows whether it landed, so the person can tell before resending.
     if (e is ForgeOffline) readAgain();
     if (e is ForgeForbidden || e is ForgeUnauthenticated) {
-      ref.invalidate(forgeWriteAccessProvider(key.repoPath));
+      container.invalidate(forgeWriteAccessProvider(key.repoPath));
     }
     return false;
   }

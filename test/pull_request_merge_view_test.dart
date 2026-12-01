@@ -449,4 +449,25 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('closing the review while a merge is under way does not '
+      'fail once the forge answers', (tester) async {
+    final forge = _forge()..writeGate = Completer<void>();
+    final seen = await _pump(tester, forge: forge);
+
+    await tester.tap(find.text('Merge…'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Merge'));
+    await tester.pump();
+    seen.container.read(reviewTargetProvider.notifier).state = null;
+    await tester.pumpAndSettle();
+
+    forge.writeGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(forge.merges, hasLength(1));
+    expect(seen.container.read(toastProvider).last.title, 'Merged');
+    await _drainToasts(tester);
+  });
 }

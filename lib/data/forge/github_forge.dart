@@ -520,7 +520,7 @@ class GitHubForge implements Forge, ForgeActions {
     final json = _decode(response.body);
     final runs = json is Map ? json['workflow_runs'] : null;
     if (runs is! List) return 0;
-    var count = 0;
+    final ids = <int>[];
     for (final run in runs) {
       if (run is! Map) continue;
       final id = run['id'];
@@ -528,12 +528,12 @@ class GitHubForge implements Forge, ForgeActions {
       if (id is! int || id < 1) continue;
       if (run['status'] != 'completed') continue;
       if (!_rerunnable.contains(run['conclusion'])) continue;
-      await _http.post(
-        _repoApi('/actions/runs/$id/rerun-failed-jobs'),
-        const {},
-      );
-      count++;
+      ids.add(id);
     }
-    return count;
+    return restartEach(
+      ids,
+      (id) =>
+          _http.post(_repoApi('/actions/runs/$id/rerun-failed-jobs'), const {}),
+    );
   }
 }

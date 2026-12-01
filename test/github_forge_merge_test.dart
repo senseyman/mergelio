@@ -240,4 +240,36 @@ void main() {
       expect(r.seen, isEmpty);
     });
   });
+
+  group('GitHub re-run when some runs refuse', () {
+    http.Response route(http.Request req, Set<String> refuse) {
+      if (req.method == 'GET') {
+        return _json({
+          'workflow_runs': [
+            {'id': 11, 'status': 'completed', 'conclusion': 'failure'},
+            {'id': 14, 'status': 'completed', 'conclusion': 'failure'},
+          ],
+        });
+      }
+      return refuse.any(req.url.path.contains)
+          ? _json({'message': 'Unable to re-run this workflow run'}, 403)
+          : http.Response('', 201);
+    }
+
+    test(
+      'one refused run does not stop the rest, and is not counted',
+      () async {
+        final r = _forge((req) => route(req, {'/11/'}));
+
+        expect(await r.forge.rerunFailedChecks(_sha), 1);
+        expect(r.seen, hasLength(3));
+      },
+    );
+
+    test('when every run refuses, the refusal reaches the caller', () {
+      final r = _forge((req) => route(req, {'/11/', '/14/'}));
+
+      expect(r.forge.rerunFailedChecks(_sha), throwsA(isA<ForgeForbidden>()));
+    });
+  });
 }

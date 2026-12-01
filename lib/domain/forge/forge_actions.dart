@@ -1,3 +1,5 @@
+import 'forge_error.dart';
+
 // Writing to a forge: what may be sent, and whether this token may send it.
 // Kept apart from the read-only Forge interface so that everything that only
 // reads — and every fake standing in for it — stays untouched by writes.
@@ -144,6 +146,33 @@ abstract class ForgeActions {
   /// can restart, and returns how many were restarted — zero when none
   /// failed. CI reported by an outside service cannot be restarted here.
   Future<int> rerunFailedChecks(String headSha);
+}
+
+/// Restarts each of [ids] with [restart] and returns how many took.
+///
+/// One the forge refuses — too old to re-run, already running again, not
+/// allowed — does not stop the rest, since each run stands on its own. Only
+/// when every one was refused does the first refusal reach the caller, so a
+/// refusal is never reported as "nothing to restart". A failure that is not
+/// a refusal (offline, rate limited) stops at once.
+Future<int> restartEach(
+  List<int> ids,
+  Future<void> Function(int id) restart,
+) async {
+  var count = 0;
+  ForgeError? firstRefusal;
+  for (final id in ids) {
+    try {
+      await restart(id);
+      count++;
+    } on ForgeError catch (e) {
+      if (e is! ForgeRejected && e is! ForgeForbidden) rethrow;
+      firstRefusal ??= e;
+    }
+  }
+  final refusal = firstRefusal;
+  if (count == 0 && refusal != null) throw refusal;
+  return count;
 }
 
 final _fullSha = RegExp(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})$');
