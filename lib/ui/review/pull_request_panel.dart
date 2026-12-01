@@ -14,6 +14,7 @@ import '../../state/review.dart';
 import '../common/forge_conversation.dart';
 import '../common/markdown_view.dart';
 import '../workspace/forge_presentation.dart';
+import 'pull_request_actions.dart';
 import 'pull_request_composer.dart';
 
 /// What a review opened from a pull request shows above its commits: the
@@ -91,14 +92,29 @@ class ReviewPullRequestPanel extends ConsumerWidget {
             error: (e, _) => _Note(forgePanelMessage(e, l, server)),
             data: (d) => d == null
                 ? _Note(l.rvPrNoForge)
-                : _Heading(
-                    detail: d,
-                    label: pr.label,
-                    reviewedHead: target.head,
-                    reviewedTarget: pr.targetBranch,
-                    onOpen: host == null
-                        ? null
-                        : () => _open(context, ref, host),
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Heading(
+                        detail: d,
+                        label: pr.label,
+                        reviewedHead: target.head,
+                        reviewedTarget: pr.targetBranch,
+                        onOpen: host == null
+                            ? null
+                            : () => _open(context, ref, host),
+                      ),
+                      PullRequestActionsRow(
+                        detail: d,
+                        pullRequestKey: (
+                          repoPath: repoPath,
+                          number: pr.number,
+                          head: target.head,
+                        ),
+                        server: server,
+                        label: pr.label,
+                      ),
+                    ],
                   ),
           ),
         ),
@@ -116,6 +132,22 @@ class ReviewPullRequestPanel extends ConsumerWidget {
               description: sections.description,
               conversation: sections.conversation,
             )),
+            // Only where something failed: there is nothing to restart
+            // otherwise.
+            trailing:
+                checks.valueOrNull?.runs.any(
+                      (r) => r.state == CheckState.failure,
+                    ) ==
+                    true
+                ? RerunFailedChecksButton(
+                    pullRequestKey: (
+                      repoPath: repoPath,
+                      number: pr.number,
+                      head: target.head,
+                    ),
+                    server: server,
+                  )
+                : null,
           ),
           if (sections.checks)
             ...checks.when(
@@ -238,7 +270,7 @@ class ReviewPullRequestPanel extends ConsumerWidget {
                           l: l,
                           key: key,
                           server: server,
-                          done: l.fwReplied,
+                          done: (_) => l.fwReplied,
                           write: (a) =>
                               a.replyToThread(key.number, thread.id, body),
                         )

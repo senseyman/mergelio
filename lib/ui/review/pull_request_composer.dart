@@ -58,23 +58,30 @@ String? forgeWriteBlockedText(
 /// Sends one write for the request [key] reviews, and tells the person how
 /// it went. True when the forge took it.
 ///
-/// On success the conversation is read again, so what was just written
-/// shows. On a refusal of the token the write access is asked about again,
-/// so the composer stops offering what the forge will not take.
-Future<bool> runForgeWrite(
+/// On success, and when no answer came so it may have landed, [reread]
+/// runs so what changed shows; by default it reads the conversation again.
+/// On a refusal of the token the write access is asked about again, so the
+/// composer stops offering what the forge will not take. [done] words the
+/// success from what the write returned.
+Future<bool> runForgeWrite<T>(
   WidgetRef ref, {
   required AppLocalizations l,
   required PullRequestKey key,
   required ForgeServer server,
-  required String done,
-  required Future<void> Function(ForgeActions actions) write,
+  required String Function(T result) done,
+  required Future<T> Function(ForgeActions actions) write,
+  void Function()? reread,
 }) async {
+  void readAgain() => reread != null
+      ? reread()
+      : ref.invalidate(pullRequestConversationProvider(key));
   final toast = ref.read(toastProvider.notifier);
   void failed([String? why]) => toast.show(
     l.fwFailed(forgeServerDisplayName(server)),
     description: why,
     kind: ToastKind.error,
   );
+  late final T result;
   try {
     // Checked here, where every write passes, not only by what the composer
     // enables: no caller may send while writes are off or the token is
@@ -89,7 +96,7 @@ Future<bool> runForgeWrite(
     }
     final actions = await ref.read(forgeActionsProvider(key.repoPath).future);
     if (actions == null) throw const ForgeNotVisible();
-    await write(actions);
+    result = await write(actions);
   } on ForgeApprovedCommentFailed catch (e) {
     toast.show(
       l.fwApprovedDone,
@@ -113,7 +120,7 @@ Future<bool> runForgeWrite(
       kind: ToastKind.error,
     );
     // Shows whether it landed, so the person can tell before resending.
-    if (e is ForgeOffline) ref.invalidate(pullRequestConversationProvider(key));
+    if (e is ForgeOffline) readAgain();
     if (e is ForgeForbidden || e is ForgeUnauthenticated) {
       ref.invalidate(forgeWriteAccessProvider(key.repoPath));
     }
@@ -126,8 +133,8 @@ Future<bool> runForgeWrite(
     failed();
     return false;
   }
-  toast.show(done, kind: ToastKind.success);
-  ref.invalidate(pullRequestConversationProvider(key));
+  toast.show(done(result), kind: ToastKind.success);
+  readAgain();
   return true;
 }
 
@@ -180,7 +187,7 @@ class _PullRequestComposerState extends ConsumerState<PullRequestComposer> {
         l: l,
         key: key,
         server: widget.server,
-        done: switch (decision) {
+        done: (_) => switch (decision) {
           null => l.fwPosted,
           ReviewDecision.approve => l.fwApprovedDone,
           ReviewDecision.requestChanges => l.fwChangesRequestedDone,

@@ -559,7 +559,7 @@ void main() {
         l: lookupAppLocalizations(const Locale('en')),
         key: (repoPath: '/repo', number: 7, head: _head),
         server: kGithubCloud,
-        done: 'done',
+        done: (_) => 'done',
         write: (_) async => called = true,
       );
 

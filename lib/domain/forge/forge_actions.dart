@@ -6,6 +6,9 @@
 /// not one: it is sent with [ForgeActions.commentOnPullRequest].
 enum ReviewDecision { approve, requestChanges }
 
+/// How a request's commits land on its target branch.
+enum MergeMethod { merge, squash, rebase }
+
 /// Whether [decision] means anything without text. An approval stands on its
 /// own; a request for changes that says nothing is not one.
 bool reviewNeedsBody(ReviewDecision decision) =>
@@ -119,6 +122,28 @@ abstract class ForgeActions {
     required String headSha,
     String body = '',
   });
+
+  /// The merge methods this repository allows, as far as the forge says.
+  /// A read, made only when a merge is about to be offered.
+  Future<Set<MergeMethod>> mergeMethods();
+
+  /// Merges request [number] with [method]. The forge refuses when the
+  /// request's head is no longer [headSha], so a push made since the review
+  /// opened is never merged unseen. The merge commit, if any, is made by the
+  /// forge.
+  Future<void> mergePullRequest(
+    int number, {
+    required MergeMethod method,
+    required String headSha,
+  });
+
+  /// Closes request [number], or reopens it when [open].
+  Future<void> setPullRequestOpen(int number, {required bool open});
+
+  /// Starts again the CI runs on [headSha] that failed and that this forge
+  /// can restart, and returns how many were restarted — zero when none
+  /// failed. CI reported by an outside service cannot be restarted here.
+  Future<int> rerunFailedChecks(String headSha);
 }
 
 final _fullSha = RegExp(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})$');

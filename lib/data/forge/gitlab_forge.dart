@@ -465,4 +465,93 @@ class GitlabForge implements Forge, ForgeActions {
       throw ForgeApprovedCommentFailed(e);
     }
   }
+
+  @override
+  Future<Set<MergeMethod>> mergeMethods() async {
+    final json = _decode(await fetchWithCache(_http, _cache, _projectApi('')));
+    // Rebasing is the project's merge method, not a choice made per merge,
+    // so it is never offered here. Squashing is, unless the project rules
+    // it out or requires it.
+    final squash = json is Map ? json['squash_option'] : null;
+    return switch (squash) {
+      'never' => {MergeMethod.merge},
+      'always' => {MergeMethod.squash},
+      _ => {MergeMethod.merge, MergeMethod.squash},
+    };
+  }
+
+  @override
+  Future<void> mergePullRequest(
+    int number, {
+    required MergeMethod method,
+    required String headSha,
+  }) {
+    checkWriteNumber(number);
+    checkWriteSha(headSha);
+    if (method == MergeMethod.rebase) {
+      throw ArgumentError.value(method, 'method', 'not offered here');
+    }
+    return _merge(number, method, headSha);
+  }
+
+  Future<void> _merge(int number, MergeMethod method, String headSha) async {
+    try {
+      await _http.put(_projectApi('/merge_requests/$number/merge'), {
+        // Refused with 409 when the head moved past what was reviewed.
+        'sha': headSha,
+        'squash': method == MergeMethod.squash,
+      });
+    } on ForgeUnauthenticated {
+      // As with approving: GitLab answers 401 to someone who may not merge,
+      // with a token that was accepted a moment ago.
+      throw const ForgeForbidden();
+    }
+  }
+
+  @override
+  Future<void> setPullRequestOpen(int number, {required bool open}) {
+    checkWriteNumber(number);
+    return _http.put(_projectApi('/merge_requests/$number'), {
+      'state_event': open ? 'reopen' : 'close',
+    });
+  }
+
+  @override
+  Future<int> rerunFailedChecks(String headSha) {
+    checkWriteSha(headSha);
+    return _retryFailed(headSha);
+  }
+
+  Future<int> _retryFailed(String headSha) async {
+    // Read fresh, not through the cache: what failed a moment ago is the
+    // whole question.
+    final response = await _http.get(
+      _projectUrl('/pipelines', {'sha': headSha}),
+    );
+    final json = _decode(response.body);
+    if (json is! List) return 0;
+    // One commit can have a pipeline per ref — the branch's and the merge
+    // request's. Only the newest of each says where that ref stands; an
+    // older failure a later run already replaced is not worth retrying.
+    final newest = <String, ({int id, Object? status})>{};
+    for (final p in json) {
+      if (p is! Map) continue;
+      final id = p['id'];
+      final ref = p['ref'];
+      if (id is! int || id < 1 || ref is! String) continue;
+      final seen = newest[ref];
+      if (seen == null || id > seen.id) {
+        newest[ref] = (id: id, status: p['status']);
+      }
+    }
+    // A cancelled pipeline is left alone: someone stopped it on purpose.
+    final retry = [
+      for (final p in newest.values)
+        if (p.status == 'failed') p.id,
+    ]..sort();
+    for (final id in retry) {
+      await _http.post(_projectApi('/pipelines/$id/retry'), const {});
+    }
+    return retry.length;
+  }
 }

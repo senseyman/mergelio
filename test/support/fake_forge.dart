@@ -215,6 +215,43 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
   final List<(int, String)> comments = [];
   final List<(int, String, String)> replies = [];
   final List<(int, ReviewDecision, String, String)> reviews = [];
+  final List<(int, MergeMethod, String)> merges = [];
+  final List<(int, bool)> openChanges = [];
+  final List<String> reruns = [];
+
+  /// What [mergeMethods] answers. Not final, so a test can change it.
+  Set<MergeMethod> methods = const {
+    MergeMethod.merge,
+    MergeMethod.squash,
+    MergeMethod.rebase,
+  };
+  int mergeMethodsCalls = 0;
+
+  /// How many runs [rerunFailedChecks] says it restarted.
+  int rerunCount = 1;
+
+  @override
+  Future<Set<MergeMethod>> mergeMethods() async {
+    mergeMethodsCalls++;
+    return methods;
+  }
+
+  @override
+  Future<void> mergePullRequest(
+    int number, {
+    required MergeMethod method,
+    required String headSha,
+  }) => _write(() => merges.add((number, method, headSha)));
+
+  @override
+  Future<void> setPullRequestOpen(int number, {required bool open}) =>
+      _write(() => openChanges.add((number, open)));
+
+  @override
+  Future<int> rerunFailedChecks(String headSha) async {
+    await _write(() => reruns.add(headSha));
+    return rerunCount;
+  }
 
   /// Armed to make the next access checks fail.
   ForgeError? accessError;
