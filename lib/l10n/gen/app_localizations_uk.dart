@@ -6518,7 +6518,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get pfForgeWritesBody =>
-      'Дозволяє Mergelio коментувати, відповідати й надсилати рецензії в pull і merge requests вашим токеном — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
+      'Дозволяє Mergelio вашим токеном коментувати, відповідати, надсилати рецензії, зливати, закривати чи знову відкривати pull і merge requests та перезапускати невдалий CI — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
 
   @override
   String get fwMaybeSent =>
@@ -6596,5 +6596,18 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String fwRerunNothing(String forge) {
     return 'Тут немає невдалих запусків, які $forge може перезапустити';
+  }
+
+  @override
+  String fwRerunRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count не вдалося перезапустити',
+      many: '$count не вдалося перезапустити',
+      few: '$count не вдалося перезапустити',
+      one: '1 не вдалося перезапустити',
+    );
+    return '$_temp0';
   }
 }

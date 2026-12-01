@@ -397,7 +397,8 @@ void main() {
     testWidgets('re-runs on the reviewed head and reads CI again', (
       tester,
     ) async {
-      final forge = _forge()..rerunCount = 2;
+      final forge = _forge()
+        ..rerunResult = const RerunResult(started: 2, refused: 0);
       final seen = await _pump(tester, forge: forge, checks: _failing);
       final checks = seen.checks;
 
@@ -414,7 +415,8 @@ void main() {
     });
 
     testWidgets('says when nothing could be re-run', (tester) async {
-      final forge = _forge()..rerunCount = 0;
+      final forge = _forge()
+        ..rerunResult = const RerunResult(started: 0, refused: 0);
       final seen = await _pump(tester, forge: forge, checks: _failing);
 
       await tester.tap(find.byTooltip('Re-run failed'));
@@ -468,6 +470,36 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(forge.merges, hasLength(1));
     expect(seen.container.read(toastProvider).last.title, 'Merged');
+    await _drainToasts(tester);
+  });
+
+  testWidgets('a re-run some of which were refused says so', (tester) async {
+    final forge = _forge()
+      ..rerunResult = const RerunResult(started: 2, refused: 1);
+    final seen = await _pump(tester, forge: forge, checks: _failing);
+
+    await tester.tap(find.byTooltip('Re-run failed'));
+    await tester.pumpAndSettle();
+
+    expect(
+      seen.container.read(toastProvider).last.title,
+      'Re-running 2 failed runs · 1 could not be re-run',
+    );
+    await _drainToasts(tester);
+  });
+
+  testWidgets('an unexpected failure reading merge methods still says so', (
+    tester,
+  ) async {
+    final forge = _forge()..methodsError = StateError('boom');
+    final seen = await _pump(tester, forge: forge);
+
+    await tester.tap(find.text('Merge…'));
+    await tester.pumpAndSettle();
+
+    expect(seen.container.read(toastProvider).last.kind, ToastKind.error);
+    expect(find.text('Merge #7 into main?'), findsNothing);
+    expect(_enabled(tester, 'Merge…'), isTrue);
     await _drainToasts(tester);
   });
 }

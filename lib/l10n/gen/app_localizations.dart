@@ -10283,7 +10283,7 @@ abstract class AppLocalizations {
   /// No description provided for @pfForgeWritesBody.
   ///
   /// In en, this message translates to:
-  /// **'Lets Mergelio comment, reply and submit reviews on pull and merge requests with your token, each only when you click it. Off: Mergelio only reads from forges.'**
+  /// **'Lets Mergelio comment, reply, submit reviews, merge, close or reopen pull and merge requests, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.'**
   String get pfForgeWritesBody;
 
   /// No description provided for @fwMaybeSent.
@@ -10399,6 +10399,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No failed run here that {forge} can re-run'**
   String fwRerunNothing(String forge);
+
+  /// No description provided for @fwRerunRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 could not be re-run} other{{count} could not be re-run}}'**
+  String fwRerunRefused(int count);
 }
 
 class _AppLocalizationsDelegate

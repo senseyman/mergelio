@@ -227,12 +227,17 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
   };
   int mergeMethodsCalls = 0;
 
-  /// How many runs [rerunFailedChecks] says it restarted.
-  int rerunCount = 1;
+  /// What [rerunFailedChecks] says it restarted and had refused.
+  RerunResult rerunResult = const RerunResult(started: 1, refused: 0);
+
+  /// Armed to make reading merge methods fail.
+  Object? methodsError;
 
   @override
   Future<Set<MergeMethod>> mergeMethods() async {
     mergeMethodsCalls++;
+    final error = methodsError;
+    if (error != null) throw error;
     return methods;
   }
 
@@ -248,9 +253,9 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
       _write(() => openChanges.add((number, open)));
 
   @override
-  Future<int> rerunFailedChecks(String headSha) async {
+  Future<RerunResult> rerunFailedChecks(String headSha) async {
     await _write(() => reruns.add(headSha));
-    return rerunCount;
+    return rerunResult;
   }
 
   /// Armed to make the next access checks fail.

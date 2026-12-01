@@ -517,19 +517,22 @@ class GitlabForge implements Forge, ForgeActions {
   }
 
   @override
-  Future<int> rerunFailedChecks(String headSha) {
+  Future<RerunResult> rerunFailedChecks(String headSha) {
     checkWriteSha(headSha);
     return _retryFailed(headSha);
   }
 
-  Future<int> _retryFailed(String headSha) async {
+  Future<RerunResult> _retryFailed(String headSha) async {
     // Read fresh, not through the cache: what failed a moment ago is the
-    // whole question.
-    final response = await _http.get(
-      _projectUrl('/pipelines', {'sha': headSha}),
-    );
-    final json = _decode(response.body);
-    if (json is! List) return 0;
+    // whole question. Every page, up to [maxPages], on this host only.
+    final json = <Object?>[];
+    Uri? next = _projectUrl('/pipelines', {'sha': headSha});
+    for (var page = 0; page < maxPages && next != null; page++) {
+      final response = await _http.get(next);
+      final list = _decode(response.body);
+      if (list is List) json.addAll(list);
+      next = nextPageUrl(response.headers['link'], requestedFrom: next);
+    }
     // One commit can have a pipeline per ref — the branch's and the merge
     // request's. Only the newest of each says where that ref stands; an
     // older failure a later run already replaced is not worth retrying.

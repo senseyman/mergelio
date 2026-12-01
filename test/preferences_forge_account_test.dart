@@ -285,6 +285,8 @@ void main() {
         const Offset(0, -80),
       );
       expect(find.textContaining('only when you click it'), findsOneWidget);
+      expect(find.textContaining('merge, close or reopen'), findsOneWidget);
+      expect(find.textContaining('re-run failed CI'), findsOneWidget);
     });
 
     testWidgets('turn on from the switch', (tester) async {

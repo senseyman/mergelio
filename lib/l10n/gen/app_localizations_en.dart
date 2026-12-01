@@ -6398,7 +6398,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pfForgeWritesBody =>
-      'Lets Mergelio comment, reply and submit reviews on pull and merge requests with your token, each only when you click it. Off: Mergelio only reads from forges.';
+      'Lets Mergelio comment, reply, submit reviews, merge, close or reopen pull and merge requests, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.';
 
   @override
   String get fwMaybeSent =>
@@ -6474,5 +6474,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String fwRerunNothing(String forge) {
     return 'No failed run here that $forge can re-run';
+  }
+
+  @override
+  String fwRerunRefused(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count could not be re-run',
+      one: '1 could not be re-run',
+    );
+    return '$_temp0';
   }
 }

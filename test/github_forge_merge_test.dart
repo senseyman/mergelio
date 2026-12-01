@@ -191,7 +191,10 @@ void main() {
         return http.Response('', 201);
       });
 
-      expect(await r.forge.rerunFailedChecks(_sha), 3);
+      expect(
+        await r.forge.rerunFailedChecks(_sha),
+        const RerunResult(started: 3, refused: 0),
+      );
 
       final get = r.seen.first;
       expect(get.url.path, '/repos/o/r/actions/runs');
@@ -213,7 +216,10 @@ void main() {
         }),
       );
 
-      expect(await r.forge.rerunFailedChecks(_sha), 0);
+      expect(
+        await r.forge.rerunFailedChecks(_sha),
+        const RerunResult(started: 0, refused: 0),
+      );
       expect(r.seen, hasLength(1));
     });
 
@@ -229,7 +235,10 @@ void main() {
         return http.Response('', 201);
       });
 
-      expect(await r.forge.rerunFailedChecks(_sha), 0);
+      expect(
+        await r.forge.rerunFailedChecks(_sha),
+        const RerunResult(started: 0, refused: 0),
+      );
       expect(r.seen, hasLength(1));
     });
 
@@ -261,7 +270,10 @@ void main() {
       () async {
         final r = _forge((req) => route(req, {'/11/'}));
 
-        expect(await r.forge.rerunFailedChecks(_sha), 1);
+        expect(
+          await r.forge.rerunFailedChecks(_sha),
+          const RerunResult(started: 1, refused: 1),
+        );
         expect(r.seen, hasLength(3));
       },
     );
@@ -271,5 +283,54 @@ void main() {
 
       expect(r.forge.rerunFailedChecks(_sha), throwsA(isA<ForgeForbidden>()));
     });
+  });
+
+  test('GitHub re-run reads every page of runs on the head', () async {
+    final page2 =
+        'https://api.github.com/repos/o/r/actions/runs?head_sha=$_sha&page=2';
+    final r = _forge((req) {
+      if (req.method == 'POST') return http.Response('', 201);
+      if (req.url.queryParameters['page'] == '2') {
+        return _json({
+          'workflow_runs': [
+            {'id': 99, 'status': 'completed', 'conclusion': 'failure'},
+          ],
+        });
+      }
+      return http.Response(
+        jsonEncode({
+          'workflow_runs': [
+            {'id': 1, 'status': 'completed', 'conclusion': 'success'},
+          ],
+        }),
+        200,
+        headers: {'link': '<$page2>; rel="next"'},
+      );
+    });
+
+    expect(
+      await r.forge.rerunFailedChecks(_sha),
+      const RerunResult(started: 1, refused: 0),
+    );
+    expect(r.seen.first.url.queryParameters['per_page'], '100');
+    expect(
+      r.seen.last.url.path,
+      '/repos/o/r/actions/runs/99/rerun-failed-jobs',
+    );
+  });
+
+  test('GitHub re-run follows no page on another host', () async {
+    final r = _forge((req) {
+      if (req.method == 'POST') return http.Response('', 201);
+      return http.Response(
+        jsonEncode({'workflow_runs': []}),
+        200,
+        headers: {'link': '<https://evil.example/runs?page=2>; rel="next"'},
+      );
+    });
+
+    await r.forge.rerunFailedChecks(_sha);
+
+    expect(r.seen, hasLength(1));
   });
 }

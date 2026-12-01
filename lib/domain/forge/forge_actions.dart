@@ -143,23 +143,42 @@ abstract class ForgeActions {
   Future<void> setPullRequestOpen(int number, {required bool open});
 
   /// Starts again the CI runs on [headSha] that failed and that this forge
-  /// can restart, and returns how many were restarted — zero when none
-  /// failed. CI reported by an outside service cannot be restarted here.
-  Future<int> rerunFailedChecks(String headSha);
+  /// can restart, and says how many were restarted and how many the forge
+  /// refused. CI reported by an outside service cannot be restarted here.
+  Future<RerunResult> rerunFailedChecks(String headSha);
 }
 
-/// Restarts each of [ids] with [restart] and returns how many took.
+/// What re-running failed CI came to: runs restarted, and runs the forge
+/// refused to restart. Both zero when nothing had failed.
+class RerunResult {
+  final int started;
+  final int refused;
+  const RerunResult({required this.started, required this.refused});
+
+  @override
+  bool operator ==(Object other) =>
+      other is RerunResult &&
+      other.started == started &&
+      other.refused == refused;
+  @override
+  int get hashCode => Object.hash(started, refused);
+  @override
+  String toString() => 'RerunResult(started: $started, refused: $refused)';
+}
+
+/// Restarts each of [ids] with [restart] and says how many took.
 ///
 /// One the forge refuses — too old to re-run, already running again, not
 /// allowed — does not stop the rest, since each run stands on its own. Only
 /// when every one was refused does the first refusal reach the caller, so a
 /// refusal is never reported as "nothing to restart". A failure that is not
 /// a refusal (offline, rate limited) stops at once.
-Future<int> restartEach(
+Future<RerunResult> restartEach(
   List<int> ids,
   Future<void> Function(int id) restart,
 ) async {
   var count = 0;
+  var refused = 0;
   ForgeError? firstRefusal;
   for (final id in ids) {
     try {
@@ -168,11 +187,12 @@ Future<int> restartEach(
     } on ForgeError catch (e) {
       if (e is! ForgeRejected && e is! ForgeForbidden) rethrow;
       firstRefusal ??= e;
+      refused++;
     }
   }
   final refusal = firstRefusal;
   if (count == 0 && refusal != null) throw refusal;
-  return count;
+  return RerunResult(started: count, refused: refused);
 }
 
 final _fullSha = RegExp(r'^(?:[0-9a-f]{40}|[0-9a-f]{64})$');

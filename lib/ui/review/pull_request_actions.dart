@@ -83,6 +83,7 @@ class _PullRequestActionsRowState extends ConsumerState<PullRequestActionsRow> {
     final l = AppLocalizations.of(context);
     final toast = ref.read(toastProvider.notifier);
     final Set<MergeMethod> methods;
+    final failed = l.fwFailed(forgeServerDisplayName(widget.server));
     try {
       final actions = await ref.read(
         forgeActionsProvider(_key.repoPath).future,
@@ -91,10 +92,16 @@ class _PullRequestActionsRowState extends ConsumerState<PullRequestActionsRow> {
       methods = await actions.mergeMethods();
     } on ForgeError catch (e) {
       toast.show(
-        l.fwFailed(forgeServerDisplayName(widget.server)),
+        failed,
         description: forgePanelMessage(e, l, widget.server),
         kind: ToastKind.error,
       );
+      return;
+    }
+    // Like a write: whatever else goes wrong reads as a failure, not as an
+    // unhandled error with nothing on screen.
+    on Object {
+      toast.show(failed, kind: ToastKind.error);
       return;
     }
     if (!mounted) return;
@@ -272,12 +279,15 @@ class _RerunFailedChecksButtonState
     final forge = forgeServerDisplayName(widget.server);
     setState(() => _busy = true);
     try {
-      await runForgeWrite<int>(
+      await runForgeWrite<RerunResult>(
         ref,
         l: l,
         key: key,
         server: widget.server,
-        done: (n) => n == 0 ? l.fwRerunNothing(forge) : l.fwRerunDone(n),
+        done: (r) => [
+          r.started == 0 ? l.fwRerunNothing(forge) : l.fwRerunDone(r.started),
+          if (r.refused > 0) l.fwRerunRefused(r.refused),
+        ].join(' · '),
         write: (a) => a.rerunFailedChecks(key.head),
         reread: (c) => c.invalidate(
           pullRequestChecksProvider((repoPath: key.repoPath, sha: key.head)),

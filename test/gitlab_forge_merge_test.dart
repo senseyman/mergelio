@@ -172,7 +172,10 @@ void main() {
         return http.Response('{}', 201);
       });
 
-      expect(await r.forge.rerunFailedChecks(_sha), 1);
+      expect(
+        await r.forge.rerunFailedChecks(_sha),
+        const RerunResult(started: 1, refused: 0),
+      );
 
       expect(r.seen.first.url.path, endsWith('/pipelines'));
       expect(r.seen.first.url.queryParameters['sha'], _sha);
@@ -189,7 +192,10 @@ void main() {
         ]),
       );
 
-      expect(await r.forge.rerunFailedChecks(_sha), 0);
+      expect(
+        await r.forge.rerunFailedChecks(_sha),
+        const RerunResult(started: 0, refused: 0),
+      );
       expect(r.seen, hasLength(1));
     });
   });
@@ -207,7 +213,36 @@ void main() {
           : http.Response('{}', 201);
     });
 
-    expect(await r.forge.rerunFailedChecks(_sha), 1);
+    expect(
+      await r.forge.rerunFailedChecks(_sha),
+      const RerunResult(started: 1, refused: 1),
+    );
     expect(r.seen, hasLength(3));
+  });
+
+  test('GitLab re-run reads every page of pipelines on the head', () async {
+    final page2 = '$_project/pipelines?sha=$_sha&per_page=100&page=2';
+    final r = _forge((req) {
+      if (req.method == 'POST') return http.Response('{}', 201);
+      if (req.url.queryParameters['page'] == '2') {
+        return _json([
+          {'id': 50, 'ref': 'late', 'status': 'failed'},
+        ]);
+      }
+      return http.Response(
+        jsonEncode([
+          {'id': 30, 'ref': 'a', 'status': 'success'},
+        ]),
+        200,
+        headers: {'link': '<$page2>; rel="next"'},
+      );
+    });
+
+    expect(
+      await r.forge.rerunFailedChecks(_sha),
+      const RerunResult(started: 1, refused: 0),
+    );
+    expect(r.seen.first.url.queryParameters['per_page'], '100');
+    expect(r.seen.last.url.path, endsWith('/pipelines/50/retry'));
   });
 }

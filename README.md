@@ -413,8 +413,12 @@ change never needs a second window.*
 - When a CI job failed, the CI section's header gets a **Re-run failed**
   button: on GitHub it re-runs the failed jobs of each GitHub Actions run on
   the reviewed commit, on GitLab it retries the newest failed pipeline of
-  each ref. A cancelled run is left alone, and checks reported by an outside
-  service cannot be restarted from here.
+  each ref, reading up to five pages of runs. A cancelled run is left alone
+  — someone stopped it on purpose — and so is a GitHub run waiting for
+  approval ("action required"); checks reported by an outside service cannot
+  be restarted from here either, so the button can answer that there was
+  nothing it could re-run. Runs the forge refuses to restart, such as ones
+  too old, are skipped and counted in the message.
 - Preferences → Credentials lists your **forge accounts**, as many as you
   need: **Add account…** asks for GitHub or GitLab, then either the public
   service or a self-hosted server's address (`https://` only — over plain

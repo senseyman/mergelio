@@ -506,20 +506,16 @@ class GitHubForge implements Forge, ForgeActions {
   static const _rerunnable = {'failure', 'timed_out', 'startup_failure'};
 
   @override
-  Future<int> rerunFailedChecks(String headSha) {
+  Future<RerunResult> rerunFailedChecks(String headSha) {
     checkWriteSha(headSha);
     return _rerunFailed(headSha);
   }
 
-  Future<int> _rerunFailed(String headSha) async {
-    // Read fresh, not through the cache: what failed a moment ago is the
-    // whole question.
-    final response = await _http.get(
+  Future<RerunResult> _rerunFailed(String headSha) async {
+    final runs = await _readFreshPages(
       _repoUrl('/actions/runs', {'head_sha': headSha}),
+      (json) => json is Map ? json['workflow_runs'] : null,
     );
-    final json = _decode(response.body);
-    final runs = json is Map ? json['workflow_runs'] : null;
-    if (runs is! List) return 0;
     final ids = <int>[];
     for (final run in runs) {
       if (run is! Map) continue;
@@ -535,5 +531,23 @@ class GitHubForge implements Forge, ForgeActions {
       (id) =>
           _http.post(_repoApi('/actions/runs/$id/rerun-failed-jobs'), const {}),
     );
+  }
+
+  /// Every page of a list read fresh, not through the cache — what failed a
+  /// moment ago is the whole question — up to [maxPages], following only a
+  /// next link on this host. [items] picks the list out of one page's body.
+  Future<List<Object?>> _readFreshPages(
+    Uri url,
+    Object? Function(Object? json) items,
+  ) async {
+    final all = <Object?>[];
+    Uri? next = url;
+    for (var page = 0; page < maxPages && next != null; page++) {
+      final response = await _http.get(next);
+      final list = items(_decode(response.body));
+      if (list is List) all.addAll(list);
+      next = nextPageUrl(response.headers['link'], requestedFrom: next);
+    }
+    return all;
   }
 }
