@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge.dart';
+import '../../domain/forge/forge_actions.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/models.dart';
@@ -10,8 +11,9 @@ import 'forge_http.dart';
 import 'gitlab_parse.dart';
 import 'link_header.dart';
 
-/// Read access to one project on gitlab.com or a self-managed GitLab.
-class GitlabForge implements Forge {
+/// Access to one project on gitlab.com or a self-managed GitLab: every read,
+/// and the merge request writes a person has chosen to allow.
+class GitlabForge implements Forge, ForgeActions {
   @override
   final ForgeHost host;
 
@@ -360,5 +362,105 @@ class GitlabForge implements Forge {
     } on ForgeNotVisible {
       return const [];
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Writes
+
+  /// One API url for this project, with no paging query: a write names one
+  /// thing, and a stray `per_page` on it would only confuse a reader of the
+  /// logs. Escaped the same way, and for the same reason, as [_projectUrl].
+  Uri _projectApi(String path) => Uri.parse(
+    '${host.server.apiBase}/projects'
+    '/${Uri.encodeComponent(host.projectPath)}$path',
+  );
+
+  /// A discussion id: GitLab's are hex digests. It is spliced into a URL
+  /// path, so anything that could change the path's shape is refused.
+  static final _discussionId = RegExp(r'^[0-9A-Za-z]+$');
+
+  @override
+  Set<ReviewDecision> get reviewDecisions => const {
+    // The REST API has no "request changes" verdict to submit.
+    ReviewDecision.comment,
+    ReviewDecision.approve,
+  };
+
+  @override
+  Future<ForgeWriteAccess> writeAccess() async {
+    if (!_http.hasToken) return const WriteNoToken();
+    final ForgeHttpResponse response;
+    try {
+      response = await _http.get(
+        Uri.parse('${host.server.apiBase}/personal_access_tokens/self'),
+      );
+    } on ForgeUnauthenticated {
+      return const WriteAllowed(confirmed: false);
+    } on ForgeNotVisible {
+      // Older instances lack the endpoint, and tokens other than personal
+      // ones may not read it. Neither says the token cannot write.
+      return const WriteAllowed(confirmed: false);
+    }
+    final json = _decode(response.body);
+    final scopes = json is Map ? json['scopes'] : null;
+    if (scopes is! List) return const WriteAllowed(confirmed: false);
+    return scopes.contains('api')
+        ? const WriteAllowed(confirmed: true)
+        : const WriteReadOnly('api');
+  }
+
+  @override
+  Future<void> commentOnPullRequest(int number, String body) {
+    checkWriteNumber(number);
+    checkWriteBody(body);
+    return _note(number, body);
+  }
+
+  Future<void> _note(int number, String body) =>
+      _http.post(_projectApi('/merge_requests/$number/notes'), {'body': body});
+
+  @override
+  Future<void> replyToThread(int number, String threadId, String body) {
+    checkWriteNumber(number);
+    if (!_discussionId.hasMatch(threadId)) {
+      throw ArgumentError.value(threadId, 'threadId', 'not a discussion id');
+    }
+    checkWriteBody(body);
+    return _http.post(
+      _projectApi('/merge_requests/$number/discussions/$threadId/notes'),
+      {'body': body},
+    );
+  }
+
+  @override
+  Future<void> submitReview(
+    int number, {
+    required ReviewDecision decision,
+    required String headSha,
+    String body = '',
+  }) {
+    checkWriteNumber(number);
+    checkReview(reviewDecisions, decision, headSha, body);
+    return switch (decision) {
+      ReviewDecision.approve => _approve(number, headSha, body),
+      _ => _note(number, body),
+    };
+  }
+
+  Future<void> _approve(int number, String headSha, String body) async {
+    try {
+      // The sha makes GitLab refuse the approval if the request moved past
+      // the commit the reviewer saw.
+      await _http.post(_projectApi('/merge_requests/$number/approve'), {
+        'sha': headSha,
+      });
+    } on ForgeUnauthenticated {
+      // GitLab answers 401 to someone who is not an eligible approver, with
+      // a token that read this very request a moment ago.
+      throw const ForgeForbidden();
+    }
+    // An approval carries no text of its own; the text follows it as a note,
+    // and only once the approval stood, so it never reads as one that failed.
+    if (body.trim().isNotEmpty) await _note(number, body);
   }
 }

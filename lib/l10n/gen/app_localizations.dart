@@ -10153,6 +10153,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh conversation'**
   String get convRefresh;
+
+  /// No description provided for @fwComposerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave a comment'**
+  String get fwComposerHint;
+
+  /// No description provided for @fwComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get fwComment;
+
+  /// No description provided for @fwApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get fwApprove;
+
+  /// No description provided for @fwRequestChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Request changes'**
+  String get fwRequestChanges;
+
+  /// No description provided for @fwReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get fwReply;
+
+  /// No description provided for @fwReplyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a reply'**
+  String get fwReplyHint;
+
+  /// No description provided for @fwSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get fwSend;
+
+  /// No description provided for @fwPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment posted'**
+  String get fwPosted;
+
+  /// No description provided for @fwReplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply posted'**
+  String get fwReplied;
+
+  /// No description provided for @fwApprovedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get fwApprovedDone;
+
+  /// No description provided for @fwChangesRequestedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes requested'**
+  String get fwChangesRequestedDone;
+
+  /// No description provided for @fwFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not post to {forge}'**
+  String fwFailed(String forge);
+
+  /// No description provided for @fwBlockedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions on the forge are off. Turn them on in Preferences → Credentials to comment and review here.'**
+  String get fwBlockedOff;
+
+  /// No description provided for @fwBlockedNoToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a {forge} token in Preferences → Credentials to comment and review here.'**
+  String fwBlockedNoToken(String forge);
+
+  /// No description provided for @fwBlockedReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This token can only read. Commenting and reviewing need the “{scope}” scope.'**
+  String fwBlockedReadOnly(String scope);
+
+  /// No description provided for @fwBlockedNoForge.
+  ///
+  /// In en, this message translates to:
+  /// **'This repository is not on a forge Mergelio can write to.'**
+  String get fwBlockedNoForge;
+
+  /// No description provided for @fwCheckingAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking what this token may do…'**
+  String get fwCheckingAccess;
+
+  /// No description provided for @fwErrForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{forge} refused: this token or account may not do that here.'**
+  String fwErrForbidden(String forge);
+
+  /// No description provided for @fwErrRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'{forge} declined: {reason}'**
+  String fwErrRejected(String forge, String reason);
+
+  /// No description provided for @fwErrRejectedNoReason.
+  ///
+  /// In en, this message translates to:
+  /// **'{forge} declined the change.'**
+  String fwErrRejectedNoReason(String forge);
+
+  /// No description provided for @pfForgeWrites.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow actions on the forge'**
+  String get pfForgeWrites;
+
+  /// No description provided for @pfForgeWritesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Lets Mergelio comment, reply and submit reviews on pull and merge requests with your token, each only when you click it. Off: Mergelio only reads from forges.'**
+  String get pfForgeWritesBody;
 }
 
 class _AppLocalizationsDelegate

@@ -382,7 +382,22 @@ change never needs a second window.*
   and a section you keep closed is never read. A discussion too long to read
   in full (more than five pages of any one list) is shown up to a date — no
   comment or reply after it — with a note to open the rest in the browser.
-  Read-only, like everything else here.
+- With **forge actions** turned on (Preferences → Credentials, off by
+  default), the Conversation section can also write: a comment box under it
+  with **Comment**, **Approve** and **Request changes** (GitLab: Comment and
+  Approve — its API has no "request changes"), and a **Reply** under each
+  review thread. A comment and a request for changes need text; an approval
+  does not, and on GitLab its text follows as a separate comment. A verdict
+  is recorded against the commit on screen; GitLab refuses an approval if
+  the request has moved past it. Each write happens only when you click,
+  posts as the owner of your token, and re-reads the conversation so it
+  shows. Before offering anything Mergelio asks the forge once what the
+  token may do: a GitHub classic token needs the `repo` scope (`public_repo`
+  is enough on a public repository), a GitLab token needs `api` — a
+  read-only token gets disabled buttons that name the missing scope. GitHub
+  fine-grained tokens do not report their permissions, so the buttons stay
+  on and a refusal says why. With forge actions off nothing about the token
+  is asked.
 - Preferences → Credentials lists your **forge accounts**, as many as you
   need: **Add account…** asks for GitHub or GitLab, then either the public
   service or a self-hosted server's address (`https://` only — over plain
@@ -415,8 +430,9 @@ change never needs a second window.*
   override the global switches under Preferences → Repository. Clicking a
   notification brings up that repository's tab and, for a request, opens it
   in the review.
-- Nothing is ever written to the forge: no pull request is created, merged,
-  commented on or approved from the app. The only writes are local — the
+- Nothing is written to the forge unless you turn on forge actions, and
+  then only the comments, replies and reviews you send. No pull request is
+  created or merged from the app. Otherwise the only writes are local — the
   branch a checkout creates — and your token in the credential helper.
 
 ### Merge tool
@@ -840,6 +856,10 @@ Mergelio has no accounts and phones home to nothing by default.
   polls the configured forge in the background while its window is not
   focused, and only for open repositories that have them turned on. Nothing
   is polled while they are off, which is the default.
+- **Forge actions are opt-in.** Until you turn them on, Mergelio only reads
+  from GitHub and GitLab. With them on, it writes only what you send by
+  clicking — a comment, a reply, a review — under your token's account, and
+  asks the forge once per repository what that token is allowed to do.
 - Credentials are handled by your existing git credential helper and
   `ssh-agent`; Mergelio does not store passwords or tokens itself. The one
   exception is a proxy URL typed into Preferences → Network: it is saved as

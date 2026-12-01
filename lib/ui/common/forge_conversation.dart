@@ -9,7 +9,8 @@ import 'markdown_view.dart';
 
 /// What was said on a pull request or issue, oldest first: plain comments,
 /// submitted reviews with their verdict, and threads anchored to lines of
-/// the diff. Read-only.
+/// the diff. With [onReply], each thread offers a reply; without it the
+/// list only reads.
 ///
 /// Takes only the height it needs, so it sits inside the scroll view of the
 /// panel around it.
@@ -17,10 +18,15 @@ class ForgeConversationList extends StatelessWidget {
   final Conversation conversation;
   final EdgeInsets padding;
 
+  /// Sends a reply to a thread; true when the forge took it. Null when
+  /// replies cannot be written here.
+  final Future<bool> Function(ConversationThread thread, String body)? onReply;
+
   const ForgeConversationList({
     super.key,
     required this.conversation,
     required this.padding,
+    this.onReply,
   });
 
   @override
@@ -53,7 +59,7 @@ class ForgeConversationList extends StatelessWidget {
               child: switch (entry) {
                 ConversationComment(:final comment) => _Comment(comment),
                 ConversationReview() => _Review(entry),
-                ConversationThread() => _Thread(entry),
+                ConversationThread() => _Thread(entry, onReply: onReply),
               },
             ),
           // A cut is always said, dated when the forge gave a date.
@@ -216,12 +222,52 @@ class _Review extends StatelessWidget {
   }
 }
 
-class _Thread extends StatelessWidget {
+class _Thread extends StatefulWidget {
   final ConversationThread thread;
-  const _Thread(this.thread);
+  final Future<bool> Function(ConversationThread thread, String body)? onReply;
+  const _Thread(this.thread, {this.onReply});
+
+  @override
+  State<_Thread> createState() => _ThreadState();
+}
+
+class _ThreadState extends State<_Thread> {
+  /// Null while no reply is being written.
+  TextEditingController? _reply;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _reply?.dispose();
+    super.dispose();
+  }
+
+  void _open() => setState(
+    () => _reply = TextEditingController()..addListener(() => setState(() {})),
+  );
+
+  void _close() {
+    final reply = _reply;
+    setState(() => _reply = null);
+    // Disposed after the frame that stops showing it, not while the field
+    // still holds it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => reply?.dispose());
+  }
+
+  Future<void> _send() async {
+    final reply = _reply;
+    final onReply = widget.onReply;
+    if (reply == null || onReply == null) return;
+    setState(() => _busy = true);
+    final ok = await onReply(widget.thread, reply.text);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) _close();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final thread = widget.thread;
     final t = context.tokens;
     final l = AppLocalizations.of(context);
     final anchor = conversationThreadAnchor(thread);
@@ -279,8 +325,51 @@ class _Thread extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 6),
               child: _Comment(comment),
             ),
+          if (widget.onReply != null) _replyArea(l),
         ],
       ),
+    );
+  }
+
+  Widget _replyArea(AppLocalizations l) {
+    final reply = _reply;
+    if (reply == null) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(onPressed: _open, child: Text(l.fwReply)),
+      );
+    }
+    final t = context.tokens;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: ValueKey('fw-reply-field-${widget.thread.id}'),
+          controller: reply,
+          enabled: !_busy,
+          autofocus: true,
+          minLines: 1,
+          maxLines: 6,
+          style: TextStyle(color: t.textPrimary, fontSize: 12.5),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: l.fwReplyHint,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 6,
+          children: [
+            TextButton(onPressed: _busy ? null : _close, child: Text(l.cancel)),
+            FilledButton(
+              onPressed: _busy || reply.text.trim().isEmpty ? null : _send,
+              child: Text(l.fwSend),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

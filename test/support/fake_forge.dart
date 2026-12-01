@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:mergelio/domain/forge/forge.dart';
+import 'package:mergelio/domain/forge/forge_actions.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
 import 'package:mergelio/domain/forge/models.dart';
@@ -183,4 +184,68 @@ class FakeForge implements Forge {
 
   @override
   Future<String?> defaultBranch() async => trunk;
+}
+
+/// A [FakeForge] that also takes writes, recording each one instead of
+/// sending it anywhere.
+class FakeWritableForge extends FakeForge implements ForgeActions {
+  FakeWritableForge({
+    required super.host,
+    super.conversations,
+    this.access = const WriteAllowed(confirmed: true),
+    Set<ReviewDecision>? decisions,
+  }) : reviewDecisions =
+           decisions ??
+           const {
+             ReviewDecision.comment,
+             ReviewDecision.approve,
+             ReviewDecision.requestChanges,
+           };
+
+  @override
+  final Set<ReviewDecision> reviewDecisions;
+
+  /// What [writeAccess] answers. Not final, so a test can change it.
+  ForgeWriteAccess access;
+  int writeAccessCalls = 0;
+
+  /// Armed to make the next writes fail: a ForgeError as the forge would
+  /// answer, or an ArgumentError as a refused argument would.
+  Object? writeError;
+
+  /// When set, a write waits on it, so a test can act while one is under way.
+  Completer<void>? writeGate;
+
+  final List<(int, String)> comments = [];
+  final List<(int, String, String)> replies = [];
+  final List<(int, ReviewDecision, String, String)> reviews = [];
+
+  @override
+  Future<ForgeWriteAccess> writeAccess() async {
+    writeAccessCalls++;
+    return access;
+  }
+
+  Future<void> _write(void Function() record) async {
+    await writeGate?.future;
+    final error = writeError;
+    if (error != null) throw error;
+    record();
+  }
+
+  @override
+  Future<void> commentOnPullRequest(int number, String body) =>
+      _write(() => comments.add((number, body)));
+
+  @override
+  Future<void> replyToThread(int number, String threadId, String body) =>
+      _write(() => replies.add((number, threadId, body)));
+
+  @override
+  Future<void> submitReview(
+    int number, {
+    required ReviewDecision decision,
+    required String headSha,
+    String body = '',
+  }) => _write(() => reviews.add((number, decision, headSha, body)));
 }

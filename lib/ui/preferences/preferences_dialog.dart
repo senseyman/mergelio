@@ -373,6 +373,21 @@ class _CredentialsTabState extends ConsumerState<_CredentialsTab> {
         ),
         const SizedBox(height: 20),
         const ForgeAccountsSection(),
+        const SizedBox(height: 12),
+        // Beside the accounts whose tokens it writes with. Off by default:
+        // the app only read from forges before this existed.
+        SwitchRow(
+          l.pfForgeWrites,
+          ref.watch(settingsProvider.select((s) => s.forgeWritesEnabled)),
+          ref.read(settingsProvider.notifier).setForgeWritesEnabled,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text(
+            l.pfForgeWritesBody,
+            style: TextStyle(color: t.textMuted, fontSize: 12, height: 1.5),
+          ),
+        ),
         const SizedBox(height: 20),
         const Divider(height: 1),
         const SizedBox(height: 20),

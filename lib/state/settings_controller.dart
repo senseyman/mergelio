@@ -85,6 +85,8 @@ class SettingsController extends StateNotifier<AppSettings> {
   void setNotifyLongOpSeconds(int seconds) =>
       _update(state.copyWith(notifyLongOpSeconds: seconds.clamp(1, 3600)));
 
+  void setForgeWritesEnabled(bool v) =>
+      _update(state.copyWith(forgeWritesEnabled: v));
   void setConfirmDestructive(bool v) =>
       _update(state.copyWith(confirmDestructive: v));
   void setRestoreTabs(bool v) => _update(state.copyWith(restoreTabs: v));
