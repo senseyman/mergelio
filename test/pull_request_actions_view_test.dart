@@ -8,6 +8,7 @@ import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/forge/forge_actions.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
+import 'package:mergelio/domain/forge/forge_server.dart';
 import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
@@ -16,6 +17,7 @@ import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/review.dart';
 import 'package:mergelio/state/settings.dart';
 import 'package:mergelio/state/settings_controller.dart';
+import 'package:mergelio/ui/review/pull_request_composer.dart';
 import 'package:mergelio/ui/review/review_view.dart';
 
 import 'support/fake_forge.dart';
@@ -239,9 +241,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      forge: _forge(
-        decisions: const {ReviewDecision.comment, ReviewDecision.approve},
-      ),
+      forge: _forge(decisions: const {ReviewDecision.approve}),
     );
 
     expect(find.text('Request changes'), findsNothing);
@@ -478,4 +478,95 @@ void main() {
     expect(tester.widget<TextField>(_field).controller!.text, 'Ship it');
     await _drainToasts(tester);
   });
+
+  testWidgets('an approval whose comment was refused says it went through, '
+      'shows it and keeps the text', (tester) async {
+    final forge = _forge()
+      ..writeError = const ForgeApprovedCommentFailed(
+        ForgeRejected(422, 'note is too long'),
+      );
+    final c = await _pump(tester, forge: forge);
+
+    await tester.enterText(_field, 'LGTM');
+    await tester.pump();
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+
+    final toast = c.read(toastProvider).last;
+    expect(toast.title, 'Approved');
+    expect(toast.description, contains('note is too long'));
+    expect(forge.conversationCalls, 2);
+    expect(tester.widget<TextField>(_field).controller!.text, 'LGTM');
+    await _drainToasts(tester);
+  });
+
+  testWidgets('an unexpected failure still frees the composer', (tester) async {
+    final forge = _forge()..writeError = StateError('boom');
+    final c = await _pump(tester, forge: forge);
+
+    await tester.tap(find.text('Approve'));
+    await tester.pumpAndSettle();
+
+    expect(c.read(toastProvider).last.kind, ToastKind.error);
+    expect(_enabled(tester, 'Approve'), isTrue);
+    await _drainToasts(tester);
+  });
+
+  testWidgets('an unexpected failure still frees a reply', (tester) async {
+    final forge = _forge()..writeError = StateError('boom');
+    await _pump(tester, forge: forge);
+    final reply = find.byKey(const ValueKey('fw-reply-field-555'));
+
+    await tester.tap(find.text('Reply'));
+    await tester.pumpAndSettle();
+    await tester.enterText(reply, 'x');
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(reply).enabled, isTrue);
+    await _drainToasts(tester);
+  });
+
+  for (final (name, writes, access) in [
+    ('switched off', false, const WriteAllowed(confirmed: true)),
+    ('read-only', true, const WriteReadOnly('repo') as ForgeWriteAccess),
+  ]) {
+    testWidgets('a write is refused at the gate itself when $name, '
+        'whoever calls it', (tester) async {
+      final forge = _forge(access: access);
+      final c = await _pump(tester, forge: forge, writes: writes);
+      late WidgetRef captured;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Consumer(
+              builder: (context, ref, _) {
+                captured = ref;
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      var called = false;
+
+      final ok = await runForgeWrite(
+        captured,
+        l: lookupAppLocalizations(const Locale('en')),
+        key: (repoPath: '/repo', number: 7, head: _head),
+        server: kGithubCloud,
+        done: 'done',
+        write: (_) async => called = true,
+      );
+
+      expect(ok, isFalse);
+      expect(called, isFalse);
+      expect(c.read(toastProvider).last.kind, ToastKind.error);
+      await _drainToasts(tester);
+    });
+  }
 }

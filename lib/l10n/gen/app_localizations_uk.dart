@@ -6523,4 +6523,9 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get fwMaybeSent =>
       'Відповіді не дочекалися — можливо, все одно опубліковано. Перегляньте обговорення, перш ніж надсилати знову.';
+
+  @override
+  String fwApprovedCommentFailed(String reason) {
+    return 'Коментар не опубліковано: $reason';
+  }
 }

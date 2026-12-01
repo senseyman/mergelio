@@ -35,7 +35,6 @@ void main() {
 
   test('which decisions need text', () {
     expect(reviewNeedsBody(ReviewDecision.approve), isFalse);
-    expect(reviewNeedsBody(ReviewDecision.comment), isTrue);
     expect(reviewNeedsBody(ReviewDecision.requestChanges), isTrue);
   });
 }

@@ -2,11 +2,12 @@
 // Kept apart from the read-only Forge interface so that everything that only
 // reads — and every fake standing in for it — stays untouched by writes.
 
-/// What a reviewer concludes when submitting a review.
-enum ReviewDecision { comment, approve, requestChanges }
+/// What a reviewer concludes when submitting a review. A plain comment is
+/// not one: it is sent with [ForgeActions.commentOnPullRequest].
+enum ReviewDecision { approve, requestChanges }
 
 /// Whether [decision] means anything without text. An approval stands on its
-/// own; a comment or a request for changes that says nothing is not one.
+/// own; a request for changes that says nothing is not one.
 bool reviewNeedsBody(ReviewDecision decision) =>
     decision != ReviewDecision.approve;
 

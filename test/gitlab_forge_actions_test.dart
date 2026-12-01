@@ -93,12 +93,9 @@ void main() {
   });
 
   group('GitLab review', () {
-    test('offers comment and approve, not request changes', () {
+    test('offers approve only, not request changes', () {
       // GitLab's REST API has no "request changes" verdict to submit.
-      expect(_recording().forge.reviewDecisions, {
-        ReviewDecision.comment,
-        ReviewDecision.approve,
-      });
+      expect(_recording().forge.reviewDecisions, {ReviewDecision.approve});
     });
 
     test('refuses a decision it does not offer', () {
@@ -149,6 +146,31 @@ void main() {
       expect(jsonDecode(r.seen[1].body), {'body': 'Nice'});
     });
 
+    test('a note refused after the approval stood says the approval '
+        'went through', () async {
+      final r = _recording(
+        status: (q) => q.url.path.endsWith('/notes') ? 422 : 201,
+        body: '{"message": {"note": ["is too long"]}}',
+      );
+
+      await expectLater(
+        r.forge.submitReview(
+          7,
+          decision: ReviewDecision.approve,
+          headSha: _sha,
+          body: 'Nice',
+        ),
+        throwsA(
+          isA<ForgeApprovedCommentFailed>().having(
+            (e) => e.cause,
+            'cause',
+            isA<ForgeRejected>(),
+          ),
+        ),
+      );
+      expect(r.seen, hasLength(2));
+    });
+
     test('a refused approval posts no note', () async {
       final r = _recording(
         status: (q) => q.url.path.endsWith('/approve') ? 409 : 201,
@@ -180,19 +202,6 @@ void main() {
         ),
         throwsA(isA<ForgeForbidden>()),
       );
-    });
-
-    test('a comment decision is a plain note', () async {
-      final r = _recording();
-
-      await r.forge.submitReview(
-        7,
-        decision: ReviewDecision.comment,
-        headSha: _sha,
-        body: 'Thoughts',
-      );
-
-      expect(r.seen.single.url.path, endsWith('/merge_requests/7/notes'));
     });
   });
 

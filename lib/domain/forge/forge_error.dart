@@ -51,6 +51,17 @@ class ForgeRejected extends ForgeError {
   String toString() => 'ForgeRejected($status)';
 }
 
+/// An approval went through, but the comment sent with it did not. Two
+/// requests on forges that record an approval without text; [cause] is why
+/// the second one failed. Kept apart from a plain failure because retrying
+/// the whole review would approve again and could still lose the comment.
+class ForgeApprovedCommentFailed extends ForgeError {
+  final ForgeError cause;
+  const ForgeApprovedCommentFailed(this.cause);
+  @override
+  String toString() => 'ForgeApprovedCommentFailed($cause)';
+}
+
 /// The request never reached the forge.
 ///
 /// [detail] is echoed verbatim by [toString], so whatever constructs this

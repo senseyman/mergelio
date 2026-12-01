@@ -33,12 +33,14 @@ String? forgeWriteBlockedText(
   WidgetRef ref,
   AppLocalizations l,
   String repoPath,
-  ForgeServer server,
-) {
-  final enabled = ref.watch(
-    settingsProvider.select((s) => s.forgeWritesEnabled),
-  );
-  final access = ref.watch(forgeWriteAccessProvider(repoPath));
+  ForgeServer server, {
+  bool watch = true,
+}) {
+  final enabled = watch
+      ? ref.watch(settingsProvider.select((s) => s.forgeWritesEnabled))
+      : ref.read(settingsProvider).forgeWritesEnabled;
+  final provider = forgeWriteAccessProvider(repoPath);
+  final access = watch ? ref.watch(provider) : ref.read(provider);
   if (enabled && access.isLoading) return l.fwCheckingAccess;
   if (enabled && access.hasError) {
     return forgePanelMessage(access.error!, l, server);
@@ -68,10 +70,38 @@ Future<bool> runForgeWrite(
   required Future<void> Function(ForgeActions actions) write,
 }) async {
   final toast = ref.read(toastProvider.notifier);
+  void failed([String? why]) => toast.show(
+    l.fwFailed(forgeServerDisplayName(server)),
+    description: why,
+    kind: ToastKind.error,
+  );
   try {
+    // Checked here, where every write passes, not only by what the composer
+    // enables: no caller may send while writes are off or the token is
+    // known to be read-only.
+    final enabled = ref.read(settingsProvider).forgeWritesEnabled;
+    final access = enabled
+        ? await ref.read(forgeWriteAccessProvider(key.repoPath).future)
+        : null;
+    if (writeBlock(enabled: enabled, access: access) != null) {
+      failed(forgeWriteBlockedText(ref, l, key.repoPath, server, watch: false));
+      return false;
+    }
     final actions = await ref.read(forgeActionsProvider(key.repoPath).future);
     if (actions == null) throw const ForgeNotVisible();
     await write(actions);
+  } on ForgeApprovedCommentFailed catch (e) {
+    toast.show(
+      l.fwApprovedDone,
+      description: l.fwApprovedCommentFailed(
+        forgeWriteMessage(e.cause, l, server),
+      ),
+      kind: ToastKind.error,
+    );
+    // The approval landed and should show; the text stays to send again as
+    // a comment.
+    ref.invalidate(pullRequestConversationProvider(key));
+    return false;
   } on ForgeError catch (e) {
     toast.show(
       l.fwFailed(forgeServerDisplayName(server)),
@@ -89,15 +119,11 @@ Future<bool> runForgeWrite(
     }
     return false;
   }
-  // A write refuses arguments no forge would take before sending anything.
-  // Nothing on screen should produce one, but a refused write must still
-  // read as failed rather than escape as an unhandled error.
-  // ignore: avoid_catching_errors
-  on ArgumentError {
-    toast.show(
-      l.fwFailed(forgeServerDisplayName(server)),
-      kind: ToastKind.error,
-    );
+  // Anything else — an argument a write refused before sending, or a bug —
+  // must still read as a failed write and give the composer back, rather
+  // than escape as an unhandled error with the buttons left disabled.
+  on Object {
+    failed();
     return false;
   }
   toast.show(done, kind: ToastKind.success);
@@ -147,30 +173,34 @@ class _PullRequestComposerState extends ConsumerState<PullRequestComposer> {
     final key = widget.pullRequestKey;
     final body = _text.text;
     setState(() => _busy = true);
-    final ok = await runForgeWrite(
-      ref,
-      l: l,
-      key: key,
-      server: widget.server,
-      done: switch (decision) {
-        null || ReviewDecision.comment => l.fwPosted,
-        ReviewDecision.approve => l.fwApprovedDone,
-        ReviewDecision.requestChanges => l.fwChangesRequestedDone,
-      },
-      write: (actions) => decision == null
-          ? actions.commentOnPullRequest(key.number, body)
-          : actions.submitReview(
-              key.number,
-              decision: decision,
-              // The commit on screen, not the request's latest: a verdict is
-              // about what was reviewed.
-              headSha: key.head,
-              body: body,
-            ),
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok) _text.clear();
+    var ok = false;
+    try {
+      ok = await runForgeWrite(
+        ref,
+        l: l,
+        key: key,
+        server: widget.server,
+        done: switch (decision) {
+          null => l.fwPosted,
+          ReviewDecision.approve => l.fwApprovedDone,
+          ReviewDecision.requestChanges => l.fwChangesRequestedDone,
+        },
+        write: (actions) => decision == null
+            ? actions.commentOnPullRequest(key.number, body)
+            : actions.submitReview(
+                key.number,
+                decision: decision,
+                // The commit on screen, not the request's latest: a verdict is
+                // about what was reviewed.
+                headSha: key.head,
+                body: body,
+              ),
+      );
+    } finally {
+      // Always given back, whatever the write did.
+      if (mounted) setState(() => _busy = false);
+    }
+    if (ok && mounted) _text.clear();
   }
 
   @override
@@ -184,7 +214,7 @@ class _PullRequestComposerState extends ConsumerState<PullRequestComposer> {
             .watch(forgeActionsProvider(repoPath))
             .valueOrNull
             ?.reviewDecisions ??
-        const {ReviewDecision.comment, ReviewDecision.approve};
+        const {ReviewDecision.approve};
     final hasText = _text.text.trim().isNotEmpty;
     final canSend = blocked == null && !_busy;
     VoidCallback? onPress(ReviewDecision? d) {

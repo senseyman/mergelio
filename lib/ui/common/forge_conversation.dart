@@ -266,10 +266,14 @@ class _ThreadState extends State<_Thread> {
     final onReply = widget.onReply;
     if (reply == null || onReply == null) return;
     setState(() => _busy = true);
-    final ok = await onReply(widget.thread, reply.text);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok) _close();
+    var ok = false;
+    try {
+      ok = await onReply(widget.thread, reply.text);
+    } finally {
+      // Always given back, whatever the reply did.
+      if (mounted) setState(() => _busy = false);
+    }
+    if (ok && mounted) _close();
   }
 
   @override

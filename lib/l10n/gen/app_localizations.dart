@@ -10291,6 +10291,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No answer in time — it may have been posted anyway. Check the conversation before sending again.'**
   String get fwMaybeSent;
+
+  /// No description provided for @fwApprovedCommentFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The comment was not posted: {reason}'**
+  String fwApprovedCommentFailed(String reason);
 }
 
 class _AppLocalizationsDelegate

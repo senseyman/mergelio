@@ -3325,5 +3325,7 @@
   "@fwErrRejectedNoReason": {"placeholders": {"forge": {"type": "String"}}},
   "pfForgeWrites": "Allow actions on the forge",
   "pfForgeWritesBody": "Lets Mergelio comment, reply and submit reviews on pull and merge requests with your token, each only when you click it. Off: Mergelio only reads from forges.",
-  "fwMaybeSent": "No answer in time — it may have been posted anyway. Check the conversation before sending again."
+  "fwMaybeSent": "No answer in time — it may have been posted anyway. Check the conversation before sending again.",
+  "fwApprovedCommentFailed": "The comment was not posted: {reason}",
+  "@fwApprovedCommentFailed": {"placeholders": {"reason": {"type": "String"}}}
 }

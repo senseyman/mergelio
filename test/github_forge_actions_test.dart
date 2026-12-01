@@ -105,9 +105,8 @@ void main() {
   });
 
   group('GitHub review', () {
-    test('offers all three decisions', () {
+    test('offers approve and request changes', () {
       expect(_recording().forge.reviewDecisions, {
-        ReviewDecision.comment,
         ReviewDecision.approve,
         ReviewDecision.requestChanges,
       });
@@ -130,7 +129,7 @@ void main() {
       });
     });
 
-    test('requests changes and comments with their text', () async {
+    test('requests changes with its text', () async {
       final r = _recording();
 
       await r.forge.submitReview(
@@ -139,27 +138,22 @@ void main() {
         headSha: _sha,
         body: 'Please fix',
       );
-      await r.forge.submitReview(
-        7,
-        decision: ReviewDecision.comment,
-        headSha: _sha,
-        body: 'Thoughts',
-      );
-
       expect(jsonDecode(r.seen[0].body)['event'], 'REQUEST_CHANGES');
       expect(jsonDecode(r.seen[0].body)['body'], 'Please fix');
-      expect(jsonDecode(r.seen[1].body)['event'], 'COMMENT');
     });
 
-    test('requesting changes or commenting needs text', () {
+    test('requesting changes needs text', () {
       final r = _recording();
 
-      for (final d in [ReviewDecision.requestChanges, ReviewDecision.comment]) {
-        expect(
-          () => r.forge.submitReview(7, decision: d, headSha: _sha, body: ' '),
-          throwsArgumentError,
-        );
-      }
+      expect(
+        () => r.forge.submitReview(
+          7,
+          decision: ReviewDecision.requestChanges,
+          headSha: _sha,
+          body: ' ',
+        ),
+        throwsArgumentError,
+      );
       expect(r.seen, isEmpty);
     });
 

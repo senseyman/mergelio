@@ -382,7 +382,6 @@ class GitlabForge implements Forge, ForgeActions {
   @override
   Set<ReviewDecision> get reviewDecisions => const {
     // The REST API has no "request changes" verdict to submit.
-    ReviewDecision.comment,
     ReviewDecision.approve,
   };
 
@@ -441,10 +440,8 @@ class GitlabForge implements Forge, ForgeActions {
   }) {
     checkWriteNumber(number);
     checkReview(reviewDecisions, decision, headSha, body);
-    return switch (decision) {
-      ReviewDecision.approve => _approve(number, headSha, body),
-      _ => _note(number, body),
-    };
+    // Only an approval is offered here; checkReview refused the rest.
+    return _approve(number, headSha, body);
   }
 
   Future<void> _approve(int number, String headSha, String body) async {
@@ -461,6 +458,11 @@ class GitlabForge implements Forge, ForgeActions {
     }
     // An approval carries no text of its own; the text follows it as a note,
     // and only once the approval stood, so it never reads as one that failed.
-    if (body.trim().isNotEmpty) await _note(number, body);
+    if (body.trim().isEmpty) return;
+    try {
+      await _note(number, body);
+    } on ForgeError catch (e) {
+      throw ForgeApprovedCommentFailed(e);
+    }
   }
 }

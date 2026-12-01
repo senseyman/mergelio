@@ -390,7 +390,6 @@ class GitHubForge implements Forge, ForgeActions {
 
   @override
   Set<ReviewDecision> get reviewDecisions => const {
-    ReviewDecision.comment,
     ReviewDecision.approve,
     ReviewDecision.requestChanges,
   };
@@ -456,7 +455,6 @@ class GitHubForge implements Forge, ForgeActions {
       'event': switch (decision) {
         ReviewDecision.approve => 'APPROVE',
         ReviewDecision.requestChanges => 'REQUEST_CHANGES',
-        ReviewDecision.comment => 'COMMENT',
       },
       'body': body,
     });

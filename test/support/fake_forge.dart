@@ -196,11 +196,7 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
     Set<ReviewDecision>? decisions,
   }) : reviewDecisions =
            decisions ??
-           const {
-             ReviewDecision.comment,
-             ReviewDecision.approve,
-             ReviewDecision.requestChanges,
-           };
+           const {ReviewDecision.approve, ReviewDecision.requestChanges};
 
   @override
   final Set<ReviewDecision> reviewDecisions;

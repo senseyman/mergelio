@@ -387,7 +387,9 @@ change never needs a second window.*
   with **Comment**, **Approve** and **Request changes** (GitLab: Comment and
   Approve — its API has no "request changes"), and a **Reply** under each
   review thread. A comment and a request for changes need text; an approval
-  does not, and on GitLab its text follows as a separate comment. A verdict
+  does not, and on GitLab its text follows as a separate comment — if that
+  comment is refused after the approval went through, Mergelio says so and
+  keeps the text to send again as a plain comment. A verdict
   is recorded against the commit on screen; GitLab refuses an approval if
   the request has moved past it. Each write happens only when you click,
   posts as the owner of your token, and re-reads the conversation so it

@@ -102,4 +102,40 @@ void main() {
 
     expect(await c.read(forgeActionsProvider('/repo').future), same(forge));
   });
+
+  test('a new token asks again what it may do', () async {
+    final token = StateProvider<int>((ref) => 0);
+    final forges = [
+      FakeWritableForge(host: _host, access: const WriteReadOnly('repo')),
+      FakeWritableForge(host: _host),
+    ];
+    final c = ProviderContainer(
+      overrides: [
+        // The real forge is rebuilt from the token it watches; a changed
+        // token stands in for that here.
+        forgeProvider.overrideWith((ref, p) async => forges[ref.watch(token)]),
+        settingsProvider.overrideWith(
+          (ref) => SettingsController(
+            InMemorySettingsRepository(),
+            const AppSettings(forgeWritesEnabled: true),
+          ),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    final sub = c.listen(forgeWriteAccessProvider('/repo'), (_, _) {});
+    addTearDown(sub.close);
+
+    expect(
+      await c.read(forgeWriteAccessProvider('/repo').future),
+      const WriteReadOnly('repo'),
+    );
+    c.read(token.notifier).state = 1;
+
+    expect(
+      await c.read(forgeWriteAccessProvider('/repo').future),
+      const WriteAllowed(confirmed: true),
+    );
+    expect(forges[1].writeAccessCalls, 1);
+  });
 }

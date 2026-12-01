@@ -6403,4 +6403,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get fwMaybeSent =>
       'No answer in time — it may have been posted anyway. Check the conversation before sending again.';
+
+  @override
+  String fwApprovedCommentFailed(String reason) {
+    return 'The comment was not posted: $reason';
+  }
 }
