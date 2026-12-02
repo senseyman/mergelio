@@ -149,6 +149,62 @@ ReviewCommenting? reviewCommenting(
   );
 }
 
+/// Why lines of the request reviewed in [target] cannot be commented on,
+/// worded for the person, or null when they can — or when the review says
+/// so elsewhere: a plain branch review has no request, a review with no
+/// fork point says it has no diff, and comments pending on another version
+/// are explained in their bar.
+String? commentingUnavailableText(
+  WidgetRef ref,
+  AppLocalizations l,
+  ReviewTarget target,
+  ReviewSummary summary,
+) {
+  if (target.pullRequest == null || summary.mergeBase == null) return null;
+  if (!target.threeDot) return l.rcWhyTwoDot(l.rvModeThreeDot);
+  return forgeWriteBlockedText(
+    ref,
+    l,
+    target.repoPath,
+    reviewForgeServer(ref, target),
+  );
+}
+
+/// One line above a request's files saying why its lines take no comments.
+class CommentingUnavailableNote extends StatelessWidget {
+  final String text;
+  const CommentingUnavailableNote(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      key: const ValueKey('rc-why-not'),
+      padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.comments_disabled_outlined,
+              size: 14,
+              color: t.textFaint,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: t.textMuted, fontSize: 11.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The number a person reads beside [a]: its new line, or for a removed
 /// line its old one.
 int anchorLabel(DiffAnchor a) => a.newLine ?? a.oldLine!;

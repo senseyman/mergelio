@@ -401,9 +401,12 @@ change never needs a second window.*
   on and a refusal says why. With forge actions off nothing about the token
   is asked.
 - With forge actions on, you can also comment on lines of the request's
-  diff. Press a line number to pick a line, drag or shift-click to pick a
+  diff. Hovering a line shows a **+** in its line numbers; press it (or
+  anywhere on the numbers) to pick the line, drag or shift-click to pick a
   run of lines in one hunk, or right-click a line and choose **Comment on
-  this line**. Comments stay pending — on screen under their lines, editable
+  this line**. When a request's lines cannot take comments — forge actions
+  off, a token that can only read, or the tip-to-tip view — a line above
+  its files says why. Comments stay pending — on screen under their lines, editable
   and deletable, kept until Mergelio quits but never written to disk — until
   **Submit review…** in the bar above the review sends them all as one
   review, with an optional summary and Comment, Approve or Request changes.

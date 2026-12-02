@@ -6723,4 +6723,9 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get rcSubmitDropConfirm => 'Надіслати без нього';
+
+  @override
+  String rcWhyTwoDot(String mode) {
+    return 'Коментарі до рядків пишуть у режимі «$mode» — він показує власний diff запиту.';
+  }
 }

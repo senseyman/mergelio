@@ -178,7 +178,13 @@ void main() {
     final forge = _forge();
     await _pump(tester, forge: forge, writes: false);
 
-    expect(find.textContaining('Actions on the forge are off'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PullRequestComposer),
+        matching: find.textContaining('Actions on the forge are off'),
+      ),
+      findsOneWidget,
+    );
     expect(_enabled(tester, 'Comment'), isFalse);
     expect(_enabled(tester, 'Approve'), isFalse);
     expect(find.text('Reply'), findsNothing);
@@ -251,7 +257,13 @@ void main() {
   testWidgets('a read-only token names the scope it lacks', (tester) async {
     await _pump(tester, forge: _forge(access: const WriteReadOnly('repo')));
 
-    expect(find.textContaining('“repo”'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PullRequestComposer),
+        matching: find.textContaining('“repo”'),
+      ),
+      findsOneWidget,
+    );
     expect(_enabled(tester, 'Approve'), isFalse);
     expect(find.text('Reply'), findsNothing);
   });
@@ -259,7 +271,13 @@ void main() {
   testWidgets('no token says where to add one', (tester) async {
     await _pump(tester, forge: _forge(access: const WriteNoToken()));
 
-    expect(find.textContaining('Add a GitHub token'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PullRequestComposer),
+        matching: find.textContaining('Add a GitHub token'),
+      ),
+      findsOneWidget,
+    );
     expect(_enabled(tester, 'Approve'), isFalse);
   });
 
@@ -303,7 +321,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(forge.writeAccessCalls, 2);
-    expect(find.textContaining('“repo”'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PullRequestComposer),
+        matching: find.textContaining('“repo”'),
+      ),
+      findsOneWidget,
+    );
     await _drainToasts(tester);
   });
 

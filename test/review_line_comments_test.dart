@@ -915,6 +915,144 @@ void main() {
     expect(find.byKey(const ValueKey('rc-comment-selection')), findsNothing);
   });
 
+  group('why lines cannot be commented on', () {
+    final why = find.byKey(const ValueKey('rc-why-not'));
+
+    testWidgets('says forge actions are off', (tester) async {
+      await _pump(tester, writes: false);
+
+      expect(why, findsOneWidget);
+      expect(
+        find.descendant(of: why, matching: find.textContaining('are off')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says two dots are not the request diff', (tester) async {
+      await _pump(tester, threeDot: false);
+
+      expect(
+        find.descendant(
+          of: why,
+          matching: find.textContaining('Since branch point'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('says the token can only read', (tester) async {
+      await _pump(
+        tester,
+        forge: FakeWritableForge(
+          host: _host,
+          conversations: {7: const Conversation(entries: [])},
+          access: const WriteReadOnly('repo'),
+        ),
+      );
+
+      expect(
+        find.descendant(of: why, matching: find.textContaining('“repo”')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('is absent when lines can be commented on', (tester) async {
+      await _pump(tester);
+
+      expect(why, findsNothing);
+    });
+
+    testWidgets('is absent in a plain branch review', (tester) async {
+      await _pump(
+        tester,
+        writes: false,
+        before: (c) => c.read(reviewTargetProvider.notifier).state =
+            ReviewTarget(repoPath: '/repo', base: _tip, head: _head),
+      );
+
+      expect(why, findsNothing);
+    });
+
+    testWidgets('leaves stale comments to the bar, which says it', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        before: (c) => c
+            .read(pendingReviewProvider(_key).notifier)
+            .add(
+              ReviewDiffRefs(baseSha: _fork, startSha: _tip, headSha: 'e' * 40),
+              path: 'lib/a.dart',
+              oldPath: null,
+              start: const DiffAnchor(
+                type: DiffLineType.add,
+                oldPos: 12,
+                newPos: 11,
+              ),
+              end: const DiffAnchor(
+                type: DiffLineType.add,
+                oldPos: 12,
+                newPos: 11,
+              ),
+              body: 'old',
+            ),
+      );
+
+      expect(why, findsNothing);
+      expect(find.textContaining('another version'), findsOneWidget);
+    });
+  });
+
+  group('hovering a line number', () {
+    final plus = find.byKey(const ValueKey('rc-hover-add'));
+
+    Future<TestGesture> hover(WidgetTester tester, Finder at) async {
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(at));
+      await tester.pump();
+      return mouse;
+    }
+
+    testWidgets('shows a plus on that line only', (tester) async {
+      await _pump(tester);
+      expect(plus, findsNothing);
+
+      final mouse = await hover(tester, _handles.at(2));
+      expect(plus, findsOneWidget);
+      expect(
+        find.descendant(of: _handles.at(2), matching: plus),
+        findsOneWidget,
+      );
+
+      await mouse.moveTo(const Offset(1, 1));
+      await tester.pump();
+      expect(plus, findsNothing);
+    });
+
+    testWidgets('pressing the plus picks the line', (tester) async {
+      final c = await _pump(tester);
+      await hover(tester, _handles.at(2));
+
+      await tester.tap(plus);
+      await tester.pumpAndSettle();
+
+      final sel = c.read(reviewLineSelectionProvider)!;
+      expect((sel.start, sel.end), (2, 2));
+    });
+
+    testWidgets('shows nothing where lines cannot be commented on', (
+      tester,
+    ) async {
+      await _pump(tester, writes: false);
+
+      await hover(tester, find.text('B'));
+
+      expect(plus, findsNothing);
+    });
+  });
+
   for (final width in [336.0, 520.0]) {
     testWidgets('lays out without overflow at ${width}px', (tester) async {
       await _pump(tester, width: width);

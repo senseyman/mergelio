@@ -6595,4 +6595,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rcSubmitDropConfirm => 'Submit without it';
+
+  @override
+  String rcWhyTwoDot(String mode) {
+    return 'Line comments are written in the “$mode” view — the one that shows the request\'s own diff.';
+  }
 }

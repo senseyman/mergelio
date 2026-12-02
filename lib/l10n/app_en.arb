@@ -3384,5 +3384,7 @@
   "@fwErrDraftsPending": {"placeholders": {"forge": {"type": "String"}}},
   "rcSubmitDropTitle": "Submit without the comment you are writing?",
   "rcSubmitDropBody": "It is not part of the review yet and will be lost. Add or save it first to send it with the others.",
-  "rcSubmitDropConfirm": "Submit without it"
+  "rcSubmitDropConfirm": "Submit without it",
+  "rcWhyTwoDot": "Line comments are written in the “{mode}” view — the one that shows the request's own diff.",
+  "@rcWhyTwoDot": {"placeholders": {"mode": {"type": "String"}}}
 }

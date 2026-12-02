@@ -110,6 +110,9 @@ class _ReviewViewState extends ConsumerState<ReviewView> {
     final from = s.fromRev;
     final marks = ref.watch(reviewViewedProvider(target));
     var commenting = reviewCommenting(ref, l, target, s);
+    final whyNot = commenting == null
+        ? commentingUnavailableText(ref, l, target, s)
+        : null;
     if (commenting != null) {
       final pending = ref.watch(pendingReviewProvider(commenting.key));
       // Comments pending on another diff are sent or dropped first: one
@@ -179,6 +182,8 @@ class _ReviewViewState extends ConsumerState<ReviewView> {
           ),
           if (from != null) ...[
             SliverToBoxAdapter(child: _SectionLabel(l.rvFiles)),
+            if (whyNot != null)
+              SliverToBoxAdapter(child: CommentingUnavailableNote(whyNot)),
             if (s.files.isEmpty)
               SliverToBoxAdapter(child: _Message(l.rvNoChanges))
             else
@@ -1489,7 +1494,7 @@ class _HunkHeader extends StatelessWidget {
   }
 }
 
-class _LineView extends StatelessWidget {
+class _LineView extends StatefulWidget {
   final DiffLine line;
   final void Function(Offset at) onMenu;
 
@@ -1508,8 +1513,16 @@ class _LineView extends StatelessWidget {
   });
 
   @override
+  State<_LineView> createState() => _LineViewState();
+}
+
+class _LineViewState extends State<_LineView> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final line = widget.line;
     final (bg, sign) = switch (line.type) {
       DiffLineType.add => (t.addBg, '+'),
       DiffLineType.del => (t.delBg, '-'),
@@ -1523,15 +1536,36 @@ class _LineView extends StatelessWidget {
         style: _codeStyle.copyWith(color: t.textFaint, fontSize: 11),
       ),
     );
-    final numbers = Row(
+    final gutter = widget.gutter;
+    Widget numbers = Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [num(line.oldNo), num(line.newNo)],
     );
-    return GestureDetector(
-      onSecondaryTapUp: (d) => onMenu(d.globalPosition),
+    if (gutter != null) {
+      // Where the line can be picked for a comment, hovering it shows so.
+      numbers = Stack(
+        children: [
+          numbers,
+          if (_hover)
+            Positioned(
+              left: 2,
+              top: 0,
+              bottom: 0,
+              child: Icon(
+                Icons.add_box,
+                key: const ValueKey('rc-hover-add'),
+                size: 14,
+                color: t.accent,
+              ),
+            ),
+        ],
+      );
+    }
+    final row = GestureDetector(
+      onSecondaryTapUp: (d) => widget.onMenu(d.globalPosition),
       child: Container(
-        color: selected ? t.accent.withValues(alpha: 0.18) : bg,
+        color: widget.selected ? t.accent.withValues(alpha: 0.18) : bg,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1549,6 +1583,12 @@ class _LineView extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (gutter == null) return row;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: row,
     );
   }
 

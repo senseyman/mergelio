@@ -10567,6 +10567,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Submit without it'**
   String get rcSubmitDropConfirm;
+
+  /// No description provided for @rcWhyTwoDot.
+  ///
+  /// In en, this message translates to:
+  /// **'Line comments are written in the “{mode}” view — the one that shows the request\'s own diff.'**
+  String rcWhyTwoDot(String mode);
 }
 
 class _AppLocalizationsDelegate
