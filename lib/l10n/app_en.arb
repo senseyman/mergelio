@@ -3377,5 +3377,7 @@
   "rcSummaryHint": "Summary (optional)",
   "rcSummaryNeeded": "Requesting changes needs a summary.",
   "rcSubmit": "Submit",
-  "rcSubmitted": "Review submitted"
+  "rcSubmitted": "Review submitted",
+  "rcDropTitle": "Discard the comment you are writing?",
+  "rcDropBody": "What you have written in it will be lost."
 }

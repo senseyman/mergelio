@@ -104,16 +104,18 @@ Future<ProviderContainer> _pump(
   bool writes = true,
   bool threeDot = true,
   double width = 1200,
+  double height = 2000,
+  FileDiff diff = _diff,
   void Function(ProviderContainer c)? before,
 }) async {
-  tester.view.physicalSize = Size(width, 2000);
+  tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final f = forge ?? _forge();
   final container = ProviderContainer(
     overrides: [
       reviewSummaryProvider.overrideWith((ref, t) async => _summary),
-      reviewFileDiffProvider.overrideWith((ref, k) async => _diff),
+      reviewFileDiffProvider.overrideWith((ref, k) async => diff),
       reviewPrQueryProvider.overrideWith((ref, t) async => null),
       forgeHostProvider.overrideWith((ref, p) async => _host),
       forgeProvider.overrideWith((ref, p) async => f),
@@ -523,6 +525,234 @@ void main() {
       contains('Open the review again'),
     );
     expect(_pending(c), isNotNull);
+    await _drainToasts(tester);
+  });
+
+  Future<void> openOn(WidgetTester tester, int line) async {
+    await _pick(tester, line);
+    await tester.tap(find.byKey(const ValueKey('rc-comment-selection')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> type(WidgetTester tester, String text) async {
+    await tester.enterText(find.byKey(const ValueKey('rc-editor-field')), text);
+    await tester.pump();
+  }
+
+  testWidgets('text being written survives rows appearing above it', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await openOn(tester, 3);
+    await type(tester, 'half written');
+
+    // Picking a line above puts its comment button above the editor.
+    await _pick(tester, 0);
+
+    expect(find.byKey(const ValueKey('rc-comment-selection')), findsOneWidget);
+    expect(find.text('half written'), findsOneWidget);
+  });
+
+  testWidgets('text being written survives scrolling far away and back', (
+    tester,
+  ) async {
+    // A long file, so the editor leaves the list's cache when scrolled.
+    final long = FileDiff(
+      path: 'lib/a.dart',
+      status: GitChange.modified,
+      hunks: [
+        DiffHunk(
+          header: '@@ -1,300 +1,300 @@',
+          oldStart: 1,
+          newStart: 1,
+          lines: [
+            for (var i = 1; i <= 300; i++)
+              DiffLine(
+                type: DiffLineType.context,
+                oldNo: i,
+                newNo: i,
+                text: 'line $i',
+              ),
+          ],
+        ),
+      ],
+    );
+    await _pump(tester, diff: long, height: 700);
+    final list = find.byType(Scrollable).first;
+    // The file's lines are read once its card comes near the viewport.
+    for (var i = 0; i < 20 && _handles.evaluate().isEmpty; i++) {
+      await tester.drag(list, const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
+    await openOn(tester, 0);
+    await type(tester, 'half written');
+    // A focused field keeps its row alive on its own; one left to look at
+    // something else does not.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    await tester.drag(list, const Offset(0, -6000));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('rc-editor-field')), findsNothing);
+    final field = find.byKey(const ValueKey('rc-editor-field'));
+    for (var i = 0; i < 60 && field.evaluate().isEmpty; i++) {
+      await tester.drag(list, const Offset(0, 200));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('half written'), findsOneWidget);
+  });
+
+  testWidgets('an edit in progress survives rows appearing above it', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      before: (c) => c
+          .read(pendingReviewProvider(_key).notifier)
+          .add(
+            _refs,
+            path: 'lib/a.dart',
+            oldPath: null,
+            start: const DiffAnchor(
+              type: DiffLineType.context,
+              oldPos: 12,
+              newPos: 12,
+            ),
+            end: const DiffAnchor(
+              type: DiffLineType.context,
+              oldPos: 12,
+              newPos: 12,
+            ),
+            body: 'first',
+          ),
+    );
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    await type(tester, 'rewording');
+
+    await _pick(tester, 0);
+
+    expect(find.text('rewording'), findsOneWidget);
+  });
+
+  testWidgets('starting another comment asks before dropping written text', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await openOn(tester, 3);
+    await type(tester, 'keep me');
+
+    await openOn(tester, 0);
+    expect(find.text('Discard the comment you are writing?'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.widgetWithText(TextButton, 'Cancel'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('keep me'), findsOneWidget);
+    expect(find.text('Comment on line 12'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('rc-comment-selection')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+    await tester.pumpAndSettle();
+    expect(find.text('keep me'), findsNothing);
+    expect(find.text('Comment on line 10'), findsWidgets);
+  });
+
+  testWidgets('asking again for the open comment keeps its text', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await openOn(tester, 3);
+    await type(tester, 'keep me');
+
+    await tester.tap(find.text('c'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Comment on this line'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Discard the comment you are writing?'), findsNothing);
+    expect(find.text('keep me'), findsOneWidget);
+  });
+
+  testWidgets('discarding the review drops an edit in progress', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      before: (c) => c
+          .read(pendingReviewProvider(_key).notifier)
+          .add(
+            _refs,
+            path: 'lib/a.dart',
+            oldPath: null,
+            start: const DiffAnchor(
+              type: DiffLineType.context,
+              oldPos: 12,
+              newPos: 12,
+            ),
+            end: const DiffAnchor(
+              type: DiffLineType.context,
+              oldPos: 12,
+              newPos: 12,
+            ),
+            body: 'first',
+          ),
+    );
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    await type(tester, 'rewording');
+    await tester.tap(find.byKey(const ValueKey('rc-discard')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+    await tester.pumpAndSettle();
+
+    // Nothing is left to ask about.
+    await openOn(tester, 0);
+    expect(find.text('Discard the comment you are writing?'), findsNothing);
+  });
+
+  testWidgets('an empty editor gives way without asking', (tester) async {
+    await _pump(tester);
+    await openOn(tester, 3);
+
+    await openOn(tester, 0);
+
+    expect(find.text('Discard the comment you are writing?'), findsNothing);
+    expect(find.byKey(const ValueKey('rc-editor-field')), findsOneWidget);
+  });
+
+  testWidgets('after an approval stood, a retry is offered as a comment', (
+    tester,
+  ) async {
+    final forge = _forge()
+      ..writeError = const ForgeApprovedCommentFailed(ForgeServerFault(500));
+    final c = await _pump(tester, forge: forge);
+    await addOne(tester);
+
+    await tester.tap(find.byKey(const ValueKey('rc-submit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rc-decision-approve')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('rc-submit-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(_pending(c), isNotNull);
+    RadioListTile<Object?> tile(String k) =>
+        tester.widget<RadioListTile<Object?>>(find.byKey(ValueKey(k)));
+    final group = tester.widget<RadioGroup<Object?>>(
+      find.byWidgetPredicate((w) => w is RadioGroup),
+    );
+    expect(group.groupValue, tile('rc-decision-comment').value);
+
+    forge.writeError = null;
+    await tester.tap(find.byKey(const ValueKey('rc-submit-confirm')));
+    await tester.pumpAndSettle();
+    expect(forge.lineReviews.single.$4, isNull);
     await _drainToasts(tester);
   });
 

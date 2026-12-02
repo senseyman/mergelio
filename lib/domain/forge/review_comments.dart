@@ -50,10 +50,11 @@ class DiffAnchor {
 
 /// The anchor of every line of [hunk], in order.
 List<DiffAnchor> hunkAnchors(DiffHunk hunk) {
-  // A side with no lines in the hunk is reported as starting at 0; its first
-  // line, were there one, would be 1.
-  var oldPos = hunk.oldStart < 1 ? 1 : hunk.oldStart;
-  var newPos = hunk.newStart < 1 ? 1 : hunk.newStart;
+  // A side with no lines in the hunk is printed as starting at 0, and kept
+  // so: GitLab counts from the same 0 when it names an added line of a new
+  // file or a removed line of a deleted one.
+  var oldPos = hunk.oldStart;
+  var newPos = hunk.newStart;
   return [
     for (final line in hunk.lines)
       () {

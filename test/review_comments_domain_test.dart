@@ -62,8 +62,8 @@ void main() {
       expect((a[0].oldLine, a[0].newLine), (10, 10));
     });
 
-    test('a hunk starting at 0 (new file) counts from 1', () {
-      final a = hunkAnchors(
+    test('an empty side keeps the 0 git printed, as GitLab counts it', () {
+      final added = hunkAnchors(
         const DiffHunk(
           header: '@@ -0,0 +1,2 @@',
           oldStart: 0,
@@ -74,9 +74,24 @@ void main() {
           ],
         ),
       );
+      final removed = hunkAnchors(
+        const DiffHunk(
+          header: '@@ -1,2 +0,0 @@',
+          oldStart: 1,
+          newStart: 0,
+          lines: [
+            DiffLine(type: DiffLineType.del, oldNo: 1, text: 'x'),
+            DiffLine(type: DiffLineType.del, oldNo: 2, text: 'y'),
+          ],
+        ),
+      );
 
-      expect(a.map((e) => e.newLine), [1, 2]);
-      expect(a.map((e) => e.oldLine), [null, null]);
+      expect(added.map((e) => e.newLine), [1, 2]);
+      expect(added.map((e) => e.oldLine), [null, null]);
+      expect(added.map((e) => e.oldPos), [0, 0]);
+      expect(removed.map((e) => e.oldLine), [1, 2]);
+      expect(removed.map((e) => e.newPos), [0, 0]);
+      expect(gitlabLineCode('n.dart', added.first), endsWith('_0_1'));
     });
   });
 

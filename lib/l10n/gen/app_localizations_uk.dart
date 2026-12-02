@@ -6702,4 +6702,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get rcSubmitted => 'Рецензію надіслано';
+
+  @override
+  String get rcDropTitle => 'Відкинути коментар, який ви пишете?';
+
+  @override
+  String get rcDropBody => 'Написане в ньому буде втрачено.';
 }

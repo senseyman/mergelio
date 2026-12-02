@@ -10531,6 +10531,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Review submitted'**
   String get rcSubmitted;
+
+  /// No description provided for @rcDropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the comment you are writing?'**
+  String get rcDropTitle;
+
+  /// No description provided for @rcDropBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have written in it will be lost.'**
+  String get rcDropBody;
 }
 
 class _AppLocalizationsDelegate

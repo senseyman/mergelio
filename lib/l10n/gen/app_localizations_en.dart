@@ -6574,4 +6574,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rcSubmitted => 'Review submitted';
+
+  @override
+  String get rcDropTitle => 'Discard the comment you are writing?';
+
+  @override
+  String get rcDropBody => 'What you have written in it will be lost.';
 }
