@@ -400,6 +400,22 @@ change never needs a second window.*
   fine-grained tokens do not report their permissions, so the buttons stay
   on and a refusal says why. With forge actions off nothing about the token
   is asked.
+- With forge actions on, you can also comment on lines of the request's
+  diff. Press a line number to pick a line, drag or shift-click to pick a
+  run of lines in one hunk, or right-click a line and choose **Comment on
+  this line**. Comments stay pending — on screen under their lines, editable
+  and deletable, kept until Mergelio quits but never written to disk — until
+  **Submit review…** in the bar above the review sends them all as one
+  review, with an optional summary and Comment, Approve or Request changes.
+  Line comments are offered only in the three-dot view, the one that matches
+  the request's own diff. On GitHub the review and its comments land
+  together or not at all. On GitLab Mergelio first checks that the merge
+  request's latest diff is still the one on screen, then writes the comments
+  as drafts and publishes them together; if any step fails the drafts are
+  removed again, and an approval that went through first is reported as
+  standing. Comments written on an older version of the request (new commits
+  pushed since) can no longer be sent and can only be discarded. Existing
+  line threads stay in the Conversation section.
 - With forge actions on, the request's heading also offers **Merge…** and
   **Close** on an open request, **Close** on a draft and **Reopen** on a
   closed one. Merge always asks first — whatever the destructive-action

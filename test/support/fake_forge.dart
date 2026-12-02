@@ -5,6 +5,7 @@ import 'package:mergelio/domain/forge/forge_actions.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
 import 'package:mergelio/domain/forge/models.dart';
+import 'package:mergelio/domain/forge/review_comments.dart';
 
 /// A [Forge] whose answers and failures a test controls directly.
 ///
@@ -215,6 +216,10 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
   final List<(int, String)> comments = [];
   final List<(int, String, String)> replies = [];
   final List<(int, ReviewDecision, String, String)> reviews = [];
+
+  /// Each line review sent: number, diff, comments, decision, summary.
+  final List<(int, ReviewDiffRefs, List<DraftComment>, ReviewDecision?, String)>
+  lineReviews = [];
   final List<(int, MergeMethod, String)> merges = [];
   final List<(int, bool)> openChanges = [];
   final List<String> reruns = [];
@@ -291,4 +296,13 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
     required String headSha,
     String body = '',
   }) => _write(() => reviews.add((number, decision, headSha, body)));
+
+  @override
+  Future<void> submitLineReview(
+    int number, {
+    required ReviewDiffRefs diff,
+    required List<DraftComment> comments,
+    ReviewDecision? decision,
+    String body = '',
+  }) => _write(() => lineReviews.add((number, diff, comments, decision, body)));
 }

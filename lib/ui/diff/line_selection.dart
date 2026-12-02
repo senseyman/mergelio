@@ -84,13 +84,22 @@ class LineSelectHandle extends ConsumerWidget {
   final int? lineIndex;
   final Widget child;
 
-  const LineSelectHandle({
+  /// Where the selection is kept and whether a drag is under way. The diff
+  /// sheet's by default; a view showing diffs alongside it keeps its own so
+  /// the two never pick lines for each other.
+  final StateProvider<DiffLineSelection?> selection;
+  final StateProvider<bool> dragging;
+
+  LineSelectHandle({
     super.key,
     required this.path,
     required this.hunkIndex,
     required this.lineIndex,
     required this.child,
-  });
+    StateProvider<DiffLineSelection?>? selection,
+    StateProvider<bool>? dragging,
+  }) : selection = selection ?? lineSelectionProvider,
+       dragging = dragging ?? lineDraggingProvider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -99,29 +108,27 @@ class LineSelectHandle extends ConsumerWidget {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) {
-        if (!ref.read(lineDraggingProvider)) return;
-        final current = ref.read(lineSelectionProvider);
+        if (!ref.read(dragging)) return;
+        final current = ref.read(selection);
         // A drag stays in the hunk it started in: one patch, one operation.
         if (current == null ||
             current.path != path ||
             current.hunkIndex != hunkIndex) {
           return;
         }
-        ref.read(lineSelectionProvider.notifier).state = current.extendTo(
-          index,
-        );
+        ref.read(selection.notifier).state = current.extendTo(index);
       },
       child: Listener(
         onPointerDown: (event) {
           if (event.buttons == kSecondaryButton) return;
-          final current = ref.read(lineSelectionProvider);
+          final current = ref.read(selection);
           final shift = HardwareKeyboard.instance.isShiftPressed;
           final extending =
               shift &&
               current != null &&
               current.path == path &&
               current.hunkIndex == hunkIndex;
-          ref.read(lineSelectionProvider.notifier).state = extending
+          ref.read(selection.notifier).state = extending
               ? current.extendTo(index)
               : DiffLineSelection(
                   path: path,
@@ -129,7 +136,7 @@ class LineSelectHandle extends ConsumerWidget {
                   anchor: index,
                   focus: index,
                 );
-          ref.read(lineDraggingProvider.notifier).state = true;
+          ref.read(dragging.notifier).state = true;
         },
         child: child,
       ),

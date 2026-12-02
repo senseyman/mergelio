@@ -6,6 +6,7 @@ import '../../domain/forge/forge_actions.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/models.dart';
+import '../../domain/forge/review_comments.dart';
 import 'etag_cache.dart';
 import 'forge_http.dart';
 import 'gitlab_parse.dart';
@@ -444,7 +445,7 @@ class GitlabForge implements Forge, ForgeActions {
     return _approve(number, headSha, body);
   }
 
-  Future<void> _approve(int number, String headSha, String body) async {
+  Future<void> _approveOnly(int number, String headSha) async {
     try {
       // The sha makes GitLab refuse the approval if the request moved past
       // the commit the reviewer saw.
@@ -456,6 +457,87 @@ class GitlabForge implements Forge, ForgeActions {
       // a token that read this very request a moment ago.
       throw const ForgeForbidden();
     }
+  }
+
+  @override
+  Future<void> submitLineReview(
+    int number, {
+    required ReviewDiffRefs diff,
+    required List<DraftComment> comments,
+    ReviewDecision? decision,
+    String body = '',
+  }) async {
+    checkWriteNumber(number);
+    checkLineReview(reviewDecisions, decision, diff, comments, body);
+    final forgeDiff = await _diffRefs(number);
+    // A position names the commits it is read between, and a comment placed
+    // by line numbers from another diff would sit on the wrong lines. The
+    // target's tip may have moved without changing the diff; the fork point
+    // and head may not.
+    if (forgeDiff == null ||
+        forgeDiff.headSha != diff.headSha ||
+        forgeDiff.baseSha != diff.baseSha) {
+      throw const ForgeDiffMoved();
+    }
+    final approving = decision == ReviewDecision.approve;
+    if (approving) await _approveOnly(number, diff.headSha);
+    // Drafts, then one publish: GitLab shows the comments together, as a
+    // review, and none of them before all are written.
+    final drafts = _projectApi('/merge_requests/$number/draft_notes');
+    final made = <int>[];
+    try {
+      for (final c in comments) {
+        made.add(
+          await _draftNote(drafts, {
+            'note': c.body,
+            'position': gitlabPosition(c, forgeDiff),
+          }),
+        );
+      }
+      if (body.trim().isNotEmpty) {
+        made.add(await _draftNote(drafts, {'note': body}));
+      }
+      await _http.post(Uri.parse('$drafts/bulk_publish'), const {});
+    } on ForgeError catch (e) {
+      // Left behind, the drafts would sit unpublished in the person's
+      // review on GitLab, and the next attempt would publish them twice.
+      for (final id in made) {
+        try {
+          await _http.delete(Uri.parse('$drafts/$id'));
+        } on ForgeError {
+          // Best effort: the error that matters is the one being reported.
+        }
+      }
+      if (approving) throw ForgeApprovedCommentFailed(e);
+      rethrow;
+    }
+  }
+
+  Future<int> _draftNote(Uri url, Map<String, Object?> json) async {
+    final response = await _http.post(url, json);
+    final decoded = _decode(response.body);
+    final id = decoded is Map ? decoded['id'] : null;
+    if (id is! int) throw const ForgeMalformed('draft note without id');
+    return id;
+  }
+
+  /// The commits GitLab reads request [number]'s latest diff between, or
+  /// null when it does not say. Read fresh: a cached answer could be the
+  /// diff from before a push.
+  Future<ReviewDiffRefs?> _diffRefs(int number) async {
+    final response = await _http.get(_projectApi('/merge_requests/$number'));
+    final json = _decode(response.body);
+    final refs = json is Map ? json['diff_refs'] : null;
+    if (refs is! Map) return null;
+    final base = refs['base_sha'];
+    final start = refs['start_sha'];
+    final head = refs['head_sha'];
+    if (base is! String || start is! String || head is! String) return null;
+    return ReviewDiffRefs(baseSha: base, startSha: start, headSha: head);
+  }
+
+  Future<void> _approve(int number, String headSha, String body) async {
+    await _approveOnly(number, headSha);
     // An approval carries no text of its own; the text follows it as a note,
     // and only once the approval stood, so it never reads as one that failed.
     if (body.trim().isEmpty) return;

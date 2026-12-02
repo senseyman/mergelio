@@ -6,6 +6,7 @@ import '../../domain/forge/forge_actions.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/models.dart';
+import '../../domain/forge/review_comments.dart';
 import 'etag_cache.dart';
 import 'forge_http.dart';
 import 'github_parse.dart';
@@ -457,6 +458,31 @@ class GitHubForge implements Forge, ForgeActions {
         ReviewDecision.requestChanges => 'REQUEST_CHANGES',
       },
       'body': body,
+    });
+  }
+
+  @override
+  Future<void> submitLineReview(
+    int number, {
+    required ReviewDiffRefs diff,
+    required List<DraftComment> comments,
+    ReviewDecision? decision,
+    String body = '',
+  }) {
+    checkWriteNumber(number);
+    checkLineReview(reviewDecisions, decision, diff, comments, body);
+    // One request: GitHub publishes the review and every comment in it
+    // together or not at all, and refuses a comment on a line its own diff
+    // at commit_id does not show.
+    return _http.post(_repoApi('/pulls/$number/reviews'), {
+      'commit_id': diff.headSha,
+      'event': switch (decision) {
+        null => 'COMMENT',
+        ReviewDecision.approve => 'APPROVE',
+        ReviewDecision.requestChanges => 'REQUEST_CHANGES',
+      },
+      if (body.trim().isNotEmpty) 'body': body,
+      'comments': [for (final c in comments) githubReviewComment(c)],
     });
   }
 

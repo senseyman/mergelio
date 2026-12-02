@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../core/tokens.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/forge_error.dart';
+import '../../domain/forge/review_comments.dart';
 import '../../domain/git/diff.dart';
 import '../../domain/git/git_providers.dart';
 import '../../domain/git/git_writer.dart';
@@ -20,12 +21,15 @@ import '../../state/feedback.dart';
 import '../../state/forge.dart';
 import '../../state/graph_selection.dart';
 import '../../state/review.dart';
+import '../../state/review_comments.dart';
 import '../common/dialogs.dart';
+import '../diff/line_selection.dart';
 import '../diff/syntax_style.dart';
 import '../insight/file_insight_dialog.dart';
 import '../insight/line_history_dialog.dart';
 import '../workspace/forge_presentation.dart';
 import 'pull_request_panel.dart';
+import 'review_line_comments.dart';
 import 'review_picker.dart';
 
 final _codeStyle = AppFonts.mns(size: 12, height: 1.35);
@@ -66,6 +70,9 @@ class _ReviewViewState extends ConsumerState<ReviewView> {
           _choice.clear();
           _seen.clear();
         });
+        // Lines picked in the old review name lines of another diff.
+        ref.read(reviewLineSelectionProvider.notifier).state = null;
+        ref.read(reviewCommentDraftingProvider.notifier).state = null;
       }
     });
 
@@ -77,6 +84,7 @@ class _ReviewViewState extends ConsumerState<ReviewView> {
         children: [
           _Header(target: target),
           _ModeBar(target: target, summary: summary.valueOrNull),
+          PendingReviewBar(target: target, summary: summary.valueOrNull),
           Expanded(
             child: summary.when(
               skipLoadingOnReload: true,
@@ -100,6 +108,13 @@ class _ReviewViewState extends ConsumerState<ReviewView> {
     final l = AppLocalizations.of(context);
     final from = s.fromRev;
     final marks = ref.watch(reviewViewedProvider(target));
+    var commenting = reviewCommenting(ref, l, target, s);
+    if (commenting != null) {
+      final pending = ref.watch(pendingReviewProvider(commenting.key));
+      // Comments pending on another diff are sent or dropped first: one
+      // review is about one diff.
+      if (pending != null && pending.diff != commenting.diff) commenting = null;
+    }
     // Choices for files no longer in the review — head moved past them — say
     // nothing now.
     final paths = {for (final f in s.files) f.change.path};
@@ -112,73 +127,86 @@ class _ReviewViewState extends ConsumerState<ReviewView> {
       if (isViewed(marks, f.change.path, f.fingerprint)) viewedCount++;
     }
 
-    return CustomScrollView(
-      slivers: [
-        SliverToBoxAdapter(
-          child: _Summary(
-            target: target,
-            summary: s,
-            adds: adds,
-            dels: dels,
-            viewed: viewedCount,
-            onCollapseAll: () => setState(() {
-              for (final p in paths) {
-                _choice[p] = false;
-              }
-            }),
-            onExpandAll: () => setState(() {
-              for (final p in paths) {
-                _choice[p] = true;
-              }
-            }),
-          ),
-        ),
-        if (target.pullRequest case final pr?)
+    // A drag that picks lines ends wherever the pointer is let go, on a line
+    // or not.
+    void endDrag(PointerEvent _) {
+      if (ref.read(reviewLineDraggingProvider)) {
+        ref.read(reviewLineDraggingProvider.notifier).state = false;
+      }
+    }
+
+    return Listener(
+      onPointerUp: endDrag,
+      onPointerCancel: endDrag,
+      child: CustomScrollView(
+        slivers: [
           SliverToBoxAdapter(
-            child: ReviewPullRequestPanel(target: target, pullRequest: pr),
+            child: _Summary(
+              target: target,
+              summary: s,
+              adds: adds,
+              dels: dels,
+              viewed: viewedCount,
+              onCollapseAll: () => setState(() {
+                for (final p in paths) {
+                  _choice[p] = false;
+                }
+              }),
+              onExpandAll: () => setState(() {
+                for (final p in paths) {
+                  _choice[p] = true;
+                }
+              }),
+            ),
           ),
-        if (from == null)
-          SliverToBoxAdapter(child: _NoMergeBase(target: target)),
-        // The commits are the half of the answer that needs no merge base.
-        SliverToBoxAdapter(
-          child: _Commits(
-            summary: s,
-            open: _commitsOpen,
-            onToggle: () => setState(() => _commitsOpen = !_commitsOpen),
+          if (target.pullRequest case final pr?)
+            SliverToBoxAdapter(
+              child: ReviewPullRequestPanel(target: target, pullRequest: pr),
+            ),
+          if (from == null)
+            SliverToBoxAdapter(child: _NoMergeBase(target: target)),
+          // The commits are the half of the answer that needs no merge base.
+          SliverToBoxAdapter(
+            child: _Commits(
+              summary: s,
+              open: _commitsOpen,
+              onToggle: () => setState(() => _commitsOpen = !_commitsOpen),
+            ),
           ),
-        ),
-        if (from != null) ...[
-          SliverToBoxAdapter(child: _SectionLabel(l.rvFiles)),
-          if (s.files.isEmpty)
-            SliverToBoxAdapter(child: _Message(l.rvNoChanges))
-          else
-            for (final f in s.files)
-              _FileSliver(
-                key: ValueKey(f.change.path),
-                target: target,
-                file: f,
-                fromRev: from,
-                headRev: s.headSha,
-                seen: _seen.contains(f.change.path),
-                onSeen: () {
-                  if (mounted && _seen.add(f.change.path)) setState(() {});
-                },
-                viewed: isViewed(marks, f.change.path, f.fingerprint),
-                choice: _choice[f.change.path],
-                onToggle: (expanded) =>
-                    setState(() => _choice[f.change.path] = !expanded),
-                onViewed: () {
-                  ref
-                      .read(reviewViewedProvider(target).notifier)
-                      .toggle(f.change.path, f.fingerprint);
-                  // Ticking puts the file away; unticking brings it back.
-                  // Either way the default now decides, not an older click.
-                  setState(() => _choice.remove(f.change.path));
-                },
-              ),
+          if (from != null) ...[
+            SliverToBoxAdapter(child: _SectionLabel(l.rvFiles)),
+            if (s.files.isEmpty)
+              SliverToBoxAdapter(child: _Message(l.rvNoChanges))
+            else
+              for (final f in s.files)
+                _FileSliver(
+                  key: ValueKey(f.change.path),
+                  target: target,
+                  file: f,
+                  fromRev: from,
+                  headRev: s.headSha,
+                  commenting: commenting,
+                  seen: _seen.contains(f.change.path),
+                  onSeen: () {
+                    if (mounted && _seen.add(f.change.path)) setState(() {});
+                  },
+                  viewed: isViewed(marks, f.change.path, f.fingerprint),
+                  choice: _choice[f.change.path],
+                  onToggle: (expanded) =>
+                      setState(() => _choice[f.change.path] = !expanded),
+                  onViewed: () {
+                    ref
+                        .read(reviewViewedProvider(target).notifier)
+                        .toggle(f.change.path, f.fingerprint);
+                    // Ticking puts the file away; unticking brings it back.
+                    // Either way the default now decides, not an older click.
+                    setState(() => _choice.remove(f.change.path));
+                  },
+                ),
+          ],
+          const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: 24)),
-      ],
+      ),
     );
   }
 }
@@ -731,6 +759,9 @@ class _FileSliver extends ConsumerWidget {
   final ReviewFile file;
   final String fromRev;
   final String headRev;
+
+  /// Where line comments on this file go, or null when it takes none.
+  final ReviewCommenting? commenting;
   final bool seen;
   final VoidCallback onSeen;
   final bool viewed;
@@ -744,6 +775,7 @@ class _FileSliver extends ConsumerWidget {
     required this.file,
     required this.fromRev,
     required this.headRev,
+    required this.commenting,
     required this.seen,
     required this.onSeen,
     required this.viewed,
@@ -798,6 +830,8 @@ class _FileSliver extends ConsumerWidget {
               ),
             );
           }
+          final c = commenting;
+          if (c != null) return _commentableRows(context, ref, d, c);
           // Row i is a hunk header or one of its lines; [starts] is where each
           // hunk's header sits, so no row objects are made up front.
           final starts = <int>[];
@@ -819,7 +853,7 @@ class _FileSliver extends ConsumerWidget {
               final line = hunk.lines[at - 1];
               return _LineView(
                 line: line,
-                onMenu: (pos) => _lineMenu(context, pos, line),
+                onMenu: (pos) => _lineMenu(context, ref, pos, line),
               );
             },
           );
@@ -848,7 +882,123 @@ class _FileSliver extends ConsumerWidget {
     );
   }
 
-  void _lineMenu(BuildContext context, Offset at, DiffLine line) {
+  /// The diff with the rows line comments add: under a line, the pending
+  /// comments ending there, the comment being written there, or the button
+  /// that starts one on the lines picked out.
+  Widget _commentableRows(
+    BuildContext context,
+    WidgetRef ref,
+    FileDiff d,
+    ReviewCommenting c,
+  ) {
+    final l = AppLocalizations.of(context);
+    final path = _change.path;
+    final pending = ref.watch(pendingReviewProvider(c.key));
+    final drafting = ref.watch(reviewCommentDraftingProvider);
+    // Not read mid-drag: the button would chase the pointer, and every
+    // line crossed would rebuild the whole file.
+    final picked = ref.watch(reviewLineDraggingProvider)
+        ? null
+        : ref.watch(reviewLineSelectionProvider);
+    final anchors = [for (final h in d.hunks) hunkAnchors(h)];
+    bool endsHere(DiffLineSelection? s, int h, int i) =>
+        s != null && s.path == path && s.hunkIndex == h && s.end == i;
+
+    final rows = <Widget Function(BuildContext)>[];
+    for (var h = 0; h < d.hunks.length; h++) {
+      final hunk = d.hunks[h];
+      rows.add((_) => _HunkHeader(hunk.header));
+      for (var i = 0; i < hunk.lines.length; i++) {
+        final line = hunk.lines[i];
+        final hi = h, li = i;
+        rows.add(
+          (context) => Consumer(
+            builder: (context, ref, _) => _LineView(
+              line: line,
+              selected: ref.watch(
+                reviewLineSelectionProvider.select(
+                  (s) => s?.covers(path, hi, li) ?? false,
+                ),
+              ),
+              gutter: (child) => LineSelectHandle(
+                path: path,
+                hunkIndex: hi,
+                lineIndex: li,
+                selection: reviewLineSelectionProvider,
+                dragging: reviewLineDraggingProvider,
+                child: child,
+              ),
+              onMenu: (pos) =>
+                  _lineMenu(context, ref, pos, line, comment: (hi, li)),
+            ),
+          ),
+        );
+        for (final draft in pending?.endingAt(path, anchors[h][i]) ?? []) {
+          rows.add(
+            (_) => PendingCommentCard(
+              key: ValueKey('rc-draft-${draft.id}'),
+              reviewKey: c.key,
+              draft: draft,
+            ),
+          );
+        }
+        if (endsHere(drafting, h, i)) {
+          final sel = drafting!;
+          final start = anchors[h][sel.start];
+          final end = anchors[h][sel.end];
+          rows.add(
+            (context) => LineCommentEditor(
+              key: ValueKey('rc-editor-$h-${sel.start}-${sel.end}'),
+              title: commentLinesLabel(l, start, end),
+              saveLabel: l.rcAddToReview,
+              onSave: (body) {
+                ref
+                    .read(pendingReviewProvider(c.key).notifier)
+                    .add(
+                      c.diff,
+                      path: path,
+                      oldPath: _change.origPath,
+                      start: start,
+                      end: end,
+                      body: body,
+                    );
+                ref.read(reviewCommentDraftingProvider.notifier).state = null;
+                ref.read(reviewLineSelectionProvider.notifier).state = null;
+              },
+              onCancel: () =>
+                  ref.read(reviewCommentDraftingProvider.notifier).state = null,
+            ),
+          );
+        } else if (endsHere(picked, h, i)) {
+          final sel = picked!;
+          rows.add(
+            (_) => CommentSelectionBar(
+              selection: sel,
+              label: commentLinesLabel(
+                l,
+                anchors[h][sel.start],
+                anchors[h][sel.end],
+              ),
+            ),
+          );
+        }
+      }
+    }
+    return SliverList.builder(
+      itemCount: rows.length,
+      itemBuilder: (context, i) => rows[i](context),
+    );
+  }
+
+  void _lineMenu(
+    BuildContext context,
+    WidgetRef ref,
+    Offset at,
+    DiffLine line, {
+    (int, int)? comment,
+  }) {
+    final l = AppLocalizations.of(context);
+    final path = _change.path;
     final anchor = lineHistoryAnchor(
       line,
       path: _change.path,
@@ -856,24 +1006,43 @@ class _FileSliver extends ConsumerWidget {
       headRev: headRev,
       fromRev: fromRev,
     );
-    if (anchor == null) return;
-    final l = AppLocalizations.of(context);
+    if (anchor == null && comment == null) return;
     showContextMenu<void>(
       context: context,
       position: at,
       items: [
-        PopupMenuItem(
-          height: 34,
-          onTap: () => showLineHistory(
-            context,
-            repoPath: target.repoPath,
-            path: anchor.path,
-            start: anchor.line,
-            end: anchor.line,
-            rev: anchor.rev,
+        if (comment case (final h, final i))
+          PopupMenuItem(
+            height: 34,
+            onTap: () {
+              ref.read(reviewLineSelectionProvider.notifier).state = null;
+              ref
+                  .read(reviewCommentDraftingProvider.notifier)
+                  .state = DiffLineSelection(
+                path: path,
+                hunkIndex: h,
+                anchor: i,
+                focus: i,
+              );
+            },
+            child: Text(
+              l.rcCommentThisLine,
+              style: const TextStyle(fontSize: 13),
+            ),
           ),
-          child: Text(l.lhLineHistory, style: const TextStyle(fontSize: 13)),
-        ),
+        if (anchor != null)
+          PopupMenuItem(
+            height: 34,
+            onTap: () => showLineHistory(
+              context,
+              repoPath: target.repoPath,
+              path: anchor.path,
+              start: anchor.line,
+              end: anchor.line,
+              rev: anchor.rev,
+            ),
+            child: Text(l.lhLineHistory, style: const TextStyle(fontSize: 13)),
+          ),
       ],
     );
   }
@@ -1191,7 +1360,20 @@ class _HunkHeader extends StatelessWidget {
 class _LineView extends StatelessWidget {
   final DiffLine line;
   final void Function(Offset at) onMenu;
-  const _LineView({required this.line, required this.onMenu});
+
+  /// Picked out for a comment.
+  final bool selected;
+
+  /// Wraps the line numbers, where pressing picks the line out; null when
+  /// lines cannot be picked.
+  final Widget Function(Widget gutter)? gutter;
+
+  const _LineView({
+    required this.line,
+    required this.onMenu,
+    this.selected = false,
+    this.gutter,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1209,15 +1391,19 @@ class _LineView extends StatelessWidget {
         style: _codeStyle.copyWith(color: t.textFaint, fontSize: 11),
       ),
     );
+    final numbers = Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [num(line.oldNo), num(line.newNo)],
+    );
     return GestureDetector(
       onSecondaryTapUp: (d) => onMenu(d.globalPosition),
       child: Container(
-        color: bg,
+        color: selected ? t.accent.withValues(alpha: 0.18) : bg,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            num(line.oldNo),
-            num(line.newNo),
+            gutter?.call(numbers) ?? numbers,
             const SizedBox(width: 6),
             Text(sign, style: _codeStyle.copyWith(color: t.textFaint)),
             const SizedBox(width: 4),

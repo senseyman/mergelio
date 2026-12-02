@@ -62,6 +62,15 @@ class ForgeApprovedCommentFailed extends ForgeError {
   String toString() => 'ForgeApprovedCommentFailed($cause)';
 }
 
+/// The forge reads the request's diff between other commits than the review
+/// on screen — the head was pushed to, or the target merged in since. A line
+/// comment would land on lines nobody looked at, so nothing was written.
+class ForgeDiffMoved extends ForgeError {
+  const ForgeDiffMoved();
+  @override
+  String toString() => 'ForgeDiffMoved';
+}
+
 /// The request never reached the forge.
 ///
 /// [detail] is echoed verbatim by [toString], so whatever constructs this
