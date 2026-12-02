@@ -229,6 +229,44 @@ void main() {
     });
   });
 
+  group('ForgeHttp.delete', () {
+    test('sends DELETE with no body and no content type', () async {
+      late http.Request seen;
+      final forge = ForgeHttp(
+        kind: ForgeKind.gitlab,
+        client: MockClient((req) async {
+          seen = req;
+          return _response('', status: 204);
+        }),
+        token: const ForgeToken('glpat-x'),
+      );
+
+      final res = await forge.delete(_url);
+
+      expect(res.status, 204);
+      expect(seen.method, 'DELETE');
+      expect(seen.body, isEmpty);
+      expect(seen.headers.containsKey('Content-Type'), isFalse);
+    });
+
+    test('sends nothing without a token', () async {
+      var calls = 0;
+      final forge = ForgeHttp(
+        kind: ForgeKind.gitlab,
+        client: MockClient((_) async {
+          calls++;
+          return _response('', status: 204);
+        }),
+      );
+
+      await expectLater(
+        forge.delete(_url),
+        throwsA(isA<ForgeUnauthenticated>()),
+      );
+      expect(calls, 0);
+    });
+  });
+
   group('per-host headers', () {
     test('a GitLab request authenticates with PRIVATE-TOKEN', () async {
       late Map<String, String> sent;

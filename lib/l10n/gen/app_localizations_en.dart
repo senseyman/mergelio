@@ -6486,4 +6486,118 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String fwErrDiffMoved(String forge) {
+    return '$forge now shows a different diff for this request. Open the review again to comment on what is there now.';
+  }
+
+  @override
+  String rcCommentOnLine(int line) {
+    return 'Comment on line $line';
+  }
+
+  @override
+  String rcCommentOnLines(int start, int end) {
+    return 'Comment on lines $start–$end';
+  }
+
+  @override
+  String get rcCommentThisLine => 'Comment on this line';
+
+  @override
+  String get rcCommentHint => 'Comment on these lines';
+
+  @override
+  String get rcAddToReview => 'Add to review';
+
+  @override
+  String get rcSave => 'Save';
+
+  @override
+  String get rcEdit => 'Edit';
+
+  @override
+  String get rcDelete => 'Delete';
+
+  @override
+  String get rcPending => 'Pending';
+
+  @override
+  String rcPendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count comments pending',
+      one: '1 comment pending',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rcSubmitReview => 'Submit review…';
+
+  @override
+  String get rcDiscard => 'Discard';
+
+  @override
+  String get rcDiscardTitle => 'Discard pending comments?';
+
+  @override
+  String rcDiscardBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The $count comments you wrote will be lost.',
+      one: 'The comment you wrote will be lost.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rcStale =>
+      'Written on another version of this request, so they can no longer be sent. Copy what you need, then discard them.';
+
+  @override
+  String rcSubmitTitle(String label) {
+    return 'Review $label';
+  }
+
+  @override
+  String get rcSummaryHint => 'Summary (optional)';
+
+  @override
+  String get rcSummaryNeeded => 'Requesting changes needs a summary.';
+
+  @override
+  String get rcSubmit => 'Submit';
+
+  @override
+  String get rcSubmitted => 'Review submitted';
+
+  @override
+  String get rcDropTitle => 'Discard the comment you are writing?';
+
+  @override
+  String get rcDropBody => 'What you have written in it will be lost.';
+
+  @override
+  String fwErrDraftsPending(String forge) {
+    return 'You have unpublished draft comments on this request in $forge. Publish or delete them there first — sending this review would publish them too.';
+  }
+
+  @override
+  String get rcSubmitDropTitle => 'Submit without the comment you are writing?';
+
+  @override
+  String get rcSubmitDropBody =>
+      'It is not part of the review yet and will be lost. Add or save it first to send it with the others.';
+
+  @override
+  String get rcSubmitDropConfirm => 'Submit without it';
+
+  @override
+  String rcWhyTwoDot(String mode) {
+    return 'Line comments are written in the “$mode” view — the one that shows the request\'s own diff.';
+  }
 }

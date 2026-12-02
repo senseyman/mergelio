@@ -1,4 +1,5 @@
 import 'forge_error.dart';
+import 'review_comments.dart';
 
 // Writing to a forge: what may be sent, and whether this token may send it.
 // Kept apart from the read-only Forge interface so that everything that only
@@ -122,6 +123,23 @@ abstract class ForgeActions {
     int number, {
     required ReviewDecision decision,
     required String headSha,
+    String body = '',
+  });
+
+  /// Sends [comments], written on lines of the diff [diff] names, as one
+  /// review on request [number], with [decision] when one was made and
+  /// [body] as its summary. A null [decision] is a review that only
+  /// comments.
+  ///
+  /// Throws [ForgeDiffMoved] without writing anything when the forge can
+  /// tell its diff is no longer [diff]. When the forge records the decision
+  /// apart from the comments and the comments then fail, the decision
+  /// stands and a [ForgeApprovedCommentFailed] says so.
+  Future<void> submitLineReview(
+    int number, {
+    required ReviewDiffRefs diff,
+    required List<DraftComment> comments,
+    ReviewDecision? decision,
     String body = '',
   });
 

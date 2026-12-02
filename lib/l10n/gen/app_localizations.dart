@@ -10405,6 +10405,174 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 could not be re-run} other{{count} could not be re-run}}'**
   String fwRerunRefused(int count);
+
+  /// No description provided for @fwErrDiffMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{forge} now shows a different diff for this request. Open the review again to comment on what is there now.'**
+  String fwErrDiffMoved(String forge);
+
+  /// No description provided for @rcCommentOnLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment on line {line}'**
+  String rcCommentOnLine(int line);
+
+  /// No description provided for @rcCommentOnLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment on lines {start}–{end}'**
+  String rcCommentOnLines(int start, int end);
+
+  /// No description provided for @rcCommentThisLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment on this line'**
+  String get rcCommentThisLine;
+
+  /// No description provided for @rcCommentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment on these lines'**
+  String get rcCommentHint;
+
+  /// No description provided for @rcAddToReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to review'**
+  String get rcAddToReview;
+
+  /// No description provided for @rcSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get rcSave;
+
+  /// No description provided for @rcEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get rcEdit;
+
+  /// No description provided for @rcDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get rcDelete;
+
+  /// No description provided for @rcPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get rcPending;
+
+  /// No description provided for @rcPendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 comment pending} other{{count} comments pending}}'**
+  String rcPendingCount(int count);
+
+  /// No description provided for @rcSubmitReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit review…'**
+  String get rcSubmitReview;
+
+  /// No description provided for @rcDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get rcDiscard;
+
+  /// No description provided for @rcDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard pending comments?'**
+  String get rcDiscardTitle;
+
+  /// No description provided for @rcDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The comment you wrote will be lost.} other{The {count} comments you wrote will be lost.}}'**
+  String rcDiscardBody(int count);
+
+  /// No description provided for @rcStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Written on another version of this request, so they can no longer be sent. Copy what you need, then discard them.'**
+  String get rcStale;
+
+  /// No description provided for @rcSubmitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review {label}'**
+  String rcSubmitTitle(String label);
+
+  /// No description provided for @rcSummaryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary (optional)'**
+  String get rcSummaryHint;
+
+  /// No description provided for @rcSummaryNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting changes needs a summary.'**
+  String get rcSummaryNeeded;
+
+  /// No description provided for @rcSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get rcSubmit;
+
+  /// No description provided for @rcSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Review submitted'**
+  String get rcSubmitted;
+
+  /// No description provided for @rcDropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the comment you are writing?'**
+  String get rcDropTitle;
+
+  /// No description provided for @rcDropBody.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have written in it will be lost.'**
+  String get rcDropBody;
+
+  /// No description provided for @fwErrDraftsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unpublished draft comments on this request in {forge}. Publish or delete them there first — sending this review would publish them too.'**
+  String fwErrDraftsPending(String forge);
+
+  /// No description provided for @rcSubmitDropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit without the comment you are writing?'**
+  String get rcSubmitDropTitle;
+
+  /// No description provided for @rcSubmitDropBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not part of the review yet and will be lost. Add or save it first to send it with the others.'**
+  String get rcSubmitDropBody;
+
+  /// No description provided for @rcSubmitDropConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit without it'**
+  String get rcSubmitDropConfirm;
+
+  /// No description provided for @rcWhyTwoDot.
+  ///
+  /// In en, this message translates to:
+  /// **'Line comments are written in the “{mode}” view — the one that shows the request\'s own diff.'**
+  String rcWhyTwoDot(String mode);
 }
 
 class _AppLocalizationsDelegate

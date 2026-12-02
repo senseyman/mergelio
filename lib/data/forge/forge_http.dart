@@ -104,19 +104,25 @@ class ForgeHttp {
   Future<ForgeHttpResponse> patch(Uri url, Map<String, Object?> json) =>
       _write('PATCH', url, json);
 
+  /// [post] with DELETE and no body, for removing what a write made.
+  Future<ForgeHttpResponse> delete(Uri url) => _write('DELETE', url, null);
+
   Future<ForgeHttpResponse> _write(
     String method,
     Uri url,
-    Map<String, Object?> json,
+    Map<String, Object?>? json,
   ) async {
     if (_token == null) {
       // Checked after the scheme so a bad url is still reported as one.
       _refuseInsecure(url);
       throw const ForgeUnauthenticated();
     }
-    final response = await _send(method, url, const {
-      'Content-Type': 'application/json',
-    }, jsonEncode(json));
+    final response = await _send(
+      method,
+      url,
+      json == null ? const {} : const {'Content-Type': 'application/json'},
+      json == null ? null : jsonEncode(json),
+    );
     final status = response.status;
     if (status >= 200 && status < 300) return response;
     _refuseRedirect(status);

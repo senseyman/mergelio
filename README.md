@@ -400,6 +400,31 @@ change never needs a second window.*
   fine-grained tokens do not report their permissions, so the buttons stay
   on and a refusal says why. With forge actions off nothing about the token
   is asked.
+- With forge actions on, you can also comment on lines of the request's
+  diff. Hovering a line shows a **+** in its line numbers; press it (or
+  anywhere on the numbers) to pick the line, drag or shift-click to pick a
+  run of lines in one hunk, or right-click a line and choose **Comment on
+  this line**. When a request's lines cannot take comments — forge actions
+  off, a token that can only read, or the tip-to-tip view — a line above
+  its files says why. Comments stay pending — on screen under their lines, editable
+  and deletable, kept until Mergelio quits but never written to disk — until
+  **Submit review…** in the bar above the review sends them all as one
+  review, with an optional summary and Comment, Approve or Request changes.
+  A comment you are still writing is kept the same way, through scrolling,
+  closing the review or switching to two dots; Mergelio asks before
+  starting another one over it or submitting without it.
+  Line comments are offered only in the three-dot view, the one that matches
+  the request's own diff. Before sending, Mergelio checks that the forge
+  still shows the diff you commented on — the same head, forked from the
+  target at the same commit — and sends nothing if it does not. On GitHub
+  the review and its comments then land together or not at all. On GitLab
+  the comments are written as drafts and published together; if any step
+  fails the drafts are removed again, and an approval that went through
+  first is reported as standing. Because publishing on GitLab sends every
+  draft you have on the request, Mergelio refuses while drafts you wrote on
+  GitLab itself are waiting there. Comments written on an older version of
+  the request (new commits pushed since) can no longer be sent and can only
+  be discarded. Existing line threads stay in the Conversation section.
 - With forge actions on, the request's heading also offers **Merge…** and
   **Close** on an open request, **Close** on a draft and **Reopen** on a
   closed one. Merge always asks first — whatever the destructive-action

@@ -6610,4 +6610,122 @@ class AppLocalizationsUk extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String fwErrDiffMoved(String forge) {
+    return '$forge тепер показує інший diff цього запиту. Відкрийте рецензію знову, щоб коментувати те, що там зараз.';
+  }
+
+  @override
+  String rcCommentOnLine(int line) {
+    return 'Коментувати рядок $line';
+  }
+
+  @override
+  String rcCommentOnLines(int start, int end) {
+    return 'Коментувати рядки $start–$end';
+  }
+
+  @override
+  String get rcCommentThisLine => 'Коментувати цей рядок';
+
+  @override
+  String get rcCommentHint => 'Коментар до цих рядків';
+
+  @override
+  String get rcAddToReview => 'Додати до рецензії';
+
+  @override
+  String get rcSave => 'Зберегти';
+
+  @override
+  String get rcEdit => 'Редагувати';
+
+  @override
+  String get rcDelete => 'Видалити';
+
+  @override
+  String get rcPending => 'Очікує';
+
+  @override
+  String rcPendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count коментаря очікують',
+      many: '$count коментарів очікують',
+      few: '$count коментарі очікують',
+      one: '1 коментар очікує',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rcSubmitReview => 'Надіслати рецензію…';
+
+  @override
+  String get rcDiscard => 'Відкинути';
+
+  @override
+  String get rcDiscardTitle => 'Відкинути коментарі, що очікують?';
+
+  @override
+  String rcDiscardBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count написаного коментаря буде втрачено.',
+      many: '$count написаних коментарів буде втрачено.',
+      few: '$count написані коментарі буде втрачено.',
+      one: 'Написаний коментар буде втрачено.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rcStale =>
+      'Написані до іншої версії цього запиту, тож їх уже не можна надіслати. Скопіюйте потрібне, а тоді відкиньте їх.';
+
+  @override
+  String rcSubmitTitle(String label) {
+    return 'Рецензія на $label';
+  }
+
+  @override
+  String get rcSummaryHint => 'Підсумок (необов’язково)';
+
+  @override
+  String get rcSummaryNeeded => 'Щоб попросити змін, потрібен підсумок.';
+
+  @override
+  String get rcSubmit => 'Надіслати';
+
+  @override
+  String get rcSubmitted => 'Рецензію надіслано';
+
+  @override
+  String get rcDropTitle => 'Відкинути коментар, який ви пишете?';
+
+  @override
+  String get rcDropBody => 'Написане в ньому буде втрачено.';
+
+  @override
+  String fwErrDraftsPending(String forge) {
+    return 'У вас є неопубліковані чернетки коментарів до цього запиту в $forge. Спершу опублікуйте або видаліть їх там — інакше ця рецензія опублікує і їх.';
+  }
+
+  @override
+  String get rcSubmitDropTitle => 'Надіслати без коментаря, який ви пишете?';
+
+  @override
+  String get rcSubmitDropBody =>
+      'Його ще немає в рецензії, і його буде втрачено. Спершу додайте або збережіть його, щоб надіслати разом з іншими.';
+
+  @override
+  String get rcSubmitDropConfirm => 'Надіслати без нього';
+
+  @override
+  String rcWhyTwoDot(String mode) {
+    return 'Коментарі до рядків пишуть у режимі «$mode» — він показує власний diff запиту.';
+  }
 }
