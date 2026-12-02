@@ -56,7 +56,14 @@ const _two = DraftComment(
 
 typedef _Seen = List<http.Request>;
 
-(GitHubForge, _Seen) _hub({int status = 200}) {
+/// Answers the pull request read with [head] and [baseTip], a comparison
+/// with [mergeBase], and the review itself with [status].
+(GitHubForge, _Seen) _hub({
+  int status = 200,
+  String? head,
+  String? baseTip,
+  String? mergeBase,
+}) {
   final seen = <http.Request>[];
   final forge = GitHubForge(
     host: _github,
@@ -64,6 +71,24 @@ typedef _Seen = List<http.Request>;
       kind: ForgeKind.github,
       client: MockClient((req) async {
         seen.add(req);
+        if (req.method == 'GET' && req.url.path == '/repos/o/r/pulls/7') {
+          return http.Response(
+            jsonEncode({
+              'number': 7,
+              'head': {'sha': head ?? _head},
+              'base': {'sha': baseTip ?? _start},
+            }),
+            200,
+          );
+        }
+        if (req.method == 'GET' && req.url.path.contains('/compare/')) {
+          return http.Response(
+            jsonEncode({
+              'merge_base_commit': {'sha': mergeBase ?? _base},
+            }),
+            200,
+          );
+        }
         return http.Response('{"id": 1}', status);
       }),
       token: const ForgeToken('ghp_x'),
@@ -72,11 +97,15 @@ typedef _Seen = List<http.Request>;
   return (forge, seen);
 }
 
+String _hubTail(http.Request q) =>
+    '${q.method} ${q.url.path.replaceFirst('/repos/o/r', '')}';
+
 /// Answers the merge request read with [diffRefs], each draft with a new
 /// id, and every other write with [status] for it.
 (GitlabForge, _Seen) _lab({
-  Map<String, String>? diffRefs,
+  Map<String, Object?>? diffRefs,
   int? Function(http.Request req)? status,
+  List<int> existingDrafts = const [],
 }) {
   final seen = <http.Request>[];
   var nextDraft = 100;
@@ -91,6 +120,14 @@ typedef _Seen = List<http.Request>;
         final code = status?.call(req);
         if (code != null) {
           return http.Response('{"message": "no"}', code);
+        }
+        if (req.method == 'GET' && req.url.path.endsWith('/draft_notes')) {
+          return http.Response(
+            jsonEncode([
+              for (final id in existingDrafts) {'id': id},
+            ]),
+            200,
+          );
         }
         if (req.method == 'GET') {
           return http.Response(jsonEncode({'iid': 7, 'diff_refs': refs}), 200);
@@ -120,12 +157,13 @@ void main() {
         comments: const [_one, _two],
       );
 
-      expect(seen, hasLength(1));
-      expect(seen.single.method, 'POST');
-      expect(seen.single.url.path, '/repos/o/r/pulls/7/reviews');
-      expect(jsonDecode(seen.single.body), {
+      expect(seen.map(_hubTail), ['GET /pulls/7', 'POST /pulls/7/reviews']);
+      expect(jsonDecode(seen.last.body), {
         'commit_id': _head,
         'event': 'COMMENT',
+        // Sent even when empty: GitHub documents it as required for a
+        // comment review.
+        'body': '',
         'comments': [githubReviewComment(_one), githubReviewComment(_two)],
       });
     });
@@ -141,7 +179,7 @@ void main() {
         body: 'Please fix',
       );
 
-      final sent = jsonDecode(seen.single.body) as Map;
+      final sent = jsonDecode(seen.last.body) as Map;
       expect(sent['event'], 'REQUEST_CHANGES');
       expect(sent['body'], 'Please fix');
     });
@@ -156,8 +194,67 @@ void main() {
         decision: ReviewDecision.approve,
       );
 
-      expect((jsonDecode(seen.single.body) as Map)['event'], 'APPROVE');
+      expect((jsonDecode(seen.last.body) as Map)['event'], 'APPROVE');
     });
+
+    test(
+      'a head pushed to since is refused before the review is sent',
+      () async {
+        final (forge, seen) = _hub(head: 'e' * 40);
+
+        await expectLater(
+          forge.submitLineReview(7, diff: _refs, comments: const [_one]),
+          throwsA(isA<ForgeDiffMoved>()),
+        );
+        expect(seen.map((q) => q.method), ['GET']);
+      },
+    );
+
+    test('a target that moved is checked for a new fork point', () async {
+      final (forge, seen) = _hub(baseTip: 'd' * 40);
+
+      await forge.submitLineReview(7, diff: _refs, comments: const [_one]);
+
+      expect(seen.map(_hubTail), [
+        'GET /pulls/7',
+        'GET /compare/${'d' * 40}...$_head',
+        'POST /pulls/7/reviews',
+      ]);
+    });
+
+    test('a new fork point is refused before the review is sent', () async {
+      final (forge, seen) = _hub(baseTip: 'd' * 40, mergeBase: 'e' * 40);
+
+      await expectLater(
+        forge.submitLineReview(7, diff: _refs, comments: const [_one]),
+        throwsA(isA<ForgeDiffMoved>()),
+      );
+      expect(seen.where((q) => q.method == 'POST'), isEmpty);
+    });
+
+    test(
+      'a request it cannot read the commits of is not reported as moved',
+      () async {
+        final seen = <http.Request>[];
+        final forge = GitHubForge(
+          host: _github,
+          http: ForgeHttp(
+            kind: ForgeKind.github,
+            client: MockClient((req) async {
+              seen.add(req);
+              return http.Response('{"number": 7}', 200);
+            }),
+            token: const ForgeToken('ghp_x'),
+          ),
+        );
+
+        await expectLater(
+          forge.submitLineReview(7, diff: _refs, comments: const [_one]),
+          throwsA(isA<ForgeMalformed>()),
+        );
+        expect(seen, hasLength(1));
+      },
+    );
 
     test('refuses an empty review before any request', () {
       final (forge, seen) = _hub();
@@ -191,16 +288,17 @@ void main() {
 
       expect(seen.map(_tail), [
         'GET ',
+        'GET /draft_notes?per_page=1',
         'POST /draft_notes',
         'POST /draft_notes',
         'POST /draft_notes/bulk_publish',
       ]);
-      expect(jsonDecode(seen[1].body), {
+      expect(jsonDecode(seen[2].body), {
         'note': 'Why?',
         'position': gitlabPosition(_one, _refs),
       });
       expect(
-        (jsonDecode(seen[2].body) as Map)['position'],
+        (jsonDecode(seen[3].body) as Map)['position'],
         gitlabPosition(_two, _refs),
       );
     });
@@ -215,7 +313,7 @@ void main() {
         body: 'Overall fine',
       );
 
-      expect(jsonDecode(seen[2].body), {'note': 'Overall fine'});
+      expect(jsonDecode(seen[3].body), {'note': 'Overall fine'});
       expect(_tail(seen.last), 'POST /draft_notes/bulk_publish');
     });
 
@@ -231,11 +329,12 @@ void main() {
 
       expect(seen.map(_tail), [
         'GET ',
+        'GET /draft_notes?per_page=1',
         'POST /approve',
         'POST /draft_notes',
         'POST /draft_notes/bulk_publish',
       ]);
-      expect(jsonDecode(seen[1].body), {'sha': _head});
+      expect(jsonDecode(seen[2].body), {'sha': _head});
     });
 
     test('positions use the start the forge reports', () async {
@@ -246,7 +345,7 @@ void main() {
 
       await forge.submitLineReview(7, diff: _refs, comments: const [_one]);
 
-      final position = (jsonDecode(seen[1].body) as Map)['position'] as Map;
+      final position = (jsonDecode(seen[2].body) as Map)['position'] as Map;
       expect(position['start_sha'], other);
     });
 
@@ -298,7 +397,9 @@ void main() {
         forge.submitLineReview(7, diff: _refs, comments: const [_one, _two]),
         throwsA(isA<ForgeError>()),
       );
-      expect(seen.map(_tail).skip(3), ['DELETE /draft_notes/100']);
+      expect(seen.where((q) => q.method == 'DELETE').map(_tail), [
+        'DELETE /draft_notes/100',
+      ]);
     });
 
     test('a failed publish removes the drafts and reports it', () async {
@@ -310,7 +411,7 @@ void main() {
         forge.submitLineReview(7, diff: _refs, comments: const [_one, _two]),
         throwsA(isA<ForgeServerFault>()),
       );
-      expect(seen.map(_tail).skip(4), [
+      expect(seen.where((q) => q.method == 'DELETE').map(_tail), [
         'DELETE /draft_notes/100',
         'DELETE /draft_notes/101',
       ]);
@@ -352,7 +453,81 @@ void main() {
         ),
         throwsA(isA<ForgeForbidden>()),
       );
-      expect(seen.map(_tail), ['GET ', 'POST /approve']);
+      expect(seen.map(_tail), [
+        'GET ',
+        'GET /draft_notes?per_page=1',
+        'POST /approve',
+      ]);
+    });
+
+    test(
+      'drafts already waiting on GitLab are not published with these',
+      () async {
+        final (forge, seen) = _lab(existingDrafts: [5]);
+
+        await expectLater(
+          forge.submitLineReview(7, diff: _refs, comments: const [_one]),
+          throwsA(isA<ForgeDraftsPending>()),
+        );
+        expect(seen.where((q) => q.method != 'GET'), isEmpty);
+      },
+    );
+
+    test('a request with no diff to read is not reported as moved', () async {
+      final (forge, seen) = _lab(diffRefs: {'base_sha': null});
+
+      await expectLater(
+        forge.submitLineReview(7, diff: _refs, comments: const [_one]),
+        throwsA(isA<ForgeMalformed>()),
+      );
+      expect(seen, hasLength(1));
+    });
+
+    test('a draft made without a usable answer is found and removed', () async {
+      var drafts = 0;
+      final seen = <http.Request>[];
+      var listed = 0;
+      final forge = GitlabForge(
+        host: _gitlab,
+        http: ForgeHttp(
+          kind: ForgeKind.gitlab,
+          client: MockClient((req) async {
+            seen.add(req);
+            if (req.method == 'GET' && req.url.path.endsWith('/draft_notes')) {
+              // Empty before writing; afterwards, the draft whose id the
+              // create answer left out.
+              return http.Response(listed++ == 0 ? '[]' : '[{"id": 101}]', 200);
+            }
+            if (req.method == 'GET') {
+              return http.Response(
+                jsonEncode({
+                  'diff_refs': {
+                    'base_sha': _base,
+                    'start_sha': _start,
+                    'head_sha': _head,
+                  },
+                }),
+                200,
+              );
+            }
+            if (req.url.path.endsWith('/draft_notes')) {
+              drafts++;
+              return http.Response(drafts == 1 ? '{"id": 100}' : '{}', 201);
+            }
+            return http.Response('', 204);
+          }),
+          token: const ForgeToken('glpat-x'),
+        ),
+      );
+
+      await expectLater(
+        forge.submitLineReview(7, diff: _refs, comments: const [_one, _two]),
+        throwsA(isA<ForgeMalformed>()),
+      );
+      expect(seen.where((q) => q.method == 'DELETE').map(_tail).toSet(), {
+        'DELETE /draft_notes/100',
+        'DELETE /draft_notes/101',
+      });
     });
 
     test('request changes is not offered', () {

@@ -70,9 +70,10 @@ class _ReviewViewState extends ConsumerState<ReviewView> {
           _choice.clear();
           _seen.clear();
         });
-        // Lines picked in the old review name lines of another diff.
+        // Lines picked in the old review name lines of another diff. A
+        // comment being written is not dropped: it is kept per request and
+        // shows again when the review reads that diff again.
         ref.read(reviewLineSelectionProvider.notifier).state = null;
-        ref.read(reviewCommentEditorProvider.notifier).state = null;
       }
     });
 
@@ -113,7 +114,10 @@ class _ReviewViewState extends ConsumerState<ReviewView> {
       final pending = ref.watch(pendingReviewProvider(commenting.key));
       // Comments pending on another diff are sent or dropped first: one
       // review is about one diff.
-      if (pending != null && pending.diff != commenting.diff) commenting = null;
+      if (pending != null &&
+          (pending.moved || pending.diff != commenting.diff)) {
+        commenting = null;
+      }
     }
     // Choices for files no longer in the review — head moved past them — say
     // nothing now.
@@ -754,6 +758,12 @@ class _Commits extends ConsumerWidget {
 /// One file of the review: its header, and when expanded its diff. The diff
 /// is read only once the card has come near the viewport and is open, and its
 /// lines are built only as they scroll into view.
+/// Each hunk's line anchors, worked out once per diff read.
+final _anchorCache = Expando<List<List<DiffAnchor>>>();
+
+List<List<DiffAnchor>> _anchorsOf(FileDiff d) =>
+    _anchorCache[d] ??= [for (final h in d.hunks) hunkAnchors(h)];
+
 class _FileSliver extends ConsumerWidget {
   final ReviewTarget target;
   final ReviewFile file;
@@ -885,6 +895,9 @@ class _FileSliver extends ConsumerWidget {
   /// The diff with the rows line comments add: under a line, the pending
   /// comments ending there, the comment being written there, or the button
   /// that starts one on the lines picked out.
+  ///
+  /// Built row by row as the list asks, as the plain diff is: only the few
+  /// added rows are made up front.
   Widget _commentableRows(
     BuildContext context,
     WidgetRef ref,
@@ -894,115 +907,205 @@ class _FileSliver extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final path = _change.path;
     final pending = ref.watch(pendingReviewProvider(c.key));
-    // Only which lines the editor is on: its text changes on every key and
-    // is the editor's own business.
+    // Only which lines the editor is on, and only on this diff: its text
+    // changes on every key and is the editor's own business.
     final editingLines = ref.watch(
-      reviewCommentEditorProvider.select((e) => e?.lines),
+      reviewCommentEditorProvider(c.key)
+          .select((e) => e != null && e.diff == c.diff ? e.lines : null),
     );
     // Not read mid-drag: the button would chase the pointer, and every
     // line crossed would rebuild the whole file.
     final picked = ref.watch(reviewLineDraggingProvider)
         ? null
         : ref.watch(reviewLineSelectionProvider);
-    final anchors = [for (final h in d.hunks) hunkAnchors(h)];
-    bool endsHere(DiffLineSelection? s, int h, int i) =>
-        s != null && s.path == path && s.hunkIndex == h && s.end == i;
+    final anchors = _anchorsOf(d);
+
+    // Row r of the plain diff is a hunk header or one of its lines; [starts]
+    // is where each hunk's header sits.
+    final starts = <int>[];
+    var n = 0;
+    for (final h in d.hunks) {
+      starts.add(n);
+      n += 1 + h.lines.length;
+    }
+    (int, int) locate(int r) {
+      var h = starts.length - 1;
+      while (starts[h] > r) {
+        h--;
+      }
+      return (h, r - starts[h]);
+    }
+
+    bool inDiff(DiffLineSelection s) =>
+        s.path == path &&
+        s.hunkIndex < d.hunks.length &&
+        s.end < d.hunks[s.hunkIndex].lines.length;
+
+    // Rows added after a line of the plain diff, in the order they show.
+    final added = <(int, Key, Widget Function(BuildContext))>[];
+    void after(int h, int i, Key key, Widget Function(BuildContext) build) =>
+        added.add((starts[h] + 1 + i, key, build));
+    for (final draft in pending?.comments ?? const <DraftComment>[]) {
+      if (draft.path != path) continue;
+      for (var h = 0; h < anchors.length; h++) {
+        final i = anchors[h].indexOf(draft.end);
+        if (i < 0) continue;
+        after(
+          h,
+          i,
+          ValueKey(('rc-draft', draft.id)),
+          (_) =>
+              PendingCommentCard(reviewKey: c.key, diff: c.diff, draft: draft),
+        );
+        break;
+      }
+    }
+    if (editingLines != null && inDiff(editingLines)) {
+      final sel = editingLines;
+      final h = sel.hunkIndex;
+      final start = anchors[h][sel.start];
+      final end = anchors[h][sel.end];
+      after(
+        h,
+        sel.end,
+        const ValueKey('rc-editor'),
+        (context) => Consumer(
+          builder: (context, ref, _) {
+            // Read, not watched: the editor keeps its own text once built,
+            // and is rebuilt only when it moves to other lines.
+            final editing = ref.read(reviewCommentEditorProvider(c.key));
+            if (editing == null) return const SizedBox.shrink();
+            return LineCommentEditor(
+              key: ValueKey(('rc-editor', h, sel.start, sel.end)),
+              reviewKey: c.key,
+              editing: editing,
+              title: commentLinesLabel(l, start, end),
+              saveLabel: l.rcAddToReview,
+              onSave: (body) {
+                ref
+                    .read(pendingReviewProvider(c.key).notifier)
+                    .add(
+                      c.diff,
+                      path: path,
+                      oldPath: _change.origPath,
+                      start: start,
+                      end: end,
+                      body: body,
+                    );
+                ref.read(reviewLineSelectionProvider.notifier).state = null;
+              },
+            );
+          },
+        ),
+      );
+    }
+    // The button for lines picked elsewhere; on the editor's own lines the
+    // editor is already there.
+    if (picked != null &&
+        inDiff(picked) &&
+        !(editingLines != null &&
+            editingLines.hunkIndex == picked.hunkIndex &&
+            editingLines.end == picked.end)) {
+      final sel = picked;
+      final h = sel.hunkIndex;
+      after(
+        h,
+        sel.end,
+        const ValueKey('rc-pick'),
+        (_) => CommentSelectionBar(
+          commenting: c,
+          selection: sel,
+          label: commentLinesLabel(
+            l,
+            anchors[h][sel.start],
+            anchors[h][sel.end],
+          ),
+        ),
+      );
+    }
+    // Stable: rows added after the same line keep the order given.
+    final order = [for (var k = 0; k < added.length; k++) k]
+      ..sort((a, b) {
+        final c = added[a].$1.compareTo(added[b].$1);
+        return c != 0 ? c : a.compareTo(b);
+      });
+    final extra = [for (final k in order) added[k]];
+    // The k-th added row sits right after its line and the k rows added
+    // before it.
+    int addedAt(int k) => extra[k].$1 + k + 1;
+    int rowAt(int r) {
+      var before = 0;
+      while (before < extra.length && extra[before].$1 < r) {
+        before++;
+      }
+      return r + before;
+    }
+
+    Key rowKey(int r) {
+      final (h, at) = locate(r);
+      return at == 0
+          ? ValueKey(('rc-hunk', h))
+          : ValueKey(('rc-line', h, at - 1));
+    }
+
+    Widget row(BuildContext context, int r) {
+      final (h, at) = locate(r);
+      if (at == 0) return _HunkHeader(d.hunks[h].header);
+      final li = at - 1;
+      final line = d.hunks[h].lines[li];
+      return Consumer(
+        builder: (context, ref, _) => _LineView(
+          line: line,
+          selected: ref.watch(
+            reviewLineSelectionProvider.select(
+              (s) => s?.covers(path, h, li) ?? false,
+            ),
+          ),
+          gutter: (child) => LineSelectHandle(
+            path: path,
+            hunkIndex: h,
+            lineIndex: li,
+            selection: reviewLineSelectionProvider,
+            dragging: reviewLineDraggingProvider,
+            child: child,
+          ),
+          onMenu: (pos) => _lineMenu(context, ref, pos, line, comment: (h, li)),
+        ),
+      );
+    }
 
     // Every row is keyed, and found by key when rows before it come or go,
     // so the editor and its focus stay with their row rather than with an
     // index.
-    final rows = <(Key, Widget Function(BuildContext))>[];
-    for (var h = 0; h < d.hunks.length; h++) {
-      final hunk = d.hunks[h];
-      rows.add((ValueKey(('rc-hunk', h)), (_) => _HunkHeader(hunk.header)));
-      for (var i = 0; i < hunk.lines.length; i++) {
-        final line = hunk.lines[i];
-        final hi = h, li = i;
-        rows.add((
-          ValueKey(('rc-line', h, i)),
-          (context) => Consumer(
-            builder: (context, ref, _) => _LineView(
-              line: line,
-              selected: ref.watch(
-                reviewLineSelectionProvider.select(
-                  (s) => s?.covers(path, hi, li) ?? false,
-                ),
-              ),
-              gutter: (child) => LineSelectHandle(
-                path: path,
-                hunkIndex: hi,
-                lineIndex: li,
-                selection: reviewLineSelectionProvider,
-                dragging: reviewLineDraggingProvider,
-                child: child,
-              ),
-              onMenu: (pos) =>
-                  _lineMenu(context, ref, pos, line, comment: (hi, li)),
-            ),
-          ),
-        ));
-        for (final draft in pending?.endingAt(path, anchors[h][i]) ?? []) {
-          rows.add((
-            ValueKey(('rc-draft', draft.id)),
-            (_) => PendingCommentCard(reviewKey: c.key, draft: draft),
-          ));
-        }
-        if (endsHere(editingLines, h, i)) {
-          final sel = editingLines!;
-          final start = anchors[h][sel.start];
-          final end = anchors[h][sel.end];
-          rows.add((
-            const ValueKey('rc-editor'),
-            (context) => Consumer(
-              builder: (context, ref, _) {
-                // Read, not watched: the editor keeps its own text once
-                // built, and is rebuilt only when it moves to other lines.
-                final editing = ref.read(reviewCommentEditorProvider);
-                if (editing == null) return const SizedBox.shrink();
-                return LineCommentEditor(
-                  key: ValueKey(('rc-editor', h, sel.start, sel.end)),
-                  editing: editing,
-                  title: commentLinesLabel(l, start, end),
-                  saveLabel: l.rcAddToReview,
-                  onSave: (body) {
-                    ref
-                        .read(pendingReviewProvider(c.key).notifier)
-                        .add(
-                          c.diff,
-                          path: path,
-                          oldPath: _change.origPath,
-                          start: start,
-                          end: end,
-                          body: body,
-                        );
-                    ref.read(reviewLineSelectionProvider.notifier).state = null;
-                  },
-                );
-              },
-            ),
-          ));
-        } else if (endsHere(picked, h, i)) {
-          final sel = picked!;
-          rows.add((
-            const ValueKey('rc-pick'),
-            (_) => CommentSelectionBar(
-              selection: sel,
-              label: commentLinesLabel(
-                l,
-                anchors[h][sel.start],
-                anchors[h][sel.end],
-              ),
-            ),
-          ));
-        }
-      }
-    }
-    final index = {for (var i = 0; i < rows.length; i++) rows[i].$1: i};
     return SliverList.builder(
-      itemCount: rows.length,
-      findChildIndexCallback: (key) => index[key],
-      itemBuilder: (context, i) =>
-          KeyedSubtree(key: rows[i].$1, child: rows[i].$2(context)),
+      itemCount: n + extra.length,
+      findChildIndexCallback: (key) {
+        for (var k = 0; k < extra.length; k++) {
+          if (extra[k].$2 == key) return addedAt(k);
+        }
+        if (key case ValueKey(value: ('rc-hunk', final int h))
+            when h < starts.length) {
+          return rowAt(starts[h]);
+        }
+        if (key case ValueKey(value: ('rc-line', final int h, final int i))
+            when h < d.hunks.length && i < d.hunks[h].lines.length) {
+          return rowAt(starts[h] + 1 + i);
+        }
+        return null;
+      },
+      itemBuilder: (context, i) {
+        var k = 0;
+        var r = i;
+        for (; k < extra.length; k++) {
+          final at = addedAt(k);
+          if (at == i) {
+            return KeyedSubtree(key: extra[k].$2, child: extra[k].$3(context));
+          }
+          if (at > i) break;
+          r--;
+        }
+        return KeyedSubtree(key: rowKey(r), child: row(context, r));
+      },
     );
   }
 
@@ -1030,17 +1133,30 @@ class _FileSliver extends ConsumerWidget {
         if (comment case (final h, final i))
           PopupMenuItem(
             height: 34,
-            onTap: () => openCommentEditor(
-              context,
-              CommentEditing.lines(
-                DiffLineSelection(
-                  path: path,
-                  hunkIndex: h,
-                  anchor: i,
-                  focus: i,
-                ),
-              ),
-            ),
+            onTap: () async {
+              final c = commenting;
+              if (c == null) return;
+              final container = ProviderScope.containerOf(
+                context,
+                listen: false,
+              );
+              final sel = DiffLineSelection(
+                path: path,
+                hunkIndex: h,
+                anchor: i,
+                focus: i,
+              );
+              // Picked too, as the gutter would: the line shows as the one
+              // commented on, and no other run keeps its button.
+              if (await openCommentEditor(
+                context,
+                c.key,
+                CommentEditing.lines(c.diff, sel),
+              )) {
+                container.read(reviewLineSelectionProvider.notifier).state =
+                    sel;
+              }
+            },
             child: Text(
               l.rcCommentThisLine,
               style: const TextStyle(fontSize: 13),

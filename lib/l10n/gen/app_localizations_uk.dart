@@ -6708,4 +6708,19 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get rcDropBody => 'Написане в ньому буде втрачено.';
+
+  @override
+  String fwErrDraftsPending(String forge) {
+    return 'У вас є неопубліковані чернетки коментарів до цього запиту в $forge. Спершу опублікуйте або видаліть їх там — інакше ця рецензія опублікує і їх.';
+  }
+
+  @override
+  String get rcSubmitDropTitle => 'Надіслати без коментаря, який ви пишете?';
+
+  @override
+  String get rcSubmitDropBody =>
+      'Його ще немає в рецензії, і його буде втрачено. Спершу додайте або збережіть його, щоб надіслати разом з іншими.';
+
+  @override
+  String get rcSubmitDropConfirm => 'Надіслати без нього';
 }

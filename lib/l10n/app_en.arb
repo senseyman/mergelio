@@ -3379,5 +3379,10 @@
   "rcSubmit": "Submit",
   "rcSubmitted": "Review submitted",
   "rcDropTitle": "Discard the comment you are writing?",
-  "rcDropBody": "What you have written in it will be lost."
+  "rcDropBody": "What you have written in it will be lost.",
+  "fwErrDraftsPending": "You have unpublished draft comments on this request in {forge}. Publish or delete them there first — sending this review would publish them too.",
+  "@fwErrDraftsPending": {"placeholders": {"forge": {"type": "String"}}},
+  "rcSubmitDropTitle": "Submit without the comment you are writing?",
+  "rcSubmitDropBody": "It is not part of the review yet and will be lost. Add or save it first to send it with the others.",
+  "rcSubmitDropConfirm": "Submit without it"
 }

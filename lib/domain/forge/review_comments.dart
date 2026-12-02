@@ -128,11 +128,26 @@ class DraftComment {
 class PendingReview {
   final ReviewDiffRefs diff;
   final List<DraftComment> comments;
+
+  /// Set when the forge said its diff is no longer [diff]: these comments
+  /// can then only be discarded, whatever the review on screen still shows.
+  final bool moved;
   final int _nextId;
 
-  const PendingReview({required this.diff}) : comments = const [], _nextId = 1;
+  const PendingReview({required this.diff})
+    : comments = const [],
+      moved = false,
+      _nextId = 1;
 
-  const PendingReview._(this.diff, this.comments, this._nextId);
+  const PendingReview._(
+    this.diff,
+    this.comments,
+    this._nextId, {
+    this.moved = false,
+  });
+
+  PendingReview markMoved() =>
+      PendingReview._(diff, comments, _nextId, moved: true);
 
   PendingReview add({
     required String path,
@@ -140,26 +155,39 @@ class PendingReview {
     required DiffAnchor start,
     required DiffAnchor end,
     required String body,
-  }) => PendingReview._(diff, [
-    ...comments,
-    DraftComment(
-      id: _nextId,
-      path: path,
-      oldPath: oldPath,
-      start: start,
-      end: end,
-      body: body,
-    ),
-  ], _nextId + 1);
+  }) => PendingReview._(
+    diff,
+    [
+      ...comments,
+      DraftComment(
+        id: _nextId,
+        path: path,
+        oldPath: oldPath,
+        start: start,
+        end: end,
+        body: body,
+      ),
+    ],
+    _nextId + 1,
+    moved: moved,
+  );
 
-  PendingReview edit(int id, String body) => PendingReview._(diff, [
-    for (final c in comments) c.id == id ? c.withBody(body) : c,
-  ], _nextId);
+  PendingReview edit(int id, String body) => PendingReview._(
+    diff,
+    [for (final c in comments) c.id == id ? c.withBody(body) : c],
+    _nextId,
+    moved: moved,
+  );
 
-  PendingReview remove(int id) => PendingReview._(diff, [
-    for (final c in comments)
-      if (c.id != id) c,
-  ], _nextId);
+  PendingReview remove(int id) => PendingReview._(
+    diff,
+    [
+      for (final c in comments)
+        if (c.id != id) c,
+    ],
+    _nextId,
+    moved: moved,
+  );
 
   /// The drafts on [path] whose last line is [anchor] — where they show.
   List<DraftComment> endingAt(String path, DiffAnchor anchor) => [

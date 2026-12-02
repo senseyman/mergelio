@@ -21,6 +21,7 @@ import 'package:mergelio/state/review_comments.dart';
 import 'package:mergelio/state/settings.dart';
 import 'package:mergelio/state/settings_controller.dart';
 import 'package:mergelio/ui/diff/line_selection.dart';
+import 'package:mergelio/ui/review/review_line_comments.dart';
 import 'package:mergelio/ui/review/review_view.dart';
 
 import 'support/fake_forge.dart';
@@ -754,6 +755,164 @@ void main() {
     await tester.pumpAndSettle();
     expect(forge.lineReviews.single.$4, isNull);
     await _drainToasts(tester);
+  });
+
+  void addPending(ProviderContainer c, {String body = 'first'}) => c
+      .read(pendingReviewProvider(_key).notifier)
+      .add(
+        _refs,
+        path: 'lib/a.dart',
+        oldPath: null,
+        start: const DiffAnchor(
+          type: DiffLineType.context,
+          oldPos: 12,
+          newPos: 12,
+        ),
+        end: const DiffAnchor(
+          type: DiffLineType.context,
+          oldPos: 12,
+          newPos: 12,
+        ),
+        body: body,
+      );
+
+  ReviewTarget target({bool threeDot = true}) => ReviewTarget(
+    repoPath: '/repo',
+    base: _tip,
+    head: _head,
+    threeDot: threeDot,
+    pullRequest: _pr,
+  );
+
+  testWidgets('submitting asks before dropping an unsaved edit', (
+    tester,
+  ) async {
+    final forge = _forge();
+    final c = await _pump(tester, forge: forge, before: addPending);
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    await type(tester, 'better wording');
+
+    await tester.tap(find.byKey(const ValueKey('rc-submit')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Submit without the comment you are writing?'),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.widgetWithText(TextButton, 'Cancel'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('rc-submit-confirm')), findsNothing);
+    expect(find.text('better wording'), findsOneWidget);
+    expect(_pending(c)!.comments.single.body, 'first');
+  });
+
+  testWidgets('switching to two dots and back keeps the text being written', (
+    tester,
+  ) async {
+    final c = await _pump(tester);
+    await openOn(tester, 3);
+    await type(tester, 'half written');
+
+    c.read(reviewTargetProvider.notifier).state = target(threeDot: false);
+    await tester.pumpAndSettle();
+    c.read(reviewTargetProvider.notifier).state = target();
+    await tester.pumpAndSettle();
+
+    expect(find.text('half written'), findsOneWidget);
+  });
+
+  testWidgets('closing and reopening the review keeps the text being written', (
+    tester,
+  ) async {
+    final c = await _pump(tester);
+    await openOn(tester, 3);
+    await type(tester, 'half written');
+
+    c.read(reviewTargetProvider.notifier).state = null;
+    await tester.pumpAndSettle();
+    c.read(reviewTargetProvider.notifier).state = target();
+    await tester.pumpAndSettle();
+
+    expect(find.text('half written'), findsOneWidget);
+  });
+
+  testWidgets('a whitespace change to a pending comment counts as a change', (
+    tester,
+  ) async {
+    await _pump(tester, before: addPending);
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    await type(tester, 'first\n');
+
+    await openOn(tester, 0);
+
+    expect(find.text('Discard the comment you are writing?'), findsOneWidget);
+  });
+
+  testWidgets('a diff the forge moved closes the dialog and stops sending', (
+    tester,
+  ) async {
+    final forge = _forge()..writeError = const ForgeDiffMoved();
+    final c = await _pump(tester, forge: forge);
+    await addOne(tester);
+
+    await tester.tap(find.byKey(const ValueKey('rc-submit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('rc-submit-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('rc-submit-confirm')), findsNothing);
+    expect(_pending(c), isNotNull);
+    expect(find.textContaining('another version'), findsOneWidget);
+    final submit = find.byKey(const ValueKey('rc-submit'));
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(_handles, findsNothing);
+    await _drainToasts(tester);
+  });
+
+  testWidgets('text written on an older diff is not placed on this one', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      before: (c) => c.read(reviewCommentEditorProvider(_key).notifier).state =
+          CommentEditing.lines(
+            ReviewDiffRefs(baseSha: _fork, startSha: _tip, headSha: 'e' * 40),
+            const DiffLineSelection(
+              path: 'lib/a.dart',
+              hunkIndex: 0,
+              anchor: 3,
+              focus: 3,
+            ),
+          ).withText('old text'),
+    );
+
+    expect(find.byKey(const ValueKey('rc-editor-field')), findsNothing);
+    // Nor does it hold up a comment on this diff.
+    await openOn(tester, 0);
+    expect(find.text('Discard the comment you are writing?'), findsNothing);
+    expect(find.byKey(const ValueKey('rc-editor-field')), findsOneWidget);
+  });
+
+  testWidgets('commenting from the line menu picks that line', (tester) async {
+    final c = await _pump(tester);
+    await _pick(tester, 0);
+    expect(find.byKey(const ValueKey('rc-comment-selection')), findsOneWidget);
+
+    await tester.tap(find.text('c'), buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Comment on this line'));
+    await tester.pumpAndSettle();
+
+    final sel = c.read(reviewLineSelectionProvider)!;
+    expect((sel.start, sel.end), (3, 3));
+    expect(find.byKey(const ValueKey('rc-comment-selection')), findsNothing);
   });
 
   for (final width in [336.0, 520.0]) {

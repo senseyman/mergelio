@@ -71,6 +71,15 @@ class ForgeDiffMoved extends ForgeError {
   String toString() => 'ForgeDiffMoved';
 }
 
+/// GitLab holds unpublished draft comments of this person's on the request,
+/// written elsewhere. Publishing a review there sends every one of them, so
+/// nothing was written: they are published or deleted on GitLab first.
+class ForgeDraftsPending extends ForgeError {
+  const ForgeDraftsPending();
+  @override
+  String toString() => 'ForgeDraftsPending';
+}
+
 /// The request never reached the forge.
 ///
 /// [detail] is echoed verbatim by [toString], so whatever constructs this

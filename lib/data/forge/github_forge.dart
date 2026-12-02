@@ -468,22 +468,62 @@ class GitHubForge implements Forge, ForgeActions {
     required List<DraftComment> comments,
     ReviewDecision? decision,
     String body = '',
-  }) {
+  }) async {
     checkWriteNumber(number);
     checkLineReview(reviewDecisions, decision, diff, comments, body);
+    await _checkDiff(number, diff);
     // One request: GitHub publishes the review and every comment in it
     // together or not at all, and refuses a comment on a line its own diff
     // at commit_id does not show.
-    return _http.post(_repoApi('/pulls/$number/reviews'), {
+    await _http.post(_repoApi('/pulls/$number/reviews'), {
       'commit_id': diff.headSha,
       'event': switch (decision) {
         null => 'COMMENT',
         ReviewDecision.approve => 'APPROVE',
         ReviewDecision.requestChanges => 'REQUEST_CHANGES',
       },
-      if (body.trim().isNotEmpty) 'body': body,
+      // Sent even when empty, as the other reviews are: GitHub documents it
+      // as required for a comment review.
+      'body': body,
       'comments': [for (final c in comments) githubReviewComment(c)],
     });
+  }
+
+  /// Throws [ForgeDiffMoved] unless request [number]'s diff is still [diff]:
+  /// the same head, forked from the target at the same commit. GitHub would
+  /// otherwise place each comment by line number on whatever its diff now
+  /// shows. Read fresh, never from the cache, which may predate a push.
+  Future<void> _checkDiff(int number, ReviewDiffRefs diff) async {
+    final json = _decode((await _http.get(_repoApi('/pulls/$number'))).body);
+    final head = _sha(json, 'head');
+    final tip = _sha(json, 'base');
+    if (head == null || tip == null) {
+      throw const ForgeMalformed('pull request without commits');
+    }
+    if (head != diff.headSha) throw const ForgeDiffMoved();
+    // The target moving on does not change the diff unless the fork point
+    // moved with it — a force-push or a new target — which only a
+    // comparison says.
+    if (tip == diff.startSha) return;
+    final compared = _decode(
+      (await _http.get(_repoApi('/compare/$tip...$head'))).body,
+    );
+    final base = compared is Map ? compared['merge_base_commit'] : null;
+    final baseSha = base is Map ? base['sha'] : null;
+    if (baseSha is! String) {
+      throw const ForgeMalformed('comparison without a fork point');
+    }
+    if (baseSha != diff.baseSha) throw const ForgeDiffMoved();
+  }
+
+  /// `json[side].sha` when it is a full commit id, which is also what makes
+  /// it safe to put in a URL path.
+  static String? _sha(Object? json, String side) {
+    final part = json is Map ? json[side] : null;
+    final sha = part is Map ? part['sha'] : null;
+    return sha is String && RegExp(r'^[0-9a-f]{40,64}$').hasMatch(sha)
+        ? sha
+        : null;
   }
 
   @override

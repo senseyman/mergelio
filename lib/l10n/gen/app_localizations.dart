@@ -10543,6 +10543,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What you have written in it will be lost.'**
   String get rcDropBody;
+
+  /// No description provided for @fwErrDraftsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'You have unpublished draft comments on this request in {forge}. Publish or delete them there first — sending this review would publish them too.'**
+  String fwErrDraftsPending(String forge);
+
+  /// No description provided for @rcSubmitDropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit without the comment you are writing?'**
+  String get rcSubmitDropTitle;
+
+  /// No description provided for @rcSubmitDropBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not part of the review yet and will be lost. Add or save it first to send it with the others.'**
+  String get rcSubmitDropBody;
+
+  /// No description provided for @rcSubmitDropConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit without it'**
+  String get rcSubmitDropConfirm;
 }
 
 class _AppLocalizationsDelegate

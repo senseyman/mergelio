@@ -470,20 +470,28 @@ class GitlabForge implements Forge, ForgeActions {
     checkWriteNumber(number);
     checkLineReview(reviewDecisions, decision, diff, comments, body);
     final forgeDiff = await _diffRefs(number);
+    if (forgeDiff == null) {
+      throw const ForgeMalformed('merge request without diff refs');
+    }
     // A position names the commits it is read between, and a comment placed
     // by line numbers from another diff would sit on the wrong lines. The
     // target's tip may have moved without changing the diff; the fork point
     // and head may not.
-    if (forgeDiff == null ||
-        forgeDiff.headSha != diff.headSha ||
+    if (forgeDiff.headSha != diff.headSha ||
         forgeDiff.baseSha != diff.baseSha) {
       throw const ForgeDiffMoved();
+    }
+    final drafts = _projectApi('/merge_requests/$number/draft_notes');
+    // Publishing sends every draft this person has on the request, including
+    // ones written on GitLab itself, so none may be waiting. It also means
+    // any draft found after a failure below is one of these.
+    if ((await _draftIds(drafts, perPage: 1)).isNotEmpty) {
+      throw const ForgeDraftsPending();
     }
     final approving = decision == ReviewDecision.approve;
     if (approving) await _approveOnly(number, diff.headSha);
     // Drafts, then one publish: GitLab shows the comments together, as a
     // review, and none of them before all are written.
-    final drafts = _projectApi('/merge_requests/$number/draft_notes');
     final made = <int>[];
     try {
       for (final c in comments) {
@@ -500,8 +508,15 @@ class GitlabForge implements Forge, ForgeActions {
       await _http.post(Uri.parse('$drafts/bulk_publish'), const {});
     } on ForgeError catch (e) {
       // Left behind, the drafts would sit unpublished in the person's
-      // review on GitLab, and the next attempt would publish them twice.
-      for (final id in made) {
+      // review on GitLab, and the next attempt would publish them twice. A
+      // draft whose create answer gave no id is found by listing.
+      final left = {...made};
+      try {
+        left.addAll(await _draftIds(drafts, perPage: 100));
+      } on ForgeError {
+        // Fall back to the ones known.
+      }
+      for (final id in left) {
         try {
           await _http.delete(Uri.parse('$drafts/$id'));
         } on ForgeError {
@@ -511,6 +526,19 @@ class GitlabForge implements Forge, ForgeActions {
       if (approving) throw ForgeApprovedCommentFailed(e);
       rethrow;
     }
+  }
+
+  /// The ids of this person's drafts on the request [drafts] lists.
+  Future<List<int>> _draftIds(Uri drafts, {required int perPage}) async {
+    final response = await _http.get(
+      drafts.replace(queryParameters: {'per_page': '$perPage'}),
+    );
+    final json = _decode(response.body);
+    if (json is! List) throw const ForgeMalformed('draft notes not a list');
+    return [
+      for (final d in json)
+        if (d is Map && d['id'] is int) d['id'] as int,
+    ];
   }
 
   Future<int> _draftNote(Uri url, Map<String, Object?> json) async {

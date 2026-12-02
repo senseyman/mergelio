@@ -6580,4 +6580,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rcDropBody => 'What you have written in it will be lost.';
+
+  @override
+  String fwErrDraftsPending(String forge) {
+    return 'You have unpublished draft comments on this request in $forge. Publish or delete them there first — sending this review would publish them too.';
+  }
+
+  @override
+  String get rcSubmitDropTitle => 'Submit without the comment you are writing?';
+
+  @override
+  String get rcSubmitDropBody =>
+      'It is not part of the review yet and will be lost. Add or save it first to send it with the others.';
+
+  @override
+  String get rcSubmitDropConfirm => 'Submit without it';
 }

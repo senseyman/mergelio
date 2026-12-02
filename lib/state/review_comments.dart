@@ -49,6 +49,13 @@ class PendingReviewNotifier extends StateNotifier<PendingReview?> {
     state = next.comments.isEmpty ? null : next;
   }
 
+  /// Records that the forge no longer shows the diff these comments were
+  /// written on.
+  void markMoved() {
+    final current = state;
+    if (current != null) state = current.markMoved();
+  }
+
   void discard() => state = null;
 }
 

@@ -18,6 +18,7 @@ String forgeWriteMessage(Object error, AppLocalizations l, ForgeServer server) {
   return switch (error) {
     ForgeForbidden() => l.fwErrForbidden(forge),
     ForgeDiffMoved() => l.fwErrDiffMoved(forge),
+    ForgeDraftsPending() => l.fwErrDraftsPending(forge),
     ForgeRejected(:final reason) when reason.isNotEmpty => l.fwErrRejected(
       forge,
       reason,

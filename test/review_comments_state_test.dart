@@ -92,6 +92,16 @@ void main() {
       expect(read(), isNull);
     });
 
+    test('a review the forge says moved stays moved, with its comments', () {
+      n().add(_refs, path: 'x', oldPath: null, start: _at, end: _at, body: 'a');
+      n().markMoved();
+
+      expect(read()!.moved, isTrue);
+      expect(read()!.comments, hasLength(1));
+      n().edit(read()!.comments.single.id, 'b');
+      expect(read()!.moved, isTrue);
+    });
+
     test('pending reviews of different requests stay apart', () {
       n().add(_refs, path: 'x', oldPath: null, start: _at, end: _at, body: 'a');
 

@@ -407,15 +407,21 @@ change never needs a second window.*
   and deletable, kept until Mergelio quits but never written to disk — until
   **Submit review…** in the bar above the review sends them all as one
   review, with an optional summary and Comment, Approve or Request changes.
+  A comment you are still writing is kept the same way, through scrolling,
+  closing the review or switching to two dots; Mergelio asks before
+  starting another one over it or submitting without it.
   Line comments are offered only in the three-dot view, the one that matches
-  the request's own diff. On GitHub the review and its comments land
-  together or not at all. On GitLab Mergelio first checks that the merge
-  request's latest diff is still the one on screen, then writes the comments
-  as drafts and publishes them together; if any step fails the drafts are
-  removed again, and an approval that went through first is reported as
-  standing. Comments written on an older version of the request (new commits
-  pushed since) can no longer be sent and can only be discarded. Existing
-  line threads stay in the Conversation section.
+  the request's own diff. Before sending, Mergelio checks that the forge
+  still shows the diff you commented on — the same head, forked from the
+  target at the same commit — and sends nothing if it does not. On GitHub
+  the review and its comments then land together or not at all. On GitLab
+  the comments are written as drafts and published together; if any step
+  fails the drafts are removed again, and an approval that went through
+  first is reported as standing. Because publishing on GitLab sends every
+  draft you have on the request, Mergelio refuses while drafts you wrote on
+  GitLab itself are waiting there. Comments written on an older version of
+  the request (new commits pushed since) can no longer be sent and can only
+  be discarded. Existing line threads stay in the Conversation section.
 - With forge actions on, the request's heading also offers **Merge…** and
   **Close** on an open request, **Close** on a draft and **Reopen** on a
   closed one. Merge always asks first — whatever the destructive-action

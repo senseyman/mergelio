@@ -25,12 +25,15 @@ final reviewLineSelectionProvider = StateProvider<DiffLineSelection?>(
 /// True while a run of lines is being dragged out in the review.
 final reviewLineDraggingProvider = StateProvider<bool>((_) => false);
 
-/// The one comment editor open in the review: on lines not yet commented
-/// ([lines], indices into one hunk of one file), or on the pending comment
-/// [draftId]. [text] is what has been typed so far. It is kept here rather
-/// than in the field, so it outlives the row showing it — a row scrolled out
-/// of the list's cache, or rebuilt when rows appear above it.
+/// The one comment editor open on a request: on lines not yet commented
+/// ([lines], indices into one hunk of one file of the diff [diff] names),
+/// or on the pending comment [draftId]. [text] is what has been typed so
+/// far. It is kept here rather than in the field, so it outlives the row
+/// showing it — a row scrolled out of the list's cache, rebuilt when rows
+/// appear above it, or gone with the review while it is closed or read in
+/// two dots.
 class CommentEditing {
+  final ReviewDiffRefs diff;
   final DiffLineSelection? lines;
   final int? draftId;
 
@@ -39,59 +42,71 @@ class CommentEditing {
   final String initial;
   final String text;
 
-  const CommentEditing.lines(DiffLineSelection this.lines)
+  const CommentEditing.lines(this.diff, DiffLineSelection this.lines)
     : draftId = null,
       initial = '',
       text = '';
 
-  const CommentEditing.draft(int this.draftId, String body)
+  const CommentEditing.draft(this.diff, int this.draftId, String body)
     : lines = null,
       initial = body,
       text = body;
 
-  const CommentEditing._(this.lines, this.draftId, this.initial, this.text);
+  const CommentEditing._(
+    this.diff,
+    this.lines,
+    this.draftId,
+    this.initial,
+    this.text,
+  );
 
   CommentEditing withText(String text) =>
-      CommentEditing._(lines, draftId, initial, text);
+      CommentEditing._(diff, lines, draftId, initial, text);
 
-  /// Whether closing the editor would lose something written in it.
-  bool get dirty => text.trim() != initial.trim();
+  /// Whether closing the editor would lose something written in it. Exact:
+  /// a blank line added to a comment is a change too.
+  bool get dirty => text != initial;
 
   /// Whether [other] edits the same lines or the same pending comment.
   bool sameTarget(CommentEditing other) =>
-      other.lines == lines && other.draftId == draftId;
+      other.diff == diff && other.lines == lines && other.draftId == draftId;
 }
 
-/// The comment editor open in the review, or null when none is.
-final reviewCommentEditorProvider = StateProvider<CommentEditing?>((_) => null);
+/// The comment editor open on each request, or null when none is. Kept for
+/// the session, like the pending comments themselves.
+final reviewCommentEditorProvider =
+    StateProvider.family<CommentEditing?, PendingReviewKey>((_, _) => null);
 
-/// Opens the editor on [next], in place of any other. Text written in the
-/// one open is not dropped without asking; opening the same one again keeps
-/// what it holds.
-Future<void> openCommentEditor(
+/// Opens the editor on [next] for request [key], in place of any other, and
+/// says whether it did. Text written in the one open is not dropped without
+/// asking; opening the same one again keeps what it holds. One written on
+/// another diff of the request cannot be shown any more, and gives way.
+Future<bool> openCommentEditor(
   BuildContext context,
+  PendingReviewKey key,
   CommentEditing next,
 ) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final l = AppLocalizations.of(context);
-  final current = container.read(reviewCommentEditorProvider);
-  if (current != null && current.sameTarget(next)) return;
-  if (current != null && current.dirty) {
+  final current = container.read(reviewCommentEditorProvider(key));
+  if (current != null && current.sameTarget(next)) return true;
+  if (current != null && current.diff == next.diff && current.dirty) {
     final ok = await showConfirmDialog(
       context,
       title: l.rcDropTitle,
       body: l.rcDropBody,
       confirmLabel: l.rcDiscard,
     );
-    if (!ok) return;
+    if (!ok) return false;
   }
-  container.read(reviewCommentEditorProvider.notifier).state = next;
+  container.read(reviewCommentEditorProvider(key).notifier).state = next;
+  return true;
 }
 
-/// Closes the editor when it is editing a pending comment, for when the
-/// pending comments go away together.
-void closeDraftEditor(ProviderContainer container) {
-  final notifier = container.read(reviewCommentEditorProvider.notifier);
+/// Closes request [key]'s editor when it is editing a pending comment, for
+/// when the pending comments go away together.
+void closeDraftEditor(ProviderContainer container, PendingReviewKey key) {
+  final notifier = container.read(reviewCommentEditorProvider(key).notifier);
   if (notifier.state?.draftId != null) notifier.state = null;
 }
 
@@ -147,10 +162,12 @@ String commentLinesLabel(AppLocalizations l, DiffAnchor start, DiffAnchor end) {
 
 /// Sits under the last of the picked lines and opens a comment on them.
 class CommentSelectionBar extends ConsumerWidget {
+  final ReviewCommenting commenting;
   final DiffLineSelection selection;
   final String label;
   const CommentSelectionBar({
     super.key,
+    required this.commenting,
     required this.selection,
     required this.label,
   });
@@ -170,8 +187,11 @@ class CommentSelectionBar extends ConsumerWidget {
         ),
         icon: const Icon(Icons.add_comment_outlined, size: 14),
         label: Text(label),
-        onPressed: () =>
-            openCommentEditor(context, CommentEditing.lines(selection)),
+        onPressed: () => openCommentEditor(
+          context,
+          commenting.key,
+          CommentEditing.lines(commenting.diff, selection),
+        ),
       ),
     );
   }
@@ -181,6 +201,7 @@ class CommentSelectionBar extends ConsumerWidget {
 /// pending comment being edited. Shows and keeps the text of [editing], the
 /// editor open in the review; [onSave] gets the text.
 class LineCommentEditor extends ConsumerStatefulWidget {
+  final PendingReviewKey reviewKey;
   final CommentEditing editing;
   final String title;
   final String saveLabel;
@@ -188,6 +209,7 @@ class LineCommentEditor extends ConsumerStatefulWidget {
 
   const LineCommentEditor({
     super.key,
+    required this.reviewKey,
     required this.editing,
     required this.title,
     required this.saveLabel,
@@ -208,7 +230,9 @@ class _LineCommentEditorState extends ConsumerState<LineCommentEditor> {
   }
 
   void _typed() {
-    final notifier = ref.read(reviewCommentEditorProvider.notifier);
+    final notifier = ref.read(
+      reviewCommentEditorProvider(widget.reviewKey).notifier,
+    );
     final open = notifier.state;
     if (open != null && open.sameTarget(widget.editing)) {
       if (open.text != _text.text) notifier.state = open.withText(_text.text);
@@ -259,7 +283,13 @@ class _LineCommentEditorState extends ConsumerState<LineCommentEditor> {
             children: [
               TextButton(
                 onPressed: () =>
-                    ref.read(reviewCommentEditorProvider.notifier).state = null,
+                    ref
+                            .read(
+                              reviewCommentEditorProvider(widget.reviewKey)
+                                  .notifier,
+                            )
+                            .state =
+                        null,
                 child: Text(l.cancel),
               ),
               FilledButton(
@@ -267,7 +297,12 @@ class _LineCommentEditorState extends ConsumerState<LineCommentEditor> {
                 onPressed: canSave
                     ? () {
                         widget.onSave(_text.text);
-                        ref.read(reviewCommentEditorProvider.notifier).state =
+                        ref
+                                .read(
+                                  reviewCommentEditorProvider(widget.reviewKey)
+                                      .notifier,
+                                )
+                                .state =
                             null;
                       }
                     : null,
@@ -285,11 +320,13 @@ class _LineCommentEditorState extends ConsumerState<LineCommentEditor> {
 /// until the review is sent.
 class PendingCommentCard extends ConsumerWidget {
   final PendingReviewKey reviewKey;
+  final ReviewDiffRefs diff;
   final DraftComment draft;
 
   const PendingCommentCard({
     super.key,
     required this.reviewKey,
+    required this.diff,
     required this.draft,
   });
 
@@ -301,12 +338,12 @@ class PendingCommentCard extends ConsumerWidget {
     final pending = ref.read(pendingReviewProvider(reviewKey).notifier);
     final title = commentLinesLabel(l, d.start, d.end);
     final editing = ref.watch(
-      reviewCommentEditorProvider.select(
-        (e) => e != null && e.draftId == d.id ? e : null,
-      ),
+      reviewCommentEditorProvider(reviewKey)
+          .select((e) => e != null && e.draftId == d.id ? e : null),
     );
     if (editing != null) {
       return LineCommentEditor(
+        reviewKey: reviewKey,
         editing: editing,
         title: title,
         saveLabel: l.rcSave,
@@ -349,7 +386,8 @@ class PendingCommentCard extends ConsumerWidget {
                 iconSize: 15,
                 onPressed: () => openCommentEditor(
                   context,
-                  CommentEditing.draft(d.id, d.body),
+                  reviewKey,
+                  CommentEditing.draft(diff, d.id, d.body),
                 ),
                 icon: const Icon(Icons.edit_outlined),
               ),
@@ -422,7 +460,9 @@ class PendingReviewBar extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     // Measured against the request's own diff, whichever way the review is
     // read right now: switching to two dots does not make comments stale.
-    final stale = commentableDiff(target.withThreeDot(true), s) != pending.diff;
+    final stale =
+        pending.moved ||
+        commentableDiff(target.withThreeDot(true), s) != pending.diff;
     final server = reviewForgeServer(ref, target);
     final blocked = forgeWriteBlockedText(ref, l, target.repoPath, server);
     final count = pending.comments.length;
@@ -435,8 +475,31 @@ class PendingReviewBar extends ConsumerWidget {
         confirmLabel: l.rcDiscard,
       );
       if (!ok || !context.mounted) return;
-      closeDraftEditor(ProviderScope.containerOf(context, listen: false));
+      closeDraftEditor(ProviderScope.containerOf(context, listen: false), key);
       ref.read(pendingReviewProvider(key).notifier).discard();
+    }
+
+    // An edit of a pending comment not yet saved would not be sent, and
+    // sending ends it; so would a comment still being written.
+    Future<void> submit() async {
+      final editing = ref.read(reviewCommentEditorProvider(key));
+      if (editing != null && editing.diff == pending.diff && editing.dirty) {
+        final ok = await showConfirmDialog(
+          context,
+          title: l.rcSubmitDropTitle,
+          body: l.rcSubmitDropBody,
+          confirmLabel: l.rcSubmitDropConfirm,
+          danger: false,
+        );
+        if (!ok || !context.mounted) return;
+        ref.read(reviewCommentEditorProvider(key).notifier).state = null;
+      }
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) =>
+            SubmitReviewDialog(target: target, reviewKey: key, server: server),
+      );
     }
 
     return Container(
@@ -469,16 +532,7 @@ class PendingReviewBar extends ConsumerWidget {
               ),
               FilledButton(
                 key: const ValueKey('rc-submit'),
-                onPressed: stale || blocked != null
-                    ? null
-                    : () => showDialog<void>(
-                        context: context,
-                        builder: (_) => SubmitReviewDialog(
-                          target: target,
-                          reviewKey: key,
-                          server: server,
-                        ),
-                      ),
+                onPressed: stale || blocked != null ? null : submit,
                 child: Text(l.rcSubmitReview),
               ),
             ],
@@ -544,6 +598,9 @@ class _SubmitReviewDialogState extends ConsumerState<SubmitReviewDialog> {
     // Set when the forge recorded the approval but not the comments: sent
     // again as an approval it would be refused before the comments go out.
     var approvalStood = false;
+    // Set when the forge no longer shows the diff these comments are on;
+    // every retry would be refused the same way.
+    var moved = false;
     try {
       ok = await runForgeWrite<void>(
         ref,
@@ -563,6 +620,9 @@ class _SubmitReviewDialogState extends ConsumerState<SubmitReviewDialog> {
           } on ForgeApprovedCommentFailed {
             approvalStood = true;
             rethrow;
+          } on ForgeDiffMoved {
+            moved = true;
+            rethrow;
           }
         },
       );
@@ -570,11 +630,19 @@ class _SubmitReviewDialogState extends ConsumerState<SubmitReviewDialog> {
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
+    if (moved) {
+      ref.read(pendingReviewProvider(widget.reviewKey).notifier).markMoved();
+      Navigator.of(context).pop();
+      return;
+    }
     if (!ok) {
       if (approvalStood) setState(() => _decision = null);
       return;
     }
-    closeDraftEditor(ProviderScope.containerOf(context, listen: false));
+    closeDraftEditor(
+      ProviderScope.containerOf(context, listen: false),
+      widget.reviewKey,
+    );
     ref.read(pendingReviewProvider(widget.reviewKey).notifier).discard();
     Navigator.of(context).pop();
   }
@@ -594,7 +662,20 @@ class _SubmitReviewDialogState extends ConsumerState<SubmitReviewDialog> {
         _decision != null &&
         reviewNeedsBody(_decision!) &&
         _text.text.trim().isEmpty;
-    final canSend = pending != null && !_busy && !needsText;
+    // Writing switched off, or the token found read-only, while the dialog
+    // was open: the bar's own reason does not reach in here.
+    final blocked = forgeWriteBlockedText(
+      ref,
+      l,
+      widget.target.repoPath,
+      widget.server,
+    );
+    final canSend =
+        pending != null &&
+        !pending.moved &&
+        blocked == null &&
+        !_busy &&
+        !needsText;
 
     Widget choice(_Verdict v, String label) => RadioListTile<_Verdict>(
       key: ValueKey('rc-decision-${v.name}'),
