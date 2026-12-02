@@ -9,6 +9,7 @@ import 'package:mergelio/domain/git/git_providers.dart';
 import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/create_pull_request.dart';
 import 'package:mergelio/state/feedback.dart';
 import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/repo_data.dart';
@@ -16,8 +17,11 @@ import 'package:mergelio/state/settings.dart';
 import 'package:mergelio/state/settings_controller.dart';
 import 'package:mergelio/state/workspace.dart';
 import 'package:mergelio/state/worktrees.dart';
+import 'package:mergelio/ui/workspace/create_pull_request.dart';
 import 'package:mergelio/ui/workspace/forge_presentation.dart';
 import 'package:mergelio/ui/workspace/repo_sidebar.dart';
+
+import 'support/fake_forge.dart';
 
 const _github = ForgeHost(
   kind: ForgeKind.github,
@@ -77,7 +81,9 @@ const _data = RepoData(
 class _Harness {
   final List<Uri> opened;
   final ProviderContainer container;
-  _Harness(this.opened, this.container);
+  final FakeWritableForge? forge;
+  final List<(String, String, String, bool)> pushes;
+  _Harness(this.opened, this.container, this.forge, this.pushes);
   List<Toast> get toasts => container.read(toastProvider);
 }
 
@@ -85,11 +91,14 @@ Future<_Harness> _pump(
   WidgetTester tester, {
   required ForgeHost? host,
   bool launchSucceeds = true,
+  bool writes = false,
 }) async {
   tester.view.physicalSize = const Size(1200, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final opened = <Uri>[];
+  final pushes = <(String, String, String, bool)>[];
+  final forge = host == null ? null : FakeWritableForge(host: host);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -97,9 +106,26 @@ Future<_Harness> _pump(
         settingsProvider.overrideWith(
           (ref) => SettingsController(
             InMemorySettingsRepository(),
-            const AppSettings(),
+            AppSettings(forgeWritesEnabled: writes),
           ),
         ),
+        forgeProvider.overrideWith((ref, path) async => forge),
+        pullRequestProposalProvider.overrideWith(
+          (ref, key) async => PullRequestProposal(
+            target: 'main',
+            title: 'From ${key.branch}',
+            body: '',
+          ),
+        ),
+        pushBranchForRequestProvider.overrideWithValue((
+          repoPath,
+          local, {
+          required remoteName,
+          required setUpstream,
+        }) async {
+          pushes.add((repoPath, local, remoteName, setUpstream));
+          return true;
+        }),
         worktreeByBranchProvider('/r').overrideWithValue(const {}),
         repoDataProvider('/r').overrideWith((ref) async => _data),
         forgeHostProvider.overrideWith((ref, path) async => host),
@@ -126,7 +152,7 @@ Future<_Harness> _pump(
   );
   container.read(workspaceProvider.notifier).openRepo('/r');
   await tester.pumpAndSettle();
-  return _Harness(opened, container);
+  return _Harness(opened, container, forge, pushes);
 }
 
 /// Opens the context menu of the row labelled [label] and checks it is the
@@ -286,5 +312,95 @@ void main() {
     await _menuOn(tester, 'elsewhere', local: false);
 
     expect(find.text('Create pull request…'), findsNothing);
+  });
+
+  group('with forge actions on', () {
+    Future<void> create(WidgetTester tester, String button) async {
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      // Lets the success toast's timer run out.
+      await tester.pump(const Duration(seconds: 10));
+    }
+
+    testWidgets('a pushed branch is proposed in the app, into origin\'s '
+        'branches', (tester) async {
+      final h = await _pump(tester, host: _github, writes: true);
+
+      await _menuOn(tester, 'x');
+      await tester.tap(find.text('Create pull request…'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CreatePullRequestDialog), findsOneWidget);
+      final dialog = tester.widget<CreatePullRequestDialog>(
+        find.byType(CreatePullRequestDialog),
+      );
+      expect(dialog.targets, [
+        'main',
+        'feature/x',
+        'topic',
+        'published',
+        'no-link',
+      ]);
+      await create(tester, 'Create');
+
+      expect(h.opened, isEmpty);
+      expect(h.pushes, isEmpty);
+      expect(h.forge!.created.single.$1, 'feature/x');
+      expect(h.forge!.created.single.$2, 'main');
+    });
+
+    testWidgets('an unpushed branch is pushed, tracking, then proposed', (
+      tester,
+    ) async {
+      final h = await _pump(tester, host: _github, writes: true);
+
+      await _menuOn(tester, 'local-only');
+      await tester.tap(find.text('Create pull request…'));
+      await tester.pumpAndSettle();
+      await create(tester, 'Push and create');
+
+      expect(h.pushes.single, ('/r', 'local-only', 'local-only', true));
+      expect(h.forge!.created.single.$1, 'local-only');
+    });
+
+    testWidgets('a branch whose upstream is gone is pushed under that name', (
+      tester,
+    ) async {
+      final h = await _pump(tester, host: _github, writes: true);
+
+      await _menuOn(tester, 'merged');
+      await tester.tap(find.text('Create pull request…'));
+      await tester.pumpAndSettle();
+      await create(tester, 'Push and create');
+
+      expect(h.pushes.single, ('/r', 'merged', 'merged', true));
+    });
+
+    testWidgets('an origin remote branch is proposed without a push', (
+      tester,
+    ) async {
+      final h = await _pump(tester, host: _github, writes: true);
+
+      await _menuOn(tester, 'topic', local: false);
+      await tester.tap(find.text('Create pull request…'));
+      await tester.pumpAndSettle();
+      await create(tester, 'Create');
+
+      expect(h.pushes, isEmpty);
+      expect(h.forge!.created.single.$1, 'topic');
+    });
+
+    testWidgets('a branch tracking another remote is still asked to push', (
+      tester,
+    ) async {
+      final h = await _pump(tester, host: _github, writes: true);
+
+      await _menuOn(tester, 'forked');
+      await tester.tap(find.text('Create pull request…'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CreatePullRequestDialog), findsNothing);
+      expect(h.toasts.single.title, contains('forked'));
+    });
   });
 }

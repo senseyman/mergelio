@@ -100,24 +100,46 @@ String? forgeSourceBranch(String upstream) {
   return name.isEmpty ? null : name;
 }
 
-/// The name [branch] has on origin, or null when origin does not have it.
+/// What has to reach origin before a request from a branch can be opened.
+enum PushFirst {
+  /// Origin has the branch as it is here, as far as can be told.
+  none,
+
+  /// Origin has the branch, but not its newest commits.
+  ahead,
+
+  /// Origin does not have the branch at all.
+  publish,
+}
+
+/// The branch on origin a request from [branch] proposes, and what must be
+/// pushed first; null when the branch tracks another remote, which the
+/// forge — resolved from origin — may know nothing about.
 ///
-/// An upstream on origin is trusted only while [remoteBranches] still lists
-/// it: git keeps naming an upstream after the remote branch is deleted —
-/// routinely, once its pull request merges. A branch with no upstream at all
-/// was often pushed without `-u`, so origin's branch of the same name stands
-/// in for it. A branch that tracks another remote, or a gone upstream, does
-/// not fall back to a same-named origin branch: it says it is something
-/// else, and guessing would propose the wrong commits.
-String? pushedSourceBranch(Branch branch, List<RemoteBranch> remoteBranches) {
-  final name = branch.upstream.isEmpty
-      ? branch.name
-      : forgeSourceBranch(branch.upstream);
+/// An upstream on origin counts only while [remoteBranches] still lists it:
+/// git keeps naming an upstream after the remote branch is deleted —
+/// routinely, once its request merges. One that is gone is published again
+/// under its own name, so the branch keeps tracking what it tracked, and is
+/// never swapped for a same-named origin branch, which would propose other
+/// commits. A branch with no
+/// upstream whose name origin has was pushed without `-u`; how far ahead it
+/// is cannot be told, so nothing is pushed for it.
+({String name, PushFirst push})? proposalSource(
+  Branch branch,
+  List<RemoteBranch> remoteBranches,
+) {
+  final tracked = branch.upstream.isNotEmpty;
+  final name = tracked ? forgeSourceBranch(branch.upstream) : branch.name;
   if (name == null) return null;
   final onOrigin = remoteBranches.any(
     (rb) => rb.remote == 'origin' && rb.branch == name,
   );
-  return onOrigin ? name : null;
+  final push = !onOrigin
+      ? PushFirst.publish
+      : tracked && branch.ahead > 0
+      ? PushFirst.ahead
+      : PushFirst.none;
+  return (name: name, push: push);
 }
 
 /// Where a person goes to open a pull request (merge request) from

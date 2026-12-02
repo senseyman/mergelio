@@ -320,74 +320,84 @@ void main() {
     });
   });
 
-  group('pushedSourceBranch', () {
-    const onOrigin = [
+  group('proposalSource', () {
+    const remote = [
       RemoteBranch(remote: 'origin', branch: 'main'),
       RemoteBranch(remote: 'origin', branch: 'remote-name'),
       RemoteBranch(remote: 'origin', branch: 'pushed'),
       RemoteBranch(remote: 'fork', branch: 'forked'),
     ];
 
-    test('uses the name origin has, not the local one', () {
+    test('a pushed branch with nothing new needs no push', () {
       expect(
-        pushedSourceBranch(
+        proposalSource(
           const Branch(name: 'local-name', upstream: 'origin/remote-name'),
-          onOrigin,
+          remote,
         ),
-        'remote-name',
+        (name: 'remote-name', push: PushFirst.none),
       );
     });
 
-    test('is null when the upstream on origin is gone', () {
+    test('a pushed branch with commits origin lacks offers to push them', () {
       expect(
-        pushedSourceBranch(
-          const Branch(name: 'merged', upstream: 'origin/merged'),
-          onOrigin,
+        proposalSource(
+          const Branch(name: 'pushed', upstream: 'origin/pushed', ahead: 2),
+          remote,
         ),
-        isNull,
+        (name: 'pushed', push: PushFirst.ahead),
       );
+    });
+
+    test('a branch origin does not have must be published first', () {
+      expect(proposalSource(const Branch(name: 'local'), remote), (
+        name: 'local',
+        push: PushFirst.publish,
+      ));
+    });
+
+    test('a gone upstream on origin is published again under its name', () {
+      expect(
+        proposalSource(
+          const Branch(name: 'merged', upstream: 'origin/old-name'),
+          remote,
+        ),
+        (name: 'old-name', push: PushFirst.publish),
+      );
+    });
+
+    test('no upstream but a same-named origin branch needs no push', () {
+      // Pushed without -u: how far ahead it is cannot be told.
+      expect(proposalSource(const Branch(name: 'pushed', ahead: 3), remote), (
+        name: 'pushed',
+        push: PushFirst.none,
+      ));
     });
 
     test('a gone upstream does not fall back to a same-named branch', () {
-      // `pushed` exists on origin, but this branch says it tracks something
-      // else that is gone; guessing would propose the wrong commits.
+      // `pushed` exists on origin, but this branch tracks something else
+      // that is gone; proposing `pushed` would propose the wrong commits.
       expect(
-        pushedSourceBranch(
+        proposalSource(
           const Branch(name: 'pushed', upstream: 'origin/old'),
-          onOrigin,
+          remote,
         ),
-        isNull,
-      );
-    });
-
-    test(
-      'a branch with no upstream uses origin\'s branch of the same name',
-      () {
-        // Pushed without -u: origin has it, git just never recorded the link.
-        expect(
-          pushedSourceBranch(const Branch(name: 'pushed'), onOrigin),
-          'pushed',
-        );
-      },
-    );
-
-    test('a branch with no upstream and nothing on origin is unpushed', () {
-      expect(pushedSourceBranch(const Branch(name: 'local'), onOrigin), isNull);
-    });
-
-    test('a branch tracking another remote is refused', () {
-      expect(
-        pushedSourceBranch(
-          const Branch(name: 'main', upstream: 'fork/main'),
-          onOrigin,
-        ),
-        isNull,
+        (name: 'old', push: PushFirst.publish),
       );
     });
 
     test('another remote\'s same-named branch is not origin\'s', () {
+      expect(proposalSource(const Branch(name: 'forked'), remote), (
+        name: 'forked',
+        push: PushFirst.publish,
+      ));
+    });
+
+    test('a branch tracking another remote is not offered', () {
       expect(
-        pushedSourceBranch(const Branch(name: 'forked'), onOrigin),
+        proposalSource(
+          const Branch(name: 'forked', upstream: 'fork/forked'),
+          remote,
+        ),
         isNull,
       );
     });

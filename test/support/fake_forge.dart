@@ -257,6 +257,24 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
   Future<void> setPullRequestOpen(int number, {required bool open}) =>
       _write(() => openChanges.add((number, open)));
 
+  /// Each request opened: source, target, title, body, draft.
+  final List<(String, String, String, String, bool)> created = [];
+
+  /// The number [createPullRequest] hands back.
+  int createdNumber = 12;
+
+  @override
+  Future<int> createPullRequest({
+    required String source,
+    required String target,
+    required String title,
+    String body = '',
+    bool draft = false,
+  }) async {
+    await _write(() => created.add((source, target, title, body, draft)));
+    return createdNumber;
+  }
+
   @override
   Future<RerunResult> rerunFailedChecks(String headSha) async {
     await _write(() => reruns.add(headSha));

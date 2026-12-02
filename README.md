@@ -354,6 +354,23 @@ change never needs a second window.*
   right-click menu opens the forge's own new-request page for it, in your
   browser — no token needed, nothing is created until you submit it there.
   Offered for a branch origin has; one not pushed yet asks you to push first.
+- With forge actions on and a token that may write, the same entry opens a
+  form in the app instead: the target branch (the repository's default to
+  start with, or any branch on origin), a title, a description and **Create
+  as draft**. The title starts as the subject of the branch's one commit, or
+  the branch name when it has several; the description starts from the
+  repository's template as the branch has it committed
+  (`pull_request_template.md` in `.github`, the top level or `docs` on
+  GitHub; `.gitlab/merge_request_templates/Default.md` on GitLab), else the
+  one commit's body. A branch origin does not have yet is pushed there first
+  (**Push and create**) and set to track it; one with commits origin lacks
+  offers **Push N new commits first**, ticked. Nothing is ever force-pushed.
+  On GitLab a draft is marked with `Draft:` in the title. **Open in browser**
+  is still one click away, and the forge's page opens as before when forge
+  actions are off or the token can only read. Once created, the toast's
+  **Review** opens the request in the branch review. A refusal — a request
+  for that branch already exists, say — keeps the form open with what you
+  wrote.
 - Right-click a pull/merge request row → **Check out locally as pr/12**
   (**mr/12** on GitLab) fetches the request's head from origin — forks'
   requests included — into that branch and switches to it; the same entry
@@ -477,10 +494,10 @@ change never needs a second window.*
   notification brings up that repository's tab and, for a request, opens it
   in the review.
 - Nothing is written to the forge unless you turn on forge actions, and
-  then only what you click: comments, replies, reviews, merging, closing or
-  reopening a request, and re-running failed CI. No pull request is created
-  from the app. Otherwise the only writes are local — the branch a checkout
-  creates — and your token in the credential helper.
+  then only what you click: creating a request, comments, replies, reviews,
+  merging, closing or reopening a request, and re-running failed CI.
+  Otherwise the only writes are local — the branch a checkout creates, a
+  push you asked for — and your token in the credential helper.
 
 ### Merge tool
 
@@ -905,8 +922,9 @@ Mergelio has no accounts and phones home to nothing by default.
   is polled while they are off, which is the default.
 - **Forge actions are opt-in.** Until you turn them on, Mergelio only reads
   from GitHub and GitLab. With them on, it writes only what you send by
-  clicking — a comment, a reply, a review, a merge, closing or reopening a
-  request, re-running failed CI — under your token's account, and
+  clicking — a new request, a comment, a reply, a review, a merge, closing
+  or reopening a request, re-running failed CI — under your token's
+  account, and
   asks the forge once per repository what that token is allowed to do.
 - Credentials are handled by your existing git credential helper and
   `ssh-agent`; Mergelio does not store passwords or tokens itself. The one

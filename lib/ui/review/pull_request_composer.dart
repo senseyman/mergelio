@@ -90,6 +90,56 @@ Future<bool> runForgeWrite<T>(
       ? reread(container)
       : container.invalidate(pullRequestConversationProvider(key));
   final toast = container.read(toastProvider.notifier);
+  return runRepoForgeWrite<T>(
+    container,
+    l: l,
+    repoPath: key.repoPath,
+    server: server,
+    write: write,
+    maybeSent: readAgain,
+    handle: (e) {
+      if (e is! ForgeApprovedCommentFailed) return false;
+      toast.show(
+        l.fwApprovedDone,
+        description: l.fwApprovedCommentFailed(
+          forgeWriteMessage(e.cause, l, server),
+        ),
+        kind: ToastKind.error,
+      );
+      // The approval landed and should show; the text stays to send again
+      // as a comment.
+      container.invalidate(pullRequestConversationProvider(key));
+      return true;
+    },
+    succeeded: (result) {
+      toast.show(done(result), kind: ToastKind.success);
+      readAgain();
+    },
+  );
+}
+
+/// Sends one write to the forge of [repoPath] through [container], and tells
+/// the person when it fails. True when the forge took it; [succeeded] then
+/// runs with what the write returned, and says so itself.
+///
+/// Checks that writes are on and the token may write before anything goes
+/// out. When no answer came, so the write may have landed, [maybeSent] runs
+/// to show whether it did, and [maybeSentText] says so in place of the
+/// usual words about a conversation. [handle] sees a forge failure first and returns
+/// true when it has told the person itself. On a refusal of the token the
+/// write access is asked about again.
+Future<bool> runRepoForgeWrite<T>(
+  ProviderContainer container, {
+  required AppLocalizations l,
+  required String repoPath,
+  required ForgeServer server,
+  required Future<T> Function(ForgeActions actions) write,
+  required void Function(T result) succeeded,
+  void Function()? maybeSent,
+  String? maybeSentText,
+  bool Function(ForgeError error)? handle,
+}) async {
+  final toast = container.read(toastProvider.notifier);
   void failed([String? why]) => toast.show(
     l.fwFailed(forgeServerDisplayName(server)),
     description: why,
@@ -102,7 +152,7 @@ Future<bool> runForgeWrite<T>(
     // known to be read-only.
     final enabled = container.read(settingsProvider).forgeWritesEnabled;
     final access = enabled
-        ? await container.read(forgeWriteAccessProvider(key.repoPath).future)
+        ? await container.read(forgeWriteAccessProvider(repoPath).future)
         : null;
     if (writeBlock(enabled: enabled, access: access) != null) {
       failed(
@@ -110,37 +160,24 @@ Future<bool> runForgeWrite<T>(
       );
       return false;
     }
-    final actions = await container.read(
-      forgeActionsProvider(key.repoPath).future,
-    );
+    final actions = await container.read(forgeActionsProvider(repoPath).future);
     if (actions == null) throw const ForgeNotVisible();
     result = await write(actions);
-  } on ForgeApprovedCommentFailed catch (e) {
-    toast.show(
-      l.fwApprovedDone,
-      description: l.fwApprovedCommentFailed(
-        forgeWriteMessage(e.cause, l, server),
-      ),
-      kind: ToastKind.error,
-    );
-    // The approval landed and should show; the text stays to send again as
-    // a comment.
-    container.invalidate(pullRequestConversationProvider(key));
-    return false;
   } on ForgeError catch (e) {
+    if (handle?.call(e) ?? false) return false;
     toast.show(
       l.fwFailed(forgeServerDisplayName(server)),
       // With no answer the write may still have landed; sending it again
       // blind would post it twice.
       description: e is ForgeOffline
-          ? l.fwMaybeSent
+          ? maybeSentText ?? l.fwMaybeSent
           : forgeWriteMessage(e, l, server),
       kind: ToastKind.error,
     );
     // Shows whether it landed, so the person can tell before resending.
-    if (e is ForgeOffline) readAgain();
+    if (e is ForgeOffline) maybeSent?.call();
     if (e is ForgeForbidden || e is ForgeUnauthenticated) {
-      container.invalidate(forgeWriteAccessProvider(key.repoPath));
+      container.invalidate(forgeWriteAccessProvider(repoPath));
     }
     return false;
   }
@@ -151,8 +188,7 @@ Future<bool> runForgeWrite<T>(
     failed();
     return false;
   }
-  toast.show(done(result), kind: ToastKind.success);
-  readAgain();
+  succeeded(result);
   return true;
 }
 

@@ -769,6 +769,34 @@ class RepoActions {
     return pushed;
   }
 
+  /// Pushes the local branch [local] to origin as [remoteName], checked out
+  /// or not, never forced. [setUpstream] makes it track what it was pushed
+  /// to. True when the push went through.
+  Future<bool> pushBranch(
+    String local, {
+    required String remoteName,
+    required bool setUpstream,
+  }) async {
+    var pushed = false;
+    await _network(
+      _l.actPushBranch(local),
+      (cancel) => _writer.pushBranch(
+        local,
+        remote: 'origin',
+        remoteName: remoteName,
+        setUpstream: setUpstream,
+        cancel: cancel,
+      ),
+      writesWorkingTree: false,
+      notifyWhenLong: true,
+      onSuccess: () {
+        pushed = true;
+        _ref.read(forgeRefreshProvider).refreshAfterGitOp(path);
+      },
+    );
+    return pushed;
+  }
+
   /// True (and toasts) when a fetch-lane operation is running, so a second
   /// one must not start beside it.
   bool get _blockedByFetchOp {

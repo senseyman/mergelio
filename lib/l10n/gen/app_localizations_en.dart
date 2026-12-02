@@ -6398,7 +6398,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pfForgeWritesBody =>
-      'Lets Mergelio comment, reply, submit reviews, merge, close or reopen pull and merge requests, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.';
+      'Lets Mergelio create pull and merge requests, comment, reply, submit reviews, merge, close or reopen them, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.';
 
   @override
   String get fwMaybeSent =>
@@ -6599,5 +6599,74 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String rcWhyTwoDot(String mode) {
     return 'Line comments are written in the “$mode” view — the one that shows the request\'s own diff.';
+  }
+
+  @override
+  String get cprTitlePr => 'Create pull request';
+
+  @override
+  String get cprTitleMr => 'Create merge request';
+
+  @override
+  String get cprTitleLabel => 'Title';
+
+  @override
+  String get cprDescriptionLabel => 'Description';
+
+  @override
+  String get cprTargetHint => 'Target branch';
+
+  @override
+  String get cprDraft => 'Create as draft';
+
+  @override
+  String cprPublishNote(String branch) {
+    return '$branch is not on origin yet. It will be pushed there first, and set to track it.';
+  }
+
+  @override
+  String cprPushAhead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Push $count new commits first',
+      one: 'Push 1 new commit first',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cprCreate => 'Create';
+
+  @override
+  String get cprPushAndCreate => 'Push and create';
+
+  @override
+  String get cprOpenInBrowser => 'Open in browser';
+
+  @override
+  String cprCreatedPr(int number) {
+    return 'Pull request #$number created';
+  }
+
+  @override
+  String cprCreatedMr(int number) {
+    return 'Merge request !$number created';
+  }
+
+  @override
+  String get cprOpenReview => 'Review';
+
+  @override
+  String get cprMaybeCreatedPr =>
+      'No answer in time — it may have been created anyway. Check the pull requests before creating it again.';
+
+  @override
+  String get cprMaybeCreatedMr =>
+      'No answer in time — it may have been created anyway. Check the merge requests before creating it again.';
+
+  @override
+  String actPushBranch(String branch) {
+    return 'Push $branch';
   }
 }
