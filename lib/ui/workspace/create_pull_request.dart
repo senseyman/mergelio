@@ -8,10 +8,8 @@ import '../../l10n/gen/app_localizations.dart';
 import '../../state/create_pull_request.dart';
 import '../../state/feedback.dart';
 import '../../state/forge.dart';
-import '../../state/forge_actions.dart';
 import '../../state/open_review.dart';
 import '../../state/review.dart';
-import '../../state/settings_controller.dart';
 import '../common/dialogs.dart';
 import '../common/forge_writes.dart';
 import 'forge_presentation.dart';
@@ -73,9 +71,9 @@ Future<void> startPullRequest(
   );
   if (source == null) return askToPush();
   final counted = await _countAhead(container, repoPath, source);
-  final access = await _mayCreateInApp(container, repoPath);
-  if (access is! _InAppYes) {
-    if (access is _InAppUnknown) {
+  final access = await mayWriteInApp(container, repoPath);
+  if (access is! InAppYes) {
+    if (access is InAppUnknown) {
       toasts.show(
         l.cprAccessUnknown(forgeServerDisplayName(host.server)),
         kind: ToastKind.error,
@@ -92,7 +90,7 @@ Future<void> startPullRequest(
     // Says why the browser opened instead of the form, and what would
     // bring the form — only when it did open; a failure to open is the
     // one thing to report then.
-    if (opened && access is _InAppNo) {
+    if (opened && access is InAppNo) {
       toasts.show(
         l.cprOpenedInBrowser,
         description: _browserHint(l, host, access),
@@ -161,31 +159,9 @@ Future<NewRequestSource> _countAhead(
   }
 }
 
-/// Whether a request can be created in the app here.
-sealed class _InApp {
-  const _InApp();
-}
-
-class _InAppYes extends _InApp {
-  const _InAppYes();
-}
-
-/// Writing is blocked, for [block]; [scope] is the one a read-only token
-/// lacks.
-class _InAppNo extends _InApp {
-  final WriteBlock block;
-  final String? scope;
-  const _InAppNo(this.block, [this.scope]);
-}
-
-/// The forge could not be asked.
-class _InAppUnknown extends _InApp {
-  const _InAppUnknown();
-}
-
 /// What would bring the in-app form instead of the browser, worded for the
 /// reason it did not open.
-String _browserHint(AppLocalizations l, ForgeHost host, _InAppNo why) {
+String _browserHint(AppLocalizations l, ForgeHost host, InAppNo why) {
   final gitlab = host.kind == ForgeKind.gitlab;
   final forge = forgeServerDisplayName(host.server);
   return switch (why.block) {
@@ -200,30 +176,6 @@ String _browserHint(AppLocalizations l, ForgeHost host, _InAppNo why) {
     WriteBlock.off ||
     WriteBlock.noForge => gitlab ? l.cprHintOffMr : l.cprHintOffPr,
   };
-}
-
-/// Whether forge actions are on and the token may write here. Asks the
-/// forge only when they are on. An answer that does not come is unknown,
-/// not no: the person is told, rather than sent to the browser silently.
-Future<_InApp> _mayCreateInApp(
-  ProviderContainer container,
-  String repoPath,
-) async {
-  final enabled = container.read(settingsProvider).forgeWritesEnabled;
-  if (!enabled) return const _InAppNo(WriteBlock.off);
-  try {
-    final access = await container.read(
-      forgeWriteAccessProvider(repoPath).future,
-    );
-    final block = writeBlock(enabled: enabled, access: access);
-    if (block == null) return const _InAppYes();
-    return _InAppNo(block, access is WriteReadOnly ? access.scope : null);
-  } on Object {
-    // Asked again next time, rather than keeping the failure for the
-    // session.
-    container.invalidate(forgeWriteAccessProvider(repoPath));
-    return const _InAppUnknown();
-  }
 }
 
 /// Opens the forge's new pull request (merge request) page for

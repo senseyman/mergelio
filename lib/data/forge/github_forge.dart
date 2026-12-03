@@ -628,6 +628,79 @@ class GitHubForge implements Forge, ForgeActions {
     );
   }
 
+  @override
+  Future<int> createIssue({required String title, String body = ''}) {
+    checkNewIssue(title);
+    return _createIssue({'title': title, 'body': body});
+  }
+
+  Future<int> _createIssue(Map<String, Object?> json) async {
+    final response = await _http.post(_repoApi('/issues'), json);
+    final created = _decode(response.body);
+    final number = created is Map ? created['number'] : null;
+    if (number is! int || number < 1) {
+      throw const ForgeMalformed('created issue has no number');
+    }
+    return number;
+  }
+
+  @override
+  Future<void> commentOnIssue(int number, String body) {
+    checkWriteNumber(number);
+    checkWriteBody(body);
+    return _http.post(_repoApi('/issues/$number/comments'), {'body': body});
+  }
+
+  @override
+  Future<void> setIssueOpen(int number, {required bool open}) {
+    checkWriteNumber(number);
+    return _http.patch(_repoApi('/issues/$number'), {
+      'state': open ? 'open' : 'closed',
+    });
+  }
+
+  @override
+  Future<List<String>> issueLabels() async {
+    final items = await _readFreshPages(_repoUrl('/labels'), (json) => json);
+    return [
+      for (final item in items)
+        if (item is Map && item['name'] is String) item['name'] as String,
+    ];
+  }
+
+  @override
+  Future<void> editIssueLabels(
+    int number, {
+    required Set<String> add,
+    required Set<String> remove,
+  }) {
+    checkWriteNumber(number);
+    checkLabelEdit(add, remove);
+    return _editIssueLabels(number, add, remove);
+  }
+
+  // GitHub can only add labels in bulk; taking one off names it in the URL
+  // path, where a name such as `..` would address another endpoint. So the
+  // whole set is written — worked out from the labels the issue has right
+  // now, read past the cache, so one put on by someone else a moment ago
+  // stays on.
+  Future<void> _editIssueLabels(
+    int number,
+    Set<String> add,
+    Set<String> remove,
+  ) async {
+    final response = await _http.get(_repoApi('/issues/$number'));
+    // A pull request reads as nothing here, and is not edited as an issue.
+    final detail = parseIssueDetail(_decode(response.body));
+    if (detail == null || detail.issue.number != number) {
+      throw const ForgeMalformed('response did not describe the issue');
+    }
+    final labels = {...detail.issue.labels, ...add}..removeAll(remove);
+    await _http.put(_repoApi('/issues/$number/labels'), {
+      'labels': labels.toList(),
+    });
+  }
+
   /// Every page of a list read fresh, not through the cache — what failed a
   /// moment ago is the whole question — up to [maxPages], following only a
   /// next link on this host. [items] picks the list out of one page's body.

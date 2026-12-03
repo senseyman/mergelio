@@ -87,6 +87,15 @@ Uri issueWebUrl(ForgeHost host, int number) => switch (host.kind) {
   ),
 };
 
+/// Where a person opens a new issue on the web, built from the repository's
+/// own coordinates like [issueWebUrl].
+Uri newIssueWebUrl(ForgeHost host) => switch (host.kind) {
+  ForgeKind.github => host.server.web('/${host.owner}/${host.repo}/issues/new'),
+  ForgeKind.gitlab => host.server.web(
+    '/${host.owner}/${host.repo}/-/issues/new',
+  ),
+};
+
 /// The name [upstream] carries on `origin`, or null when it tracks nothing
 /// there.
 ///

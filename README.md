@@ -347,9 +347,19 @@ change never needs a second window.*
   graph: its number, title, open/closed state, author, age and labels, and
   the description rendered as Markdown. One request per issue opened, and a
   refresh control to read it again. Opening a review puts an open issue away,
-  and the other way round. Read-only. The issue's comments are listed under
-  the description, oldest first, and the refresh control reads them again too
+  and the other way round. The issue's comments are listed under the
+  description, oldest first, and the refresh control reads them again too
   (one more request).
+- With forge actions on (below) and a token that may write, the issue view
+  also offers **Close issue** / **Reopen issue**, **Labels…** and a comment
+  box. **Labels…** reads the repository's labels (one request, more for a
+  long list) and ticks the ones the issue carries; saving sends only what you
+  ticked or unticked, so a label someone else added meanwhile stays on. New
+  labels are made on the forge — Mergelio only picks from existing ones. The
+  **+** on the Issues header opens a **New issue** form (title and
+  description); with forge actions off or a read-only token it opens the
+  forge's own new-issue page instead and says what would bring the form.
+  Assignees and milestones are not edited here.
 - **Create pull request…** (**Create merge request…** on GitLab) on a branch's
   right-click menu opens the forge's own new-request page for it, in your
   browser — no token needed, nothing is created until you submit it there.
@@ -500,8 +510,9 @@ change never needs a second window.*
   notification brings up that repository's tab and, for a request, opens it
   in the review.
 - Nothing is written to the forge unless you turn on forge actions, and
-  then only what you click: creating a request, comments, replies, reviews,
-  merging, closing or reopening a request, and re-running failed CI.
+  then only what you click: creating a request or an issue, comments,
+  replies, reviews, merging, closing or reopening a request or an issue,
+  editing an issue's labels, and re-running failed CI.
   Otherwise the only writes are local — the branch a checkout creates, a
   push you asked for — and your token in the credential helper.
 
@@ -928,8 +939,9 @@ Mergelio has no accounts and phones home to nothing by default.
   is polled while they are off, which is the default.
 - **Forge actions are opt-in.** Until you turn them on, Mergelio only reads
   from GitHub and GitLab. With them on, it writes only what you send by
-  clicking — a new request, a comment, a reply, a review, a merge, closing
-  or reopening a request, re-running failed CI — under your token's
+  clicking — a new request or issue, a comment, a reply, a review, a merge,
+  closing or reopening a request or issue, an issue's labels, re-running
+  failed CI — under your token's
   account, and
   asks the forge once per repository what that token is allowed to do.
 - Credentials are handled by your existing git credential helper and

@@ -63,6 +63,54 @@ String? _blockedText(
   };
 }
 
+/// Whether something can be written to the forge from a form in the app,
+/// rather than on the forge's own page in the browser.
+sealed class InAppWrite {
+  const InAppWrite();
+}
+
+class InAppYes extends InAppWrite {
+  const InAppYes();
+}
+
+/// Writing is blocked, for [block]; [scope] is the one a read-only token
+/// lacks.
+class InAppNo extends InAppWrite {
+  final WriteBlock block;
+  final String? scope;
+  const InAppNo(this.block, [this.scope]);
+}
+
+/// The forge could not be asked.
+class InAppUnknown extends InAppWrite {
+  const InAppUnknown();
+}
+
+/// Whether forge actions are on and the token may write on [repoPath]. Asks
+/// the forge only when they are on. An answer that does not come is
+/// unknown, not no: the caller tells the person, rather than sending them
+/// to the browser silently.
+Future<InAppWrite> mayWriteInApp(
+  ProviderContainer container,
+  String repoPath,
+) async {
+  final enabled = container.read(settingsProvider).forgeWritesEnabled;
+  if (!enabled) return const InAppNo(WriteBlock.off);
+  try {
+    final access = await container.read(
+      forgeWriteAccessProvider(repoPath).future,
+    );
+    final block = writeBlock(enabled: enabled, access: access);
+    if (block == null) return const InAppYes();
+    return InAppNo(block, access is WriteReadOnly ? access.scope : null);
+  } on Object {
+    // Asked again next time, rather than keeping the failure for the
+    // session.
+    container.invalidate(forgeWriteAccessProvider(repoPath));
+    return const InAppUnknown();
+  }
+}
+
 /// Sends one write to the forge of [repoPath] through [container], and tells
 /// the person when it fails. True when the forge took it; [succeeded] then
 /// runs with what the write returned, and says so itself.

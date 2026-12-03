@@ -6398,7 +6398,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pfForgeWritesBody =>
-      'Lets Mergelio create pull and merge requests, comment, reply, submit reviews, merge, close or reopen them, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.';
+      'Lets Mergelio create pull and merge requests, comment, reply, submit reviews, merge, close or reopen them, re-run failed CI, and create, comment on, close, reopen and label issues with your token, each only when you click it. Off: Mergelio only reads from forges.';
 
   @override
   String get fwMaybeSent =>
@@ -6721,4 +6721,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String cprHintReadOnlyMr(String scope) {
     return 'This token can only read. Creating merge requests in Mergelio needs the “$scope” scope.';
   }
+
+  @override
+  String get ixClose => 'Close issue';
+
+  @override
+  String get ixReopen => 'Reopen issue';
+
+  @override
+  String get ixClosedDone => 'Issue closed';
+
+  @override
+  String get ixReopenedDone => 'Issue reopened';
+
+  @override
+  String get ixLabels => 'Labels…';
+
+  @override
+  String ixLabelsTitle(int number) {
+    return 'Labels on #$number';
+  }
+
+  @override
+  String get ixLabelsNone =>
+      'This repository has no labels yet. Labels are created on the forge.';
+
+  @override
+  String get ixLabelsSave => 'Save';
+
+  @override
+  String get ixLabelsDone => 'Labels updated';
+
+  @override
+  String get ixNew => 'New issue';
+
+  @override
+  String get ixNewTitle => 'New issue';
+
+  @override
+  String ixCreated(int number) {
+    return 'Issue #$number created';
+  }
+
+  @override
+  String get ixOpenIssue => 'Open';
+
+  @override
+  String get ixMaybeCreated =>
+      'No answer in time — it may have been created anyway. Check the issues before creating it again.';
+
+  @override
+  String ixAccessUnknown(String forge) {
+    return 'Could not check what the $forge token may do, so the new issue page opened instead';
+  }
+
+  @override
+  String get ixHintOff =>
+      'To create issues in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.';
+
+  @override
+  String ixHintNoToken(String forge) {
+    return 'To create issues in Mergelio, add a $forge token in Preferences → Credentials.';
+  }
+
+  @override
+  String ixHintReadOnly(String scope) {
+    return 'This token can only read. Creating issues in Mergelio needs the “$scope” scope.';
+  }
+
+  @override
+  String get forgeCouldNotOpenNewIssue =>
+      'Could not open the new issue page in your browser';
 }

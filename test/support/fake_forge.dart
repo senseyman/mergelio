@@ -193,6 +193,7 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
   FakeWritableForge({
     required super.host,
     super.conversations,
+    super.issueDetails,
     this.access = const WriteAllowed(confirmed: true),
     Set<ReviewDecision>? decisions,
   }) : reviewDecisions =
@@ -280,6 +281,54 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
     await _write(() => reruns.add(headSha));
     return rerunResult;
   }
+
+  /// Each issue opened: title, body.
+  final List<(String, String)> createdIssues = [];
+
+  /// The number [createIssue] hands back.
+  int createdIssueNumber = 21;
+
+  final List<(int, String)> issueComments = [];
+  final List<(int, bool)> issueOpenChanges = [];
+
+  /// Each label edit: number, added, removed.
+  final List<(int, Set<String>, Set<String>)> labelEdits = [];
+
+  /// What [issueLabels] answers. Not final, so a test can change it.
+  List<String> repoLabels = const ['bug', 'docs', 'enhancement'];
+  int issueLabelsCalls = 0;
+
+  /// Armed to make reading the labels fail.
+  Object? labelsError;
+
+  @override
+  Future<int> createIssue({required String title, String body = ''}) async {
+    await _write(() => createdIssues.add((title, body)));
+    return createdIssueNumber;
+  }
+
+  @override
+  Future<void> commentOnIssue(int number, String body) =>
+      _write(() => issueComments.add((number, body)));
+
+  @override
+  Future<void> setIssueOpen(int number, {required bool open}) =>
+      _write(() => issueOpenChanges.add((number, open)));
+
+  @override
+  Future<List<String>> issueLabels() async {
+    issueLabelsCalls++;
+    final error = labelsError;
+    if (error != null) throw error;
+    return repoLabels;
+  }
+
+  @override
+  Future<void> editIssueLabels(
+    int number, {
+    required Set<String> add,
+    required Set<String> remove,
+  }) => _write(() => labelEdits.add((number, add, remove)));
 
   /// Armed to make the next access checks fail.
   ForgeError? accessError;
