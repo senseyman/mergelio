@@ -551,6 +551,34 @@ class GitWriter {
     await _net(args, 'git push', cancel: cancel);
   }
 
+  /// Pushes the local branch [local] to [remote] as [remoteName], whether or
+  /// not it is checked out. Never forced: a remote branch that moved on is
+  /// left for the person to reconcile. [setUpstream] makes [local] track
+  /// what it was pushed to.
+  Future<void> pushBranch(
+    String local, {
+    required String remote,
+    required String remoteName,
+    required bool setUpstream,
+    GitCancel? cancel,
+  }) {
+    for (final name in [local, remote, remoteName]) {
+      if (name.isEmpty || name.startsWith('-')) {
+        throw ArgumentError.value(name, 'name', 'not a branch or remote');
+      }
+    }
+    return _net(
+      [
+        'push',
+        if (setUpstream) '--set-upstream',
+        remote,
+        'refs/heads/$local:refs/heads/$remoteName',
+      ],
+      'git push',
+      cancel: cancel,
+    );
+  }
+
   /// The current branch name, for a push that has to spell out its refspec.
   /// Detached HEAD has no branch to name, so it cannot be pushed this way.
   Future<String> _branchToPush() async {

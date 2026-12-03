@@ -6398,7 +6398,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pfForgeWritesBody =>
-      'Lets Mergelio comment, reply, submit reviews, merge, close or reopen pull and merge requests, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.';
+      'Lets Mergelio create pull and merge requests, comment, reply, submit reviews, merge, close or reopen them, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.';
 
   @override
   String get fwMaybeSent =>
@@ -6599,5 +6599,126 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String rcWhyTwoDot(String mode) {
     return 'Line comments are written in the “$mode” view — the one that shows the request\'s own diff.';
+  }
+
+  @override
+  String get cprTitlePr => 'Create pull request';
+
+  @override
+  String get cprTitleMr => 'Create merge request';
+
+  @override
+  String get cprTitleLabel => 'Title';
+
+  @override
+  String get cprDescriptionLabel => 'Description';
+
+  @override
+  String get cprTargetHint => 'Target branch';
+
+  @override
+  String get cprDraft => 'Create as draft';
+
+  @override
+  String cprPublishNote(String branch) {
+    return '$branch is not on origin yet. It will be pushed there first, and set to track it.';
+  }
+
+  @override
+  String cprPushAhead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Push $count new commits first',
+      one: 'Push 1 new commit first',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cprCreate => 'Create';
+
+  @override
+  String get cprPushAndCreate => 'Push and create';
+
+  @override
+  String get cprOpenInBrowser => 'Open in browser';
+
+  @override
+  String cprCreatedPr(int number) {
+    return 'Pull request #$number created';
+  }
+
+  @override
+  String cprCreatedMr(int number) {
+    return 'Merge request !$number created';
+  }
+
+  @override
+  String get cprOpenReview => 'Review';
+
+  @override
+  String get cprMaybeCreatedPr =>
+      'No answer in time — it may have been created anyway. Check the pull requests before creating it again.';
+
+  @override
+  String get cprMaybeCreatedMr =>
+      'No answer in time — it may have been created anyway. Check the merge requests before creating it again.';
+
+  @override
+  String actPushBranch(String branch) {
+    return 'Push $branch';
+  }
+
+  @override
+  String cprOriginLacks(int count, String branch) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Origin does not have $count commits of $branch yet — the request page shows only what origin has',
+      one:
+          'Origin does not have 1 commit of $branch yet — the request page shows only what origin has',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cprPush => 'Push';
+
+  @override
+  String cprAccessUnknown(String forge) {
+    return 'Could not check what the $forge token may do, so the request page opened instead';
+  }
+
+  @override
+  String get cprOpenedInBrowser => 'Opened in your browser';
+
+  @override
+  String get cprHintOffPr =>
+      'To create pull requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.';
+
+  @override
+  String get cprHintOffMr =>
+      'To create merge requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.';
+
+  @override
+  String cprHintNoTokenPr(String forge) {
+    return 'To create pull requests in Mergelio, add a $forge token in Preferences → Credentials.';
+  }
+
+  @override
+  String cprHintNoTokenMr(String forge) {
+    return 'To create merge requests in Mergelio, add a $forge token in Preferences → Credentials.';
+  }
+
+  @override
+  String cprHintReadOnlyPr(String scope) {
+    return 'This token can only read. Creating pull requests in Mergelio needs the “$scope” scope.';
+  }
+
+  @override
+  String cprHintReadOnlyMr(String scope) {
+    return 'This token can only read. Creating merge requests in Mergelio needs the “$scope” scope.';
   }
 }

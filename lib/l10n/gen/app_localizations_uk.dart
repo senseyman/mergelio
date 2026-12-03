@@ -6518,7 +6518,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get pfForgeWritesBody =>
-      'Дозволяє Mergelio вашим токеном коментувати, відповідати, надсилати рецензії, зливати, закривати чи знову відкривати pull і merge requests та перезапускати невдалий CI — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
+      'Дозволяє Mergelio вашим токеном створювати pull і merge requests, коментувати, відповідати, надсилати рецензії, зливати, закривати чи знову відкривати їх та перезапускати невдалий CI — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
 
   @override
   String get fwMaybeSent =>
@@ -6727,5 +6727,132 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String rcWhyTwoDot(String mode) {
     return 'Коментарі до рядків пишуть у режимі «$mode» — він показує власний diff запиту.';
+  }
+
+  @override
+  String get cprTitlePr => 'Створити пулреквест';
+
+  @override
+  String get cprTitleMr => 'Створити запит на злиття';
+
+  @override
+  String get cprTitleLabel => 'Заголовок';
+
+  @override
+  String get cprDescriptionLabel => 'Опис';
+
+  @override
+  String get cprTargetHint => 'Цільова гілка';
+
+  @override
+  String get cprDraft => 'Створити як чернетку';
+
+  @override
+  String cprPublishNote(String branch) {
+    return '$branch ще немає в origin. Її спершу буде відправлено туди й налаштовано на відстеження.';
+  }
+
+  @override
+  String cprPushAhead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Спершу відправити $count нового коміту',
+      many: 'Спершу відправити $count нових комітів',
+      few: 'Спершу відправити $count нові коміти',
+      one: 'Спершу відправити 1 новий коміт',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cprCreate => 'Створити';
+
+  @override
+  String get cprPushAndCreate => 'Відправити й створити';
+
+  @override
+  String get cprOpenInBrowser => 'Відкрити в браузері';
+
+  @override
+  String cprCreatedPr(int number) {
+    return 'Пулреквест #$number створено';
+  }
+
+  @override
+  String cprCreatedMr(int number) {
+    return 'Запит на злиття !$number створено';
+  }
+
+  @override
+  String get cprOpenReview => 'Переглянути';
+
+  @override
+  String get cprMaybeCreatedPr =>
+      'Відповіді не дочекалися — можливо, його все одно створено. Перегляньте пулреквести, перш ніж створювати знову.';
+
+  @override
+  String get cprMaybeCreatedMr =>
+      'Відповіді не дочекалися — можливо, його все одно створено. Перегляньте запити на злиття, перш ніж створювати знову.';
+
+  @override
+  String actPushBranch(String branch) {
+    return 'Відправлення $branch';
+  }
+
+  @override
+  String cprOriginLacks(int count, String branch) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'В origin ще немає $count коміту з $branch — сторінка запиту показує лише те, що є в origin',
+      many:
+          'В origin ще немає $count комітів з $branch — сторінка запиту показує лише те, що є в origin',
+      few:
+          'В origin ще немає $count комітів з $branch — сторінка запиту показує лише те, що є в origin',
+      one:
+          'В origin ще немає 1 коміту з $branch — сторінка запиту показує лише те, що є в origin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cprPush => 'Відправити';
+
+  @override
+  String cprAccessUnknown(String forge) {
+    return 'Не вдалося перевірити, що може токен $forge, тож натомість відкрито сторінку запиту';
+  }
+
+  @override
+  String get cprOpenedInBrowser => 'Відкрито в браузері';
+
+  @override
+  String get cprHintOffPr =>
+      'Щоб створювати пулреквести в Mergelio, увімкніть «Дозволити дії на форджі» у Налаштуваннях → Облікові дані.';
+
+  @override
+  String get cprHintOffMr =>
+      'Щоб створювати запити на злиття в Mergelio, увімкніть «Дозволити дії на форджі» у Налаштуваннях → Облікові дані.';
+
+  @override
+  String cprHintNoTokenPr(String forge) {
+    return 'Щоб створювати пулреквести в Mergelio, додайте токен $forge у Налаштуваннях → Облікові дані.';
+  }
+
+  @override
+  String cprHintNoTokenMr(String forge) {
+    return 'Щоб створювати запити на злиття в Mergelio, додайте токен $forge у Налаштуваннях → Облікові дані.';
+  }
+
+  @override
+  String cprHintReadOnlyPr(String scope) {
+    return 'Цей токен може лише читати. Для створення пулреквестів у Mergelio потрібна область «$scope».';
+  }
+
+  @override
+  String cprHintReadOnlyMr(String scope) {
+    return 'Цей токен може лише читати. Для створення запитів на злиття в Mergelio потрібна область «$scope».';
   }
 }

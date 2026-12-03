@@ -160,6 +160,17 @@ abstract class ForgeActions {
   /// Closes request [number], or reopens it when [open].
   Future<void> setPullRequestOpen(int number, {required bool open});
 
+  /// Opens a request to merge the branch [source] into [target], both on
+  /// this repository, and returns the number the forge gave it. A [draft]
+  /// is marked as one, in whatever way this forge records it.
+  Future<int> createPullRequest({
+    required String source,
+    required String target,
+    required String title,
+    String body = '',
+    bool draft = false,
+  });
+
   /// Starts again the CI runs on [headSha] that failed and that this forge
   /// can restart, and says how many were restarted and how many the forge
   /// refused. CI reported by an outside service cannot be restarted here.

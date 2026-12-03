@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_actions.dart';
+import '../../domain/forge/pull_request_proposal.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/models.dart';
@@ -565,6 +566,34 @@ class GitHubForge implements Forge, ForgeActions {
     return _http.patch(_repoApi('/pulls/$number'), {
       'state': open ? 'open' : 'closed',
     });
+  }
+
+  @override
+  Future<int> createPullRequest({
+    required String source,
+    required String target,
+    required String title,
+    String body = '',
+    bool draft = false,
+  }) {
+    checkNewPullRequest(source: source, target: target, title: title);
+    return _createPullRequest({
+      'head': source,
+      'base': target,
+      'title': title,
+      'body': body,
+      'draft': draft,
+    });
+  }
+
+  Future<int> _createPullRequest(Map<String, Object?> json) async {
+    final response = await _http.post(_repoApi('/pulls'), json);
+    final created = _decode(response.body);
+    final number = created is Map ? created['number'] : null;
+    if (number is! int || number < 1) {
+      throw const ForgeMalformed('created pull request has no number');
+    }
+    return number;
   }
 
   /// Conclusions GitHub can re-run the failed jobs of. A cancelled run is

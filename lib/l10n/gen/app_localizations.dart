@@ -10283,7 +10283,7 @@ abstract class AppLocalizations {
   /// No description provided for @pfForgeWritesBody.
   ///
   /// In en, this message translates to:
-  /// **'Lets Mergelio comment, reply, submit reviews, merge, close or reopen pull and merge requests, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.'**
+  /// **'Lets Mergelio create pull and merge requests, comment, reply, submit reviews, merge, close or reopen them, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.'**
   String get pfForgeWritesBody;
 
   /// No description provided for @fwMaybeSent.
@@ -10573,6 +10573,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Line comments are written in the “{mode}” view — the one that shows the request\'s own diff.'**
   String rcWhyTwoDot(String mode);
+
+  /// No description provided for @cprTitlePr.
+  ///
+  /// In en, this message translates to:
+  /// **'Create pull request'**
+  String get cprTitlePr;
+
+  /// No description provided for @cprTitleMr.
+  ///
+  /// In en, this message translates to:
+  /// **'Create merge request'**
+  String get cprTitleMr;
+
+  /// No description provided for @cprTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get cprTitleLabel;
+
+  /// No description provided for @cprDescriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get cprDescriptionLabel;
+
+  /// No description provided for @cprTargetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Target branch'**
+  String get cprTargetHint;
+
+  /// No description provided for @cprDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Create as draft'**
+  String get cprDraft;
+
+  /// No description provided for @cprPublishNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{branch} is not on origin yet. It will be pushed there first, and set to track it.'**
+  String cprPublishNote(String branch);
+
+  /// No description provided for @cprPushAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Push 1 new commit first} other{Push {count} new commits first}}'**
+  String cprPushAhead(int count);
+
+  /// No description provided for @cprCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get cprCreate;
+
+  /// No description provided for @cprPushAndCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Push and create'**
+  String get cprPushAndCreate;
+
+  /// No description provided for @cprOpenInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser'**
+  String get cprOpenInBrowser;
+
+  /// No description provided for @cprCreatedPr.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull request #{number} created'**
+  String cprCreatedPr(int number);
+
+  /// No description provided for @cprCreatedMr.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge request !{number} created'**
+  String cprCreatedMr(int number);
+
+  /// No description provided for @cprOpenReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get cprOpenReview;
+
+  /// No description provided for @cprMaybeCreatedPr.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer in time — it may have been created anyway. Check the pull requests before creating it again.'**
+  String get cprMaybeCreatedPr;
+
+  /// No description provided for @cprMaybeCreatedMr.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer in time — it may have been created anyway. Check the merge requests before creating it again.'**
+  String get cprMaybeCreatedMr;
+
+  /// No description provided for @actPushBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Push {branch}'**
+  String actPushBranch(String branch);
+
+  /// No description provided for @cprOriginLacks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Origin does not have 1 commit of {branch} yet — the request page shows only what origin has} other{Origin does not have {count} commits of {branch} yet — the request page shows only what origin has}}'**
+  String cprOriginLacks(int count, String branch);
+
+  /// No description provided for @cprPush.
+  ///
+  /// In en, this message translates to:
+  /// **'Push'**
+  String get cprPush;
+
+  /// No description provided for @cprAccessUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check what the {forge} token may do, so the request page opened instead'**
+  String cprAccessUnknown(String forge);
+
+  /// No description provided for @cprOpenedInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened in your browser'**
+  String get cprOpenedInBrowser;
+
+  /// No description provided for @cprHintOffPr.
+  ///
+  /// In en, this message translates to:
+  /// **'To create pull requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.'**
+  String get cprHintOffPr;
+
+  /// No description provided for @cprHintOffMr.
+  ///
+  /// In en, this message translates to:
+  /// **'To create merge requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.'**
+  String get cprHintOffMr;
+
+  /// No description provided for @cprHintNoTokenPr.
+  ///
+  /// In en, this message translates to:
+  /// **'To create pull requests in Mergelio, add a {forge} token in Preferences → Credentials.'**
+  String cprHintNoTokenPr(String forge);
+
+  /// No description provided for @cprHintNoTokenMr.
+  ///
+  /// In en, this message translates to:
+  /// **'To create merge requests in Mergelio, add a {forge} token in Preferences → Credentials.'**
+  String cprHintNoTokenMr(String forge);
+
+  /// No description provided for @cprHintReadOnlyPr.
+  ///
+  /// In en, this message translates to:
+  /// **'This token can only read. Creating pull requests in Mergelio needs the “{scope}” scope.'**
+  String cprHintReadOnlyPr(String scope);
+
+  /// No description provided for @cprHintReadOnlyMr.
+  ///
+  /// In en, this message translates to:
+  /// **'This token can only read. Creating merge requests in Mergelio needs the “{scope}” scope.'**
+  String cprHintReadOnlyMr(String scope);
 }
 
 class _AppLocalizationsDelegate

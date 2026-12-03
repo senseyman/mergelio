@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../domain/forge/conversation.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_actions.dart';
+import '../../domain/forge/pull_request_proposal.dart';
 import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_host.dart';
 import '../../domain/forge/models.dart';
@@ -624,6 +625,34 @@ class GitlabForge implements Forge, ForgeActions {
     return _http.put(_projectApi('/merge_requests/$number'), {
       'state_event': open ? 'reopen' : 'close',
     });
+  }
+
+  @override
+  Future<int> createPullRequest({
+    required String source,
+    required String target,
+    required String title,
+    String body = '',
+    bool draft = false,
+  }) {
+    checkNewPullRequest(source: source, target: target, title: title);
+    return _createMergeRequest({
+      'source_branch': source,
+      'target_branch': target,
+      'title': gitlabDraftTitle(title, draft: draft),
+      'description': body,
+    });
+  }
+
+  Future<int> _createMergeRequest(Map<String, Object?> json) async {
+    final response = await _http.post(_projectApi('/merge_requests'), json);
+    final created = _decode(response.body);
+    // The project-scoped number; `id` is global and names nothing here.
+    final iid = created is Map ? created['iid'] : null;
+    if (iid is! int || iid < 1) {
+      throw const ForgeMalformed('created merge request has no number');
+    }
+    return iid;
   }
 
   @override

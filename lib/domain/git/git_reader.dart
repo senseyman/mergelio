@@ -426,6 +426,88 @@ class GitReader {
     return (template: template, commentChar: commentChar);
   }
 
+  /// Files directly inside each of [dirs] in the commit [rev], as paths from
+  /// the repository root; `''` names the top level. Not recursive, and a
+  /// folder the commit lacks contributes nothing.
+  Future<List<String>> filesIn(String rev, List<String> dirs) async {
+    _refuseOption(rev);
+    final nested = [
+      for (final d in dirs)
+        if (d.isNotEmpty) '$d/',
+    ];
+    final runs = await Future.wait([
+      if (dirs.contains('')) _run(['ls-tree', '-z', rev]),
+      if (nested.isNotEmpty) _run(['ls-tree', '-z', rev, '--', ...nested]),
+    ]);
+    final files = <String>[];
+    for (final r in runs) {
+      if (!r.ok) throw GitException('git ls-tree failed', r);
+      for (final entry in r.stdout.split(_rs)) {
+        // "<mode> <type> <object>\t<path>"; folders and submodules are not
+        // files to read.
+        final tab = entry.indexOf('\t');
+        if (tab < 0) continue;
+        final meta = entry.substring(0, tab).split(' ');
+        if (meta.length < 2 || meta[1] != 'blob') continue;
+        files.add(entry.substring(tab + 1));
+      }
+    }
+    return files;
+  }
+
+  /// The content of [path] as the commit [rev] holds it, or null when it is
+  /// not there or is larger than [maxBytes] — a cut text would read as whole.
+  Future<String?> fileAt(
+    String rev,
+    String path, {
+    int maxBytes = 64 * 1024,
+  }) async {
+    _refuseOption(rev);
+    final object = '$rev:$path';
+    final size = await _run(['cat-file', '-s', object]);
+    if (!size.ok) return null;
+    final bytes = int.tryParse(size.out);
+    if (bytes == null || bytes > maxBytes) return null;
+    final r = await _run(['cat-file', 'blob', object]);
+    return r.ok ? r.stdout : null;
+  }
+
+  /// Subjects and bodies of the commits [rev] has and [base] lacks, newest
+  /// first, at most [max]. Empty when either side does not resolve.
+  Future<List<({String subject, String body})>> commitMessages(
+    String base,
+    String rev, {
+    required int max,
+  }) async {
+    _refuseOption(base);
+    _refuseOption(rev);
+    final r = await _run([
+      'log',
+      '-z',
+      '--no-color',
+      '--format=%s%x1f%b',
+      '-n',
+      '$max',
+      '$base..$rev',
+    ]);
+    if (!r.ok) return const [];
+    return [
+      for (final record in r.stdout.split(_rs))
+        if (record.contains('\x1f'))
+          (
+            subject: record.substring(0, record.indexOf('\x1f')).trim(),
+            body: record.substring(record.indexOf('\x1f') + 1).trim(),
+          ),
+    ];
+  }
+
+  /// Refuses a revision git would read as an option.
+  void _refuseOption(String rev) {
+    if (rev.isEmpty || rev.startsWith('-')) {
+      throw ArgumentError.value(rev, 'rev', 'not a revision');
+    }
+  }
+
   Future<List<String>> tags() async {
     final r = await _run(['tag', '--sort=-creatordate']);
     if (!r.ok) throw GitException('git tag failed', r);

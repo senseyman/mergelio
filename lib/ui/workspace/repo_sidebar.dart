@@ -9,7 +9,6 @@ import '../../domain/git/models.dart';
 import '../../domain/path_key.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../state/compare_target.dart';
-import '../../state/feedback.dart';
 import '../../state/forge.dart';
 import '../../state/review.dart';
 import '../../state/graph_selection.dart';
@@ -32,6 +31,7 @@ import 'branch_filter_field.dart';
 import 'branch_switch.dart';
 import 'branch_tree.dart';
 import 'forge_issue_section.dart';
+import 'create_pull_request.dart';
 import 'forge_presentation.dart';
 import 'forge_section.dart';
 import 'graph_ref_menu.dart';
@@ -627,20 +627,27 @@ class _BranchRow extends ConsumerWidget {
           );
         }, enabled: !branch.current && currentBranch != null),
         if (ref.read(forgeHostProvider(path)).valueOrNull case final host?)
-          item(
-            _createRequestLabel(l, host.kind),
-            () => _openNewPullRequest(
-              ref,
-              l,
-              host,
-              branchName: branch.name,
-              sourceBranch: pushedSourceBranch(
-                branch,
+          item(_createRequestLabel(l, host.kind), () {
+            final remoteBranches =
                 ref.read(repoDataProvider(path)).valueOrNull?.remoteBranches ??
-                    const [],
-              ),
-            ),
-          ),
+                const <RemoteBranch>[];
+            final source = proposalSource(branch, remoteBranches);
+            startPullRequest(
+              context,
+              repoPath: path,
+              host: host,
+              branchLabel: branch.name,
+              source: source == null
+                  ? null
+                  : NewRequestSource(
+                      name: source.name,
+                      push: source.push,
+                      localBranch: branch.name,
+                      ahead: branch.ahead,
+                    ),
+              targets: _originBranchNames(remoteBranches),
+            );
+          }),
         ...graphRefMenuItems(
           context: context,
           ref: ref,
@@ -1039,43 +1046,11 @@ class _RemoteBranchRow extends ConsumerWidget {
 String _createRequestLabel(AppLocalizations l, ForgeKind kind) =>
     kind == ForgeKind.gitlab ? l.forgeCreateMr : l.forgeCreatePr;
 
-/// Opens the forge's new pull request (merge request) page for
-/// [sourceBranch].
-///
-/// A null [sourceBranch] means the branch has nothing on origin to propose,
-/// so the person is told to push it rather than shown a compare page for a
-/// branch the forge does not have. The URL is built from the locally
-/// resolved [host] and a git branch name, never from anything a forge sent.
-Future<void> _openNewPullRequest(
-  WidgetRef ref,
-  AppLocalizations l,
-  ForgeHost host, {
-  required String branchName,
-  required String? sourceBranch,
-}) async {
-  final gitlab = host.kind == ForgeKind.gitlab;
-  final toasts = ref.read(toastProvider.notifier);
-  final url = sourceBranch == null
-      ? null
-      : newPullRequestWebUrl(host, sourceBranch);
-  if (url == null) {
-    toasts.show(
-      gitlab
-          ? l.forgePushBeforeMr(branchName)
-          : l.forgePushBeforePr(branchName),
-    );
-    return;
-  }
-  final opened = await ref.read(forgeLaunchUrlProvider)(url);
-  // False means nothing handled the request — no browser configured, for
-  // instance — and the click would otherwise look like it did nothing.
-  if (!opened) {
-    toasts.show(
-      gitlab ? l.forgeCouldNotOpenNewMr : l.forgeCouldNotOpenNewPr,
-      kind: ToastKind.error,
-    );
-  }
-}
+/// Origin's branches by name, as targets a new request can go to.
+List<String> _originBranchNames(List<RemoteBranch> remoteBranches) => [
+  for (final rb in remoteBranches)
+    if (rb.remote == 'origin' && rb.branch != 'HEAD') rb.branch,
+];
 
 Future<void> _remoteBranchMenu(
   BuildContext context,
@@ -1149,12 +1124,19 @@ Future<void> _remoteBranchMenu(
           if (ref.read(forgeHostProvider(path)).valueOrNull case final host?)
             PopupMenuItem(
               height: 34,
-              onTap: () => _openNewPullRequest(
-                ref,
-                l,
-                host,
-                branchName: rb.name,
-                sourceBranch: rb.branch,
+              onTap: () => startPullRequest(
+                context,
+                repoPath: path,
+                host: host,
+                branchLabel: rb.name,
+                source: NewRequestSource(name: rb.branch, push: PushFirst.none),
+                targets: _originBranchNames(
+                  ref
+                          .read(repoDataProvider(path))
+                          .valueOrNull
+                          ?.remoteBranches ??
+                      const [],
+                ),
               ),
               child: Text(
                 _createRequestLabel(l, host.kind),
