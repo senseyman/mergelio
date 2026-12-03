@@ -312,14 +312,24 @@ class IssueComposer extends ConsumerStatefulWidget {
   ConsumerState<IssueComposer> createState() => _IssueComposerState();
 }
 
-class _IssueComposerState extends ConsumerState<IssueComposer> {
+class _IssueComposerState extends ConsumerState<IssueComposer>
+    with AutomaticKeepAliveClientMixin {
   final _text = TextEditingController();
   bool _busy = false;
+
+  // The composer sits at the end of a lazily built list. Scrolled out of
+  // view it would be thrown away, and a draft with it; a focused field keeps
+  // itself alive, an unfocused one does not.
+  @override
+  bool get wantKeepAlive => _busy || _text.text.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
-    _text.addListener(() => setState(() {}));
+    _text.addListener(() {
+      setState(() {});
+      updateKeepAlive();
+    });
   }
 
   @override
@@ -333,6 +343,7 @@ class _IssueComposerState extends ConsumerState<IssueComposer> {
     final target = widget.target;
     final body = _text.text;
     setState(() => _busy = true);
+    updateKeepAlive();
     var ok = false;
     try {
       ok = await runIssueWrite<void>(
@@ -344,13 +355,17 @@ class _IssueComposerState extends ConsumerState<IssueComposer> {
         write: (a) => a.commentOnIssue(target.number, body),
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        updateKeepAlive();
+      }
     }
     if (ok && mounted) _text.clear();
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final t = context.tokens;
     final l = AppLocalizations.of(context);
     final blocked = forgeWriteBlockedText(

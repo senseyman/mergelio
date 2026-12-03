@@ -30,7 +30,7 @@ Future<void> startIssue(
     if (!context.mounted) return;
     await showAppModal<void>(
       context: context,
-      title: l.ixNewTitle,
+      title: l.ixNew,
       icon: Icons.add_circle_outline,
       width: 620,
       body: CreateIssueDialog(repoPath: repoPath, host: host),

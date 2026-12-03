@@ -10796,12 +10796,6 @@ abstract class AppLocalizations {
   /// **'New issue'**
   String get ixNew;
 
-  /// No description provided for @ixNewTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'New issue'**
-  String get ixNewTitle;
-
   /// No description provided for @ixCreated.
   ///
   /// In en, this message translates to:

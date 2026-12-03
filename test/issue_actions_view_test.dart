@@ -176,6 +176,67 @@ void main() {
       await _drainToasts(tester);
     });
 
+    testWidgets('text written for one issue does not follow to the next', (
+      tester,
+    ) async {
+      final forge = _forge();
+      forge.issueDetails[5] = IssueDetail(
+        issue: const Issue(
+          number: 5,
+          title: 'Other',
+          state: IssueState.open,
+          author: ForgeUser(login: 'bo'),
+        ),
+      );
+      forge.conversations[5] = const Conversation();
+      final c = await _pump(tester, forge: forge);
+
+      await tester.enterText(_field, 'Meant for #3');
+      await tester.pump();
+      c.read(issueTargetProvider.notifier).state = (
+        repoPath: '/repo',
+        number: 5,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Other'), findsOneWidget);
+      expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+    });
+
+    testWidgets('text survives scrolling the composer out of view', (
+      tester,
+    ) async {
+      final long = IssueDetail(
+        issue: const Issue(
+          number: 3,
+          title: 'Crash on open',
+          state: IssueState.open,
+          author: ForgeUser(login: 'ann'),
+        ),
+        body: List.filled(80, 'A line of the description.').join('\n\n'),
+      );
+      final forge = _forge(detail: long);
+      await _pump(tester, forge: forge);
+      tester.view.physicalSize = const Size(1200, 500);
+      await tester.pumpAndSettle();
+
+      final outer = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(_field, 400, scrollable: outer);
+      await tester.enterText(_field, 'Half a thought');
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.drag(find.byType(ListView).first, const Offset(0, 20000));
+      await tester.pumpAndSettle();
+      expect(_field, findsNothing);
+      await tester.scrollUntilVisible(_field, 400, scrollable: outer);
+
+      expect(
+        tester.widget<TextField>(_field).controller!.text,
+        'Half a thought',
+      );
+    });
+
     testWidgets('a failure keeps the text', (tester) async {
       final forge = _forge()..writeError = const ForgeRejected(422, 'locked');
       final c = await _pump(tester, forge: forge);

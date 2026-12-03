@@ -3436,7 +3436,6 @@
   "ixLabelsSave": "Save",
   "ixLabelsDone": "Labels updated",
   "ixNew": "New issue",
-  "ixNewTitle": "New issue",
   "ixCreated": "Issue #{number} created",
   "@ixCreated": {"placeholders": {"number": {"type": "int"}}},
   "ixOpenIssue": "Open",

@@ -6890,9 +6890,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get ixNew => 'Новий тікет';
 
   @override
-  String get ixNewTitle => 'Новий тікет';
-
-  @override
   String ixCreated(int number) {
     return 'Тікет #$number створено';
   }

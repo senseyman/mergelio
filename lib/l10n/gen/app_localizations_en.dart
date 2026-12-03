@@ -6756,9 +6756,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ixNew => 'New issue';
 
   @override
-  String get ixNewTitle => 'New issue';
-
-  @override
   String ixCreated(int number) {
     return 'Issue #$number created';
   }
