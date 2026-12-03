@@ -359,15 +359,19 @@ change never needs a second window.*
   start with, or any branch on origin), a title, a description and **Create
   as draft**. The title starts as the subject of the branch's one commit, or
   the branch name when it has several; the description starts from the
-  repository's template as the branch has it committed
-  (`pull_request_template.md` in `.github`, the top level or `docs` on
-  GitHub; `.gitlab/merge_request_templates/Default.md` on GitLab), else the
-  one commit's body. A branch origin does not have yet is pushed there first
-  (**Push and create**) and set to track it; one with commits origin lacks
-  offers **Push N new commits first**, ticked. Nothing is ever force-pushed.
-  On GitLab a draft is marked with `Draft:` in the title. **Open in browser**
-  is still one click away, and the forge's page opens as before when forge
-  actions are off or the token can only read. Once created, the toast's
+  repository's template as origin's default branch has it — where the forge
+  reads it — (`pull_request_template.md` in `.github`, the top level or
+  `docs` on GitHub; `.gitlab/merge_request_templates/Default.md` on
+  GitLab), else the one commit's body. A branch origin does not have yet is
+  pushed there first (**Push and create**) and set to track it; one with
+  commits origin's copy lacks — counted by git, tracked or not — offers
+  **Push N new commits first**, ticked. Nothing is ever force-pushed. On
+  GitLab a draft is marked with `Draft:` in the title. With no branches
+  fetched and no default branch known, the target can be typed. **Open in
+  browser** is still one click away, and the forge's page opens as before
+  when forge actions are off or the token can only read; if origin lacks
+  commits you have, a toast says so and offers **Push**. Once created, the
+  toast's
   **Review** opens the request in the branch review. A refusal — a request
   for that branch already exists, say — keeps the form open with what you
   wrote.

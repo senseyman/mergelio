@@ -13,7 +13,7 @@ import '../../state/open_review.dart';
 import '../../state/review.dart';
 import '../../state/settings_controller.dart';
 import '../common/dialogs.dart';
-import '../review/pull_request_composer.dart';
+import '../common/forge_writes.dart';
 import 'forge_presentation.dart';
 
 /// The branch a new request proposes, and what has to reach origin first.
@@ -51,6 +51,10 @@ class NewRequestSource {
 /// origin lacks cannot be shown on the forge's page, so in both cases the
 /// person is told to push it. [targets] are origin's branches, offered as
 /// where the request goes.
+///
+/// Before either, git counts what the local branch has that origin's copy
+/// lacks: the request is made from origin's copy, so those commits would
+/// otherwise be left out unseen.
 Future<void> startPullRequest(
   BuildContext context, {
   required String repoPath,
@@ -61,23 +65,47 @@ Future<void> startPullRequest(
 }) async {
   final l = AppLocalizations.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
-  void askToPush() => container
-      .read(toastProvider.notifier)
-      .show(
-        host.kind == ForgeKind.gitlab
-            ? l.forgePushBeforeMr(branchLabel)
-            : l.forgePushBeforePr(branchLabel),
-      );
+  final toasts = container.read(toastProvider.notifier);
+  void askToPush() => toasts.show(
+    host.kind == ForgeKind.gitlab
+        ? l.forgePushBeforeMr(branchLabel)
+        : l.forgePushBeforePr(branchLabel),
+  );
   if (source == null) return askToPush();
-  if (!await _mayCreateInApp(container, repoPath)) {
-    if (source.push == PushFirst.publish) return askToPush();
-    return openNewPullRequestInBrowser(
+  final counted = await _countAhead(container, repoPath, source);
+  final access = await _mayCreateInApp(container, repoPath);
+  if (access != _InApp.yes) {
+    if (access == _InApp.unknown) {
+      toasts.show(
+        l.cprAccessUnknown(forgeServerDisplayName(host.server)),
+        kind: ToastKind.error,
+      );
+    }
+    if (counted.push == PushFirst.publish) return askToPush();
+    await openNewPullRequestInBrowser(
       container,
       l,
       host,
       branchName: branchLabel,
-      sourceBranch: source.name,
+      sourceBranch: counted.name,
     );
+    final local = counted.localBranch;
+    if (counted.push == PushFirst.ahead && local != null) {
+      toasts.show(
+        l.cprOriginLacks(counted.ahead, branchLabel),
+        kind: ToastKind.warning,
+        action: ToastAction(
+          l.cprPush,
+          () => container.read(pushBranchForRequestProvider)(
+            repoPath,
+            local,
+            remoteName: counted.name,
+            setUpstream: false,
+          ),
+        ),
+      );
+    }
+    return;
   }
   if (!context.mounted) return;
   await showAppModal<void>(
@@ -89,27 +117,64 @@ Future<void> startPullRequest(
       repoPath: repoPath,
       host: host,
       branchLabel: branchLabel,
-      source: source,
+      source: counted,
       targets: targets,
     ),
   );
 }
 
+/// [source] with what is to be pushed counted by git, where it can be. A
+/// branch origin has but cannot be counted against keeps what the branch
+/// list said.
+Future<NewRequestSource> _countAhead(
+  ProviderContainer container,
+  String repoPath,
+  NewRequestSource source,
+) async {
+  final local = source.localBranch;
+  if (local == null || source.push == PushFirst.publish) return source;
+  final key = (repoPath: repoPath, local: local, remoteName: source.name);
+  // Held while read: the provider lets go once nobody listens.
+  final sub = container.listen(localAheadProvider(key), (_, _) {});
+  try {
+    final ahead = await container.read(localAheadProvider(key).future);
+    if (ahead == null) return source;
+    return NewRequestSource(
+      name: source.name,
+      push: ahead > 0 ? PushFirst.ahead : PushFirst.none,
+      localBranch: local,
+      ahead: ahead,
+    );
+  } on Object {
+    return source;
+  } finally {
+    sub.close();
+  }
+}
+
+enum _InApp { yes, no, unknown }
+
 /// Whether forge actions are on and the token may write here. Asks the
-/// forge only when they are on; an answer that does not come counts as no.
-Future<bool> _mayCreateInApp(
+/// forge only when they are on. An answer that does not come is unknown,
+/// not no: the person is told, rather than sent to the browser silently.
+Future<_InApp> _mayCreateInApp(
   ProviderContainer container,
   String repoPath,
 ) async {
   final enabled = container.read(settingsProvider).forgeWritesEnabled;
-  if (!enabled) return false;
+  if (!enabled) return _InApp.no;
   try {
     final access = await container.read(
       forgeWriteAccessProvider(repoPath).future,
     );
-    return writeBlock(enabled: enabled, access: access) == null;
+    return writeBlock(enabled: enabled, access: access) == null
+        ? _InApp.yes
+        : _InApp.no;
   } on Object {
-    return false;
+    // Asked again next time, rather than keeping the failure for the
+    // session.
+    container.invalidate(forgeWriteAccessProvider(repoPath));
+    return _InApp.unknown;
   }
 }
 
@@ -368,18 +433,39 @@ class _CreatePullRequestDialogState
               style: style.copyWith(fontWeight: FontWeight.w600),
             ),
             Icon(Icons.arrow_forward, size: 16, color: t.textMuted),
-            DropdownButton<String>(
-              key: const ValueKey('cpr-target'),
-              value: choices.contains(_target) ? _target : null,
-              hint: Text(l.cprTargetHint, style: muted),
-              isDense: true,
-              style: style,
-              items: [
-                for (final c in choices)
-                  DropdownMenuItem(value: c, child: Text(c)),
-              ],
-              onChanged: _busy ? null : (v) => setState(() => _target = v),
-            ),
+            // Origin's branch list can be empty — not fetched yet — and the
+            // forge may not have named its default; a typed name keeps the
+            // form usable then, and the forge refuses one it lacks.
+            if (choices.isEmpty)
+              SizedBox(
+                width: 200,
+                child: TextField(
+                  key: const ValueKey('cpr-target-text'),
+                  enabled: !_busy,
+                  style: style,
+                  onChanged: (v) => setState(() {
+                    _target = v.trim().isEmpty ? null : v.trim();
+                  }),
+                  decoration: InputDecoration(
+                    hintText: l.cprTargetHint,
+                    isDense: true,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              )
+            else
+              DropdownButton<String>(
+                key: const ValueKey('cpr-target'),
+                value: choices.contains(_target) ? _target : null,
+                hint: Text(l.cprTargetHint, style: muted),
+                isDense: true,
+                style: style,
+                items: [
+                  for (final c in choices)
+                    DropdownMenuItem(value: c, child: Text(c)),
+                ],
+                onChanged: _busy ? null : (v) => setState(() => _target = v),
+              ),
           ],
         ),
         const SizedBox(height: 12),

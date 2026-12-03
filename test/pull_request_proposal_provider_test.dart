@@ -118,8 +118,64 @@ void main() {
   });
 
   test('no template: a lone commit\'s body is the description', () async {
+    // Gone from the default branch on origin, and from the branch.
+    await g(['checkout', '-q', 'main']);
     await g(['rm', '-q', '-r', '.github']);
+    await commit('drop template');
+    await g(['push', '-q', 'origin', 'main']);
+    await g(['fetch', '-q', 'origin']);
+    await g(['checkout', '-q', 'feat/add-x']);
+    await g(['rebase', '-q', 'main']);
     await commit('Add x\n\nbecause');
     expect((await read(container(), 'feat/add-x')).body, 'because');
+  });
+
+  test('the template is the default branch\'s, as origin has it', () async {
+    // The branch edits the template; the request still starts from the
+    // repository's own.
+    await commit('Add x', {'.github/pull_request_template.md': 'edited\n'});
+    expect((await read(container(), 'feat/add-x')).body, '## What\n');
+  });
+
+  test('a template added after the branch was cut is still used', () async {
+    await g(['rm', '-q', '-r', '.github']);
+    await commit('Add x');
+    expect((await read(container(), 'feat/add-x')).body, '## What\n');
+  });
+
+  test('with no default branch known, the branch\'s own template', () async {
+    await commit('Add x', {'.github/pull_request_template.md': 'mine\n'});
+    expect((await read(container(trunk: null), 'feat/add-x')).body, 'mine\n');
+  });
+
+  group('localAheadProvider', () {
+    Future<int?> ahead(String local, String name) {
+      final c = container();
+      final key = (repoPath: repo, local: local, remoteName: name);
+      final sub = c.listen(localAheadProvider(key), (_, _) {});
+      addTearDown(sub.close);
+      return c.read(localAheadProvider(key).future);
+    }
+
+    test('counts what the branch has that origin\'s copy lacks', () async {
+      await commit('one');
+      await commit('two');
+      await g(['push', '-q', 'origin', 'feat/add-x']);
+      await g(['fetch', '-q', 'origin']);
+      await commit('three');
+      expect(await ahead('feat/add-x', 'feat/add-x'), 1);
+    });
+
+    test('a branch behind origin has nothing to push', () async {
+      await commit('one');
+      await g(['push', '-q', 'origin', 'feat/add-x']);
+      await g(['fetch', '-q', 'origin']);
+      await g(['reset', '-q', '--hard', 'HEAD~1']);
+      expect(await ahead('feat/add-x', 'feat/add-x'), 0);
+    });
+
+    test('a branch origin lacks cannot be counted', () async {
+      expect(await ahead('feat/add-x', 'nope'), isNull);
+    });
   });
 }

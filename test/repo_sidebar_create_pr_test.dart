@@ -117,6 +117,7 @@ Future<_Harness> _pump(
             body: '',
           ),
         ),
+        localAheadProvider.overrideWith((ref, k) async => null),
         pushBranchForRequestProvider.overrideWithValue((
           repoPath,
           local, {

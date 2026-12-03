@@ -6669,4 +6669,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String actPushBranch(String branch) {
     return 'Push $branch';
   }
+
+  @override
+  String cprOriginLacks(int count, String branch) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Origin does not have $count commits of $branch yet — the request page shows only what origin has',
+      one:
+          'Origin does not have 1 commit of $branch yet — the request page shows only what origin has',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cprPush => 'Push';
+
+  @override
+  String cprAccessUnknown(String forge) {
+    return 'Could not check what the $forge token may do, so the request page opened instead';
+  }
 }

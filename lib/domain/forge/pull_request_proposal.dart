@@ -81,17 +81,20 @@ String gitlabDraftTitle(String title, {required bool draft}) {
   return 'Draft: $title';
 }
 
-/// What a branch name may not contain, as git's own rules have it, plus the
-/// space and control characters git also refuses.
-final _badInBranch = RegExp(r'''[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{|//''');
+/// What a branch name may not contain, as `git check-ref-format` has it:
+/// control characters, space and `~^:?*[\`, `..`, `@{`, an empty part, a
+/// part starting with `.` or ending in `.lock`.
+final _badInBranch = RegExp(
+  r'''[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{|//|(^|/)\.|\.lock(/|$)''',
+);
 
 void _checkBranch(String name, String param) {
   if (name.isEmpty ||
+      name == '@' ||
       name.startsWith('-') ||
       name.startsWith('/') ||
       name.endsWith('/') ||
       name.endsWith('.') ||
-      name.endsWith('.lock') ||
       _badInBranch.hasMatch(name)) {
     throw ArgumentError.value(name, param, 'not a branch name');
   }

@@ -10675,6 +10675,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Push {branch}'**
   String actPushBranch(String branch);
+
+  /// No description provided for @cprOriginLacks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Origin does not have 1 commit of {branch} yet — the request page shows only what origin has} other{Origin does not have {count} commits of {branch} yet — the request page shows only what origin has}}'**
+  String cprOriginLacks(int count, String branch);
+
+  /// No description provided for @cprPush.
+  ///
+  /// In en, this message translates to:
+  /// **'Push'**
+  String get cprPush;
+
+  /// No description provided for @cprAccessUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check what the {forge} token may do, so the request page opened instead'**
+  String cprAccessUnknown(String forge);
 }
 
 class _AppLocalizationsDelegate

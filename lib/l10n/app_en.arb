@@ -3408,5 +3408,10 @@
   "cprMaybeCreatedPr": "No answer in time — it may have been created anyway. Check the pull requests before creating it again.",
   "cprMaybeCreatedMr": "No answer in time — it may have been created anyway. Check the merge requests before creating it again.",
   "actPushBranch": "Push {branch}",
-  "@actPushBranch": {"placeholders": {"branch": {"type": "String"}}}
+  "@actPushBranch": {"placeholders": {"branch": {"type": "String"}}},
+  "cprOriginLacks": "{count, plural, =1{Origin does not have 1 commit of {branch} yet — the request page shows only what origin has} other{Origin does not have {count} commits of {branch} yet — the request page shows only what origin has}}",
+  "@cprOriginLacks": {"placeholders": {"count": {"type": "int"}, "branch": {"type": "String"}}},
+  "cprPush": "Push",
+  "cprAccessUnknown": "Could not check what the {forge} token may do, so the request page opened instead",
+  "@cprAccessUnknown": {"placeholders": {"forge": {"type": "String"}}}
 }

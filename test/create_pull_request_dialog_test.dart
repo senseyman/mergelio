@@ -64,6 +64,7 @@ Future<_Harness> _pump(
   bool writes = true,
   ForgeHost host = _github,
   ForgeWriteAccess access = const WriteAllowed(confirmed: true),
+  FakeWritableForge? forge,
   NewRequestSource? source = const NewRequestSource(
     name: 'feat/x',
     push: PushFirst.none,
@@ -74,17 +75,21 @@ Future<_Harness> _pump(
   PullRequestProposal proposal = _proposal,
   Future<PullRequestProposal>? proposalLater,
   Completer<void>? pushGate,
+  int? Function(String local, String remoteName)? ahead,
 }) async {
   tester.view.physicalSize = const Size(1200, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final forge = FakeWritableForge(host: host, access: access);
+  final fake = forge ?? FakeWritableForge(host: host, access: access);
   final launched = <Uri>[];
   final pushes = <(String, String, String, bool)>[];
   final fetched = <int>[];
   final container = ProviderContainer(
     overrides: [
-      forgeProvider.overrideWith((ref, p) async => forge),
+      forgeProvider.overrideWith((ref, p) async => fake),
+      localAheadProvider.overrideWith(
+        (ref, k) async => ahead?.call(k.local, k.remoteName),
+      ),
       pullRequestProposalProvider.overrideWith(
         (ref, k) => proposalLater ?? Future.value(proposal),
       ),
@@ -153,7 +158,7 @@ Future<_Harness> _pump(
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
   }
-  return _Harness(container, forge, launched, pushes, fetched);
+  return _Harness(container, fake, launched, pushes, fetched);
 }
 
 /// Lets a toast's dismiss timer run out, so none is left pending when the
@@ -593,5 +598,118 @@ void main() {
     await tester.tap(find.byIcon(Icons.close));
     await tester.pumpAndSettle();
     expect(_dialog, findsNothing);
+  });
+
+  group('what origin is missing', () {
+    testWidgets('a branch pushed without tracking that has new commits '
+        'offers to push them', (tester) async {
+      final h = await _pump(
+        tester,
+        ahead: (local, name) => 2,
+        source: const NewRequestSource(
+          name: 'feat/x',
+          push: PushFirst.none,
+          localBranch: 'feat/x',
+        ),
+      );
+
+      expect(find.text('Push 2 new commits first'), findsOneWidget);
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(h.pushes.single, ('/repo', 'feat/x', 'feat/x', false));
+      await _drainToasts(tester);
+    });
+
+    testWidgets('git\'s count wins over a stale one: nothing to push', (
+      tester,
+    ) async {
+      final h = await _pump(
+        tester,
+        ahead: (local, name) => 0,
+        source: const NewRequestSource(
+          name: 'feat/x',
+          push: PushFirst.ahead,
+          localBranch: 'feat/x',
+          ahead: 3,
+        ),
+      );
+
+      expect(find.textContaining('new commit'), findsNothing);
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(h.pushes, isEmpty);
+      await _drainToasts(tester);
+    });
+
+    testWidgets('with writes off, the forge page opens and says what origin '
+        'lacks, with a push one click away', (tester) async {
+      final h = await _pump(
+        tester,
+        writes: false,
+        ahead: (local, name) => 2,
+        source: const NewRequestSource(
+          name: 'feat/x',
+          push: PushFirst.none,
+          localBranch: 'feat/x',
+        ),
+      );
+
+      expect(h.launched, hasLength(1));
+      final toast = h.toasts.single;
+      expect(toast.title, contains('2 commits'));
+      expect(toast.kind, ToastKind.warning);
+      toast.action!.onPressed();
+      await tester.pumpAndSettle();
+      expect(h.pushes.single, ('/repo', 'feat/x', 'feat/x', false));
+      await _drainToasts(tester);
+    });
+
+    testWidgets('with writes off and nothing missing, no warning', (
+      tester,
+    ) async {
+      final h = await _pump(tester, writes: false, ahead: (local, name) => 0);
+      expect(h.launched, hasLength(1));
+      expect(h.toasts, isEmpty);
+    });
+  });
+
+  testWidgets('access that cannot be checked is reported, and the forge '
+      'page opens instead', (tester) async {
+    final forge = FakeWritableForge(host: _github)
+      ..accessError = const ForgeOffline('timed out');
+    final h = await _pump(tester, forge: forge);
+
+    expect(_dialog, findsNothing);
+    expect(h.launched, hasLength(1));
+    expect(h.toasts.single.kind, ToastKind.error);
+    await _drainToasts(tester);
+
+    // The failure is not kept: the next try asks again, and gets the form.
+    forge.accessError = null;
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(_dialog, findsOneWidget);
+  });
+
+  testWidgets('with no branches to pick from, the target can be typed', (
+    tester,
+  ) async {
+    final h = await _pump(
+      tester,
+      targets: const [],
+      proposal: const PullRequestProposal(target: null, title: 'T', body: ''),
+    );
+
+    expect(_enabled(tester, 'Create'), isFalse);
+    await tester.enterText(
+      find.byKey(const ValueKey('cpr-target-text')),
+      'dev',
+    );
+    await tester.pump();
+    expect(_enabled(tester, 'Create'), isTrue);
+    await tester.tap(find.text('Create'));
+    await tester.pumpAndSettle();
+    expect(h.forge.created.single.$2, 'dev');
+    await _drainToasts(tester);
   });
 }

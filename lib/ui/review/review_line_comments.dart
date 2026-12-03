@@ -14,6 +14,7 @@ import '../../state/review.dart';
 import '../../state/review_comments.dart';
 import '../common/dialogs.dart';
 import '../diff/line_selection.dart';
+import '../common/forge_writes.dart';
 import 'pull_request_composer.dart';
 
 /// Lines picked out in the review's diff for a comment. Apart from the diff

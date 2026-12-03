@@ -6799,4 +6799,29 @@ class AppLocalizationsUk extends AppLocalizations {
   String actPushBranch(String branch) {
     return 'Відправлення $branch';
   }
+
+  @override
+  String cprOriginLacks(int count, String branch) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'В origin ще немає $count коміту з $branch — сторінка запиту показує лише те, що є в origin',
+      many:
+          'В origin ще немає $count комітів з $branch — сторінка запиту показує лише те, що є в origin',
+      few:
+          'В origin ще немає $count комітів з $branch — сторінка запиту показує лише те, що є в origin',
+      one:
+          'В origin ще немає 1 коміту з $branch — сторінка запиту показує лише те, що є в origin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cprPush => 'Відправити';
+
+  @override
+  String cprAccessUnknown(String forge) {
+    return 'Не вдалося перевірити, що може токен $forge, тож натомість відкрито сторінку запиту';
+  }
 }

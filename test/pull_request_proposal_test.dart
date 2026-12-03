@@ -168,6 +168,11 @@ void main() {
   group('checkNewPullRequest', () {
     test('accepts an ordinary request', () {
       checkNewPullRequest(source: 'feat/x', target: 'main', title: 'T');
+      checkNewPullRequest(
+        source: 'a.b/c@d',
+        target: 'v1.lock-free',
+        title: 'T',
+      );
     });
 
     test('refuses an empty title', () {
@@ -185,7 +190,19 @@ void main() {
     });
 
     test('refuses a branch name git would not make', () {
-      for (final bad in ['', 'a..b', 'a b', '-x', 'a/', 'a~1', 'a:b']) {
+      for (final bad in [
+        '',
+        'a..b',
+        'a b',
+        '-x',
+        'a/',
+        'a~1',
+        'a:b',
+        '.hidden',
+        'a/.b',
+        '@',
+        'a.lock/b',
+      ]) {
         expect(
           () => checkNewPullRequest(source: bad, target: 'main', title: 'T'),
           throwsArgumentError,
