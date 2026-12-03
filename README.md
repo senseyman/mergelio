@@ -369,8 +369,10 @@ change never needs a second window.*
   GitLab a draft is marked with `Draft:` in the title. With no branches
   fetched and no default branch known, the target can be typed. **Open in
   browser** is still one click away, and the forge's page opens as before
-  when forge actions are off or the token can only read; if origin lacks
-  commits you have, a toast says so and offers **Push**. Once created, the
+  when forge actions are off or the token can only read, with a note saying
+  what would bring the form instead (the switch, a token, or the scope it
+  lacks); if origin lacks commits you have, a toast says so and offers
+  **Push**. Once created, the
   toast's
   **Review** opens the request in the branch review. A refusal — a request
   for that branch already exists, say — keeps the form open with what you

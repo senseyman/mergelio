@@ -75,6 +75,7 @@ Future<_Harness> _pump(
   PullRequestProposal proposal = _proposal,
   Future<PullRequestProposal>? proposalLater,
   Completer<void>? pushGate,
+  bool launchSucceeds = true,
   int? Function(String local, String remoteName)? ahead,
 }) async {
   tester.view.physicalSize = const Size(1200, 1400);
@@ -95,7 +96,7 @@ Future<_Harness> _pump(
       ),
       forgeLaunchUrlProvider.overrideWithValue((url) async {
         launched.add(url);
-        return true;
+        return launchSucceeds;
       }),
       pushBranchForRequestProvider.overrideWithValue((
         repoPath,
@@ -192,21 +193,48 @@ void main() {
       'https://github.com/o/r/compare/feat/x?expand=1',
     );
     expect(h.forge.writeAccessCalls, 0);
+    // Says why, and how to get the form instead.
+    final hint = h.toasts.single;
+    expect(hint.kind, ToastKind.info);
+    expect(hint.title, 'Opened in your browser');
+    expect(hint.description, contains('Allow actions on the forge'));
+    expect(hint.description, contains('Preferences → Credentials'));
+    await _drainToasts(tester);
   });
 
-  testWidgets('a read-only token falls back to the forge page', (tester) async {
+  testWidgets('a read-only token falls back to the forge page and names the '
+      'scope it lacks', (tester) async {
     final h = await _pump(tester, access: const WriteReadOnly('repo'));
 
     expect(_dialog, findsNothing);
     expect(h.launched, hasLength(1));
+    expect(h.toasts.single.title, 'Opened in your browser');
+    expect(h.toasts.single.description, contains('“repo”'));
+    await _drainToasts(tester);
   });
 
-  testWidgets('access that cannot be checked falls back to the forge page', (
+  testWidgets('no token: the forge page opens and the hint says to add one', (
     tester,
   ) async {
     final h = await _pump(tester, access: const WriteNoToken());
     expect(_dialog, findsNothing);
     expect(h.launched, hasLength(1));
+    expect(h.toasts.single.description, contains('add a GitHub token'));
+    await _drainToasts(tester);
+  });
+
+  testWidgets('no hint when the browser did not open: that failure is '
+      'the one to report', (tester) async {
+    final h = await _pump(tester, writes: false, launchSucceeds: false);
+    expect(h.toasts.single.kind, ToastKind.error);
+    expect(h.toasts.single.title, isNot('Opened in your browser'));
+    await _drainToasts(tester);
+  });
+
+  testWidgets('GitLab\'s hint speaks of merge requests', (tester) async {
+    final h = await _pump(tester, writes: false, host: _gitlab);
+    expect(h.toasts.single.description, contains('merge requests'));
+    await _drainToasts(tester);
   });
 
   testWidgets('switched off and not on origin: asked to push first, as '
@@ -655,7 +683,7 @@ void main() {
       );
 
       expect(h.launched, hasLength(1));
-      final toast = h.toasts.single;
+      final toast = h.toasts.singleWhere((t) => t.kind == ToastKind.warning);
       expect(toast.title, contains('2 commits'));
       expect(toast.kind, ToastKind.warning);
       toast.action!.onPressed();
@@ -669,7 +697,8 @@ void main() {
     ) async {
       final h = await _pump(tester, writes: false, ahead: (local, name) => 0);
       expect(h.launched, hasLength(1));
-      expect(h.toasts, isEmpty);
+      expect(h.toasts.where((t) => t.kind == ToastKind.warning), isEmpty);
+      await _drainToasts(tester);
     });
   });
 
@@ -681,6 +710,7 @@ void main() {
 
     expect(_dialog, findsNothing);
     expect(h.launched, hasLength(1));
+    // The error says why; a hint about switches would be wrong here.
     expect(h.toasts.single.kind, ToastKind.error);
     await _drainToasts(tester);
 

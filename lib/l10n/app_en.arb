@@ -3413,5 +3413,16 @@
   "@cprOriginLacks": {"placeholders": {"count": {"type": "int"}, "branch": {"type": "String"}}},
   "cprPush": "Push",
   "cprAccessUnknown": "Could not check what the {forge} token may do, so the request page opened instead",
-  "@cprAccessUnknown": {"placeholders": {"forge": {"type": "String"}}}
+  "@cprAccessUnknown": {"placeholders": {"forge": {"type": "String"}}},
+  "cprOpenedInBrowser": "Opened in your browser",
+  "cprHintOffPr": "To create pull requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.",
+  "cprHintOffMr": "To create merge requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.",
+  "cprHintNoTokenPr": "To create pull requests in Mergelio, add a {forge} token in Preferences → Credentials.",
+  "@cprHintNoTokenPr": {"placeholders": {"forge": {"type": "String"}}},
+  "cprHintNoTokenMr": "To create merge requests in Mergelio, add a {forge} token in Preferences → Credentials.",
+  "@cprHintNoTokenMr": {"placeholders": {"forge": {"type": "String"}}},
+  "cprHintReadOnlyPr": "This token can only read. Creating pull requests in Mergelio needs the “{scope}” scope.",
+  "@cprHintReadOnlyPr": {"placeholders": {"scope": {"type": "String"}}},
+  "cprHintReadOnlyMr": "This token can only read. Creating merge requests in Mergelio needs the “{scope}” scope.",
+  "@cprHintReadOnlyMr": {"placeholders": {"scope": {"type": "String"}}}
 }

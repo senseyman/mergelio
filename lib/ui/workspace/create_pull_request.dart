@@ -74,21 +74,30 @@ Future<void> startPullRequest(
   if (source == null) return askToPush();
   final counted = await _countAhead(container, repoPath, source);
   final access = await _mayCreateInApp(container, repoPath);
-  if (access != _InApp.yes) {
-    if (access == _InApp.unknown) {
+  if (access is! _InAppYes) {
+    if (access is _InAppUnknown) {
       toasts.show(
         l.cprAccessUnknown(forgeServerDisplayName(host.server)),
         kind: ToastKind.error,
       );
     }
     if (counted.push == PushFirst.publish) return askToPush();
-    await openNewPullRequestInBrowser(
+    final opened = await openNewPullRequestInBrowser(
       container,
       l,
       host,
       branchName: branchLabel,
       sourceBranch: counted.name,
     );
+    // Says why the browser opened instead of the form, and what would
+    // bring the form — only when it did open; a failure to open is the
+    // one thing to report then.
+    if (opened && access is _InAppNo) {
+      toasts.show(
+        l.cprOpenedInBrowser,
+        description: _browserHint(l, host, access),
+      );
+    }
     final local = counted.localBranch;
     if (counted.push == PushFirst.ahead && local != null) {
       toasts.show(
@@ -152,7 +161,46 @@ Future<NewRequestSource> _countAhead(
   }
 }
 
-enum _InApp { yes, no, unknown }
+/// Whether a request can be created in the app here.
+sealed class _InApp {
+  const _InApp();
+}
+
+class _InAppYes extends _InApp {
+  const _InAppYes();
+}
+
+/// Writing is blocked, for [block]; [scope] is the one a read-only token
+/// lacks.
+class _InAppNo extends _InApp {
+  final WriteBlock block;
+  final String? scope;
+  const _InAppNo(this.block, [this.scope]);
+}
+
+/// The forge could not be asked.
+class _InAppUnknown extends _InApp {
+  const _InAppUnknown();
+}
+
+/// What would bring the in-app form instead of the browser, worded for the
+/// reason it did not open.
+String _browserHint(AppLocalizations l, ForgeHost host, _InAppNo why) {
+  final gitlab = host.kind == ForgeKind.gitlab;
+  final forge = forgeServerDisplayName(host.server);
+  return switch (why.block) {
+    WriteBlock.noToken =>
+      gitlab ? l.cprHintNoTokenMr(forge) : l.cprHintNoTokenPr(forge),
+    WriteBlock.readOnly =>
+      gitlab
+          ? l.cprHintReadOnlyMr(why.scope ?? '')
+          : l.cprHintReadOnlyPr(why.scope ?? ''),
+    // No writable forge reads, to a person, like actions being off: there
+    // is nothing they could change in the token about it.
+    WriteBlock.off ||
+    WriteBlock.noForge => gitlab ? l.cprHintOffMr : l.cprHintOffPr,
+  };
+}
 
 /// Whether forge actions are on and the token may write here. Asks the
 /// forge only when they are on. An answer that does not come is unknown,
@@ -162,19 +210,19 @@ Future<_InApp> _mayCreateInApp(
   String repoPath,
 ) async {
   final enabled = container.read(settingsProvider).forgeWritesEnabled;
-  if (!enabled) return _InApp.no;
+  if (!enabled) return const _InAppNo(WriteBlock.off);
   try {
     final access = await container.read(
       forgeWriteAccessProvider(repoPath).future,
     );
-    return writeBlock(enabled: enabled, access: access) == null
-        ? _InApp.yes
-        : _InApp.no;
+    final block = writeBlock(enabled: enabled, access: access);
+    if (block == null) return const _InAppYes();
+    return _InAppNo(block, access is WriteReadOnly ? access.scope : null);
   } on Object {
     // Asked again next time, rather than keeping the failure for the
     // session.
     container.invalidate(forgeWriteAccessProvider(repoPath));
-    return _InApp.unknown;
+    return const _InAppUnknown();
   }
 }
 
@@ -185,7 +233,8 @@ Future<_InApp> _mayCreateInApp(
 /// so the person is told to push it rather than shown a compare page for a
 /// branch the forge does not have. The URL is built from the locally
 /// resolved [host] and a git branch name, never from anything a forge sent.
-Future<void> openNewPullRequestInBrowser(
+/// True when the page opened; anything else has already been reported.
+Future<bool> openNewPullRequestInBrowser(
   ProviderContainer container,
   AppLocalizations l,
   ForgeHost host, {
@@ -203,7 +252,7 @@ Future<void> openNewPullRequestInBrowser(
           ? l.forgePushBeforeMr(branchName)
           : l.forgePushBeforePr(branchName),
     );
-    return;
+    return false;
   }
   final opened = await container.read(forgeLaunchUrlProvider)(url);
   // False means nothing handled the request — no browser configured, for
@@ -214,6 +263,7 @@ Future<void> openNewPullRequestInBrowser(
       kind: ToastKind.error,
     );
   }
+  return opened;
 }
 
 /// The form for a new request: where it goes, its title and description,

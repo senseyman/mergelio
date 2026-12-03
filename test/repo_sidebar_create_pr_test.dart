@@ -184,7 +184,8 @@ void main() {
     expect(h.opened, [
       Uri.parse('https://github.com/o/r/compare/feature/x?expand=1'),
     ]);
-    expect(h.toasts, isEmpty);
+    // Only the hint that the form needs forge actions on.
+    expect(h.toasts.single.title, 'Opened in your browser');
   });
 
   testWidgets('a gitlab repository offers a merge request instead', (
@@ -279,7 +280,8 @@ void main() {
     expect(h.opened, [
       Uri.parse('https://github.com/o/r/compare/no-link?expand=1'),
     ]);
-    expect(h.toasts, isEmpty);
+    // Only the hint that the form needs forge actions on.
+    expect(h.toasts.single.title, 'Opened in your browser');
   });
 
   testWidgets('a browser that will not open is reported', (tester) async {

@@ -6690,4 +6690,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String cprAccessUnknown(String forge) {
     return 'Could not check what the $forge token may do, so the request page opened instead';
   }
+
+  @override
+  String get cprOpenedInBrowser => 'Opened in your browser';
+
+  @override
+  String get cprHintOffPr =>
+      'To create pull requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.';
+
+  @override
+  String get cprHintOffMr =>
+      'To create merge requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.';
+
+  @override
+  String cprHintNoTokenPr(String forge) {
+    return 'To create pull requests in Mergelio, add a $forge token in Preferences → Credentials.';
+  }
+
+  @override
+  String cprHintNoTokenMr(String forge) {
+    return 'To create merge requests in Mergelio, add a $forge token in Preferences → Credentials.';
+  }
+
+  @override
+  String cprHintReadOnlyPr(String scope) {
+    return 'This token can only read. Creating pull requests in Mergelio needs the “$scope” scope.';
+  }
+
+  @override
+  String cprHintReadOnlyMr(String scope) {
+    return 'This token can only read. Creating merge requests in Mergelio needs the “$scope” scope.';
+  }
 }

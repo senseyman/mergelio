@@ -10693,6 +10693,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not check what the {forge} token may do, so the request page opened instead'**
   String cprAccessUnknown(String forge);
+
+  /// No description provided for @cprOpenedInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened in your browser'**
+  String get cprOpenedInBrowser;
+
+  /// No description provided for @cprHintOffPr.
+  ///
+  /// In en, this message translates to:
+  /// **'To create pull requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.'**
+  String get cprHintOffPr;
+
+  /// No description provided for @cprHintOffMr.
+  ///
+  /// In en, this message translates to:
+  /// **'To create merge requests in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.'**
+  String get cprHintOffMr;
+
+  /// No description provided for @cprHintNoTokenPr.
+  ///
+  /// In en, this message translates to:
+  /// **'To create pull requests in Mergelio, add a {forge} token in Preferences → Credentials.'**
+  String cprHintNoTokenPr(String forge);
+
+  /// No description provided for @cprHintNoTokenMr.
+  ///
+  /// In en, this message translates to:
+  /// **'To create merge requests in Mergelio, add a {forge} token in Preferences → Credentials.'**
+  String cprHintNoTokenMr(String forge);
+
+  /// No description provided for @cprHintReadOnlyPr.
+  ///
+  /// In en, this message translates to:
+  /// **'This token can only read. Creating pull requests in Mergelio needs the “{scope}” scope.'**
+  String cprHintReadOnlyPr(String scope);
+
+  /// No description provided for @cprHintReadOnlyMr.
+  ///
+  /// In en, this message translates to:
+  /// **'This token can only read. Creating merge requests in Mergelio needs the “{scope}” scope.'**
+  String cprHintReadOnlyMr(String scope);
 }
 
 class _AppLocalizationsDelegate

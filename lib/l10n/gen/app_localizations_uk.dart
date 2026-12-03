@@ -6824,4 +6824,35 @@ class AppLocalizationsUk extends AppLocalizations {
   String cprAccessUnknown(String forge) {
     return 'Не вдалося перевірити, що може токен $forge, тож натомість відкрито сторінку запиту';
   }
+
+  @override
+  String get cprOpenedInBrowser => 'Відкрито в браузері';
+
+  @override
+  String get cprHintOffPr =>
+      'Щоб створювати пулреквести в Mergelio, увімкніть «Дозволити дії на форджі» у Налаштуваннях → Облікові дані.';
+
+  @override
+  String get cprHintOffMr =>
+      'Щоб створювати запити на злиття в Mergelio, увімкніть «Дозволити дії на форджі» у Налаштуваннях → Облікові дані.';
+
+  @override
+  String cprHintNoTokenPr(String forge) {
+    return 'Щоб створювати пулреквести в Mergelio, додайте токен $forge у Налаштуваннях → Облікові дані.';
+  }
+
+  @override
+  String cprHintNoTokenMr(String forge) {
+    return 'Щоб створювати запити на злиття в Mergelio, додайте токен $forge у Налаштуваннях → Облікові дані.';
+  }
+
+  @override
+  String cprHintReadOnlyPr(String scope) {
+    return 'Цей токен може лише читати. Для створення пулреквестів у Mergelio потрібна область «$scope».';
+  }
+
+  @override
+  String cprHintReadOnlyMr(String scope) {
+    return 'Цей токен може лише читати. Для створення запитів на злиття в Mergelio потрібна область «$scope».';
+  }
 }
