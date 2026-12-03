@@ -634,7 +634,6 @@ class _BranchRow extends ConsumerWidget {
             final source = proposalSource(branch, remoteBranches);
             startPullRequest(
               context,
-              ref,
               repoPath: path,
               host: host,
               branchLabel: branch.name,
@@ -1127,7 +1126,6 @@ Future<void> _remoteBranchMenu(
               height: 34,
               onTap: () => startPullRequest(
                 context,
-                ref,
                 repoPath: path,
                 host: host,
                 branchLabel: rb.name,

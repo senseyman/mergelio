@@ -52,8 +52,7 @@ class NewRequestSource {
 /// person is told to push it. [targets] are origin's branches, offered as
 /// where the request goes.
 Future<void> startPullRequest(
-  BuildContext context,
-  WidgetRef ref, {
+  BuildContext context, {
   required String repoPath,
   required ForgeHost host,
   required String branchLabel,
@@ -338,6 +337,23 @@ class _CreatePullRequestDialogState
     final muted = TextStyle(color: t.textMuted, fontSize: 12.5);
     final loading = ref.watch(pullRequestProposalProvider(_key)).isLoading;
     final choices = _choices;
+    // Held open while a push or the create is under way: closed mid-push,
+    // the branch would be pushed and the request it was pushed for never
+    // sent, with nothing on screen saying so.
+    return PopScope(
+      canPop: !_busy,
+      child: _form(l, t, style, muted, loading, choices),
+    );
+  }
+
+  Widget _form(
+    AppLocalizations l,
+    AppTokens t,
+    TextStyle style,
+    TextStyle muted,
+    bool loading,
+    List<String> choices,
+  ) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

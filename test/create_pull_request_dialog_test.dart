@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/core/tokens.dart';
@@ -72,6 +73,7 @@ Future<_Harness> _pump(
   bool pushSucceeds = true,
   PullRequestProposal proposal = _proposal,
   Future<PullRequestProposal>? proposalLater,
+  Completer<void>? pushGate,
 }) async {
   tester.view.physicalSize = const Size(1200, 1400);
   tester.view.devicePixelRatio = 1;
@@ -97,6 +99,7 @@ Future<_Harness> _pump(
         required setUpstream,
       }) async {
         pushes.add((repoPath, local, remoteName, setUpstream));
+        await pushGate?.future;
         return pushSucceeds;
       }),
       forgeFetchPullRequestForReviewProvider.overrideWithValue((
@@ -125,11 +128,10 @@ Future<_Harness> _pump(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: Consumer(
-            builder: (context, ref, _) => TextButton(
+          body: Builder(
+            builder: (context) => TextButton(
               onPressed: () => startPullRequest(
                 context,
-                ref,
                 repoPath: '/repo',
                 host: host,
                 branchLabel: 'feat/x',
@@ -547,5 +549,49 @@ void main() {
     expect(tester.widget<TextField>(_title).controller!.text, 'Mine');
     // The part not yet touched is still filled in.
     expect(tester.widget<TextField>(_body).controller!.text, '## What\n');
+  });
+
+  testWidgets('cannot be closed while a push or a create is under way', (
+    tester,
+  ) async {
+    final pushGate = Completer<void>();
+    final h = await _pump(
+      tester,
+      pushGate: pushGate,
+      source: const NewRequestSource(
+        name: 'feat/x',
+        push: PushFirst.publish,
+        localBranch: 'feat/x',
+      ),
+    );
+    final writeGate = Completer<void>();
+    h.forge.writeGate = writeGate;
+
+    await tester.tap(find.text('Push and create'));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(_dialog, findsOneWidget);
+
+    pushGate.complete();
+    await tester.pump();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump();
+    expect(_dialog, findsOneWidget);
+
+    writeGate.complete();
+    await tester.pumpAndSettle();
+    expect(h.forge.created, hasLength(1));
+    expect(_dialog, findsNothing);
+    await _drainToasts(tester);
+  });
+
+  testWidgets('can be closed while idle', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(_dialog, findsNothing);
   });
 }
