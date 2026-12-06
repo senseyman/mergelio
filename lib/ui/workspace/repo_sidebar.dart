@@ -317,6 +317,7 @@ class _Sections extends ConsumerWidget {
               for (final rb in data.remoteBranches.where((b) => b.remote == r))
                 _RemoteBranchRow(
                   rb: rb,
+                  atHead: remoteMatchesHead(rb, data.branches),
                   onCheckout: actions == null
                       ? null
                       : () => activateBranch(ref, context, path!, remote: rb),
@@ -516,6 +517,19 @@ class _FolderRow extends StatelessWidget {
 /// branch and have an upstream to reset onto.
 bool canResetToRemote(Branch branch) =>
     branch.current && branch.upstream.isNotEmpty;
+
+/// Whether [rb] is the remote counterpart of the checked-out branch and sits on
+/// the same commit, so it can carry the same HEAD mark. The counterpart is the
+/// branch's upstream; an untracked branch falls back to a same-named remote
+/// branch.
+bool remoteMatchesHead(RemoteBranch rb, List<Branch> branches) {
+  if (rb.tip.isEmpty) return false;
+  final head = branches.where((b) => b.current).firstOrNull;
+  if (head == null || head.tip != rb.tip) return false;
+  return head.upstream.isNotEmpty
+      ? head.upstream == rb.name
+      : head.name == rb.branch;
+}
 
 /// Confirms, then hard-resets the current branch to [upstream], warning that
 /// [ahead] unpushed commits will be dropped (recoverable via Undo).
@@ -939,10 +953,13 @@ class _TrackBadge extends StatelessWidget {
 /// tracking one). A subtle dot marks branches that already have a local copy.
 class _RemoteBranchRow extends ConsumerWidget {
   final RemoteBranch rb;
+  // The checked-out branch's remote counterpart, at the same commit.
+  final bool atHead;
   final VoidCallback? onCheckout;
   final void Function(Offset at)? onMenu;
   const _RemoteBranchRow({
     required this.rb,
+    this.atHead = false,
     required this.onCheckout,
     required this.onMenu,
   });
@@ -984,13 +1001,27 @@ class _RemoteBranchRow extends ConsumerWidget {
                 Icon(Icons.cloud_outlined, size: 13, color: t.textFaint),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    rb.branch,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: hiddenInGraph ? t.textFaint : t.textMuted,
-                      fontSize: 12.5,
-                    ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          rb.branch,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: hiddenInGraph
+                                ? t.textFaint
+                                : atHead
+                                ? t.textPrimary
+                                : t.textMuted,
+                            fontSize: 12.5,
+                            fontWeight: atHead
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (atHead) const _HeadBadge(),
+                    ],
                   ),
                 ),
                 if (repoPath != null)
