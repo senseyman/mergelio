@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/core/tokens.dart';
+import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
 import 'package:mergelio/domain/forge/models.dart';
@@ -11,6 +12,8 @@ import 'package:mergelio/l10n/gen/app_localizations.dart';
 import 'package:mergelio/state/feedback.dart';
 import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/issue_view.dart';
+import 'package:mergelio/state/settings.dart';
+import 'package:mergelio/state/settings_controller.dart';
 import 'package:mergelio/ui/issue/issue_view.dart';
 import 'package:mergelio/ui/workspace/forge_presentation.dart';
 
@@ -74,6 +77,12 @@ Future<_Harness> _pump(
         return launchSucceeds;
       }),
       issueTargetProvider.overrideWith((ref) => (repoPath: '/repo', number: 3)),
+      settingsProvider.overrideWith(
+        (ref) => SettingsController(
+          InMemorySettingsRepository(),
+          const AppSettings(),
+        ),
+      ),
     ],
   );
   addTearDown(c.dispose);

@@ -175,6 +175,64 @@ abstract class ForgeActions {
   /// can restart, and says how many were restarted and how many the forge
   /// refused. CI reported by an outside service cannot be restarted here.
   Future<RerunResult> rerunFailedChecks(String headSha);
+
+  /// Opens an issue on this repository and returns the number the forge
+  /// gave it.
+  Future<int> createIssue({required String title, String body = ''});
+
+  /// Adds a plain comment to issue [number].
+  Future<void> commentOnIssue(int number, String body);
+
+  /// Closes issue [number], or reopens it when [open].
+  Future<void> setIssueOpen(int number, {required bool open});
+
+  /// The names of the labels an issue here can carry, as the forge lists
+  /// them. A read, made only when labels are about to be edited.
+  Future<List<String>> issueLabels();
+
+  /// Puts the labels [add] on issue [number] and takes [remove] off it,
+  /// leaving every other label it carries as it is — including one put on
+  /// since this caller last read the issue.
+  Future<void> editIssueLabels(
+    int number, {
+    required Set<String> add,
+    required Set<String> remove,
+  });
+}
+
+/// What turns the labels [current] into [chosen]: the names to put on and
+/// the names to take off. Both empty when nothing changed.
+({Set<String> add, Set<String> remove}) labelChanges(
+  Iterable<String> current,
+  Iterable<String> chosen,
+) {
+  final had = current.toSet();
+  final want = chosen.toSet();
+  return (add: want.difference(had), remove: had.difference(want));
+}
+
+/// Checks a label edit before it is sent: something to change, no blank
+/// name, and no name both put on and taken off.
+void checkLabelEdit(Set<String> add, Set<String> remove) {
+  if (add.isEmpty && remove.isEmpty) {
+    throw ArgumentError('nothing to change');
+  }
+  for (final name in [...add, ...remove]) {
+    if (name.trim().isEmpty) {
+      throw ArgumentError.value(name, 'label', 'must not be blank');
+    }
+  }
+  if (add.intersection(remove).isNotEmpty) {
+    throw ArgumentError('a label cannot be both added and removed');
+  }
+}
+
+/// Checks a new issue before it is sent: a forge refuses one without a
+/// title.
+void checkNewIssue(String title) {
+  if (title.trim().isEmpty) {
+    throw ArgumentError.value(title, 'title', 'must not be empty');
+  }
 }
 
 /// What re-running failed CI came to: runs restarted, and runs the forge

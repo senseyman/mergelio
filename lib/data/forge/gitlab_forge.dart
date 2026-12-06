@@ -656,6 +656,81 @@ class GitlabForge implements Forge, ForgeActions {
   }
 
   @override
+  Future<int> createIssue({required String title, String body = ''}) {
+    checkNewIssue(title);
+    return _createIssue({'title': title, 'description': body});
+  }
+
+  Future<int> _createIssue(Map<String, Object?> json) async {
+    final response = await _http.post(_projectApi('/issues'), json);
+    final created = _decode(response.body);
+    // The project-scoped number; `id` is global and names nothing here.
+    final iid = created is Map ? created['iid'] : null;
+    if (iid is! int || iid < 1) {
+      throw const ForgeMalformed('created issue has no number');
+    }
+    return iid;
+  }
+
+  @override
+  Future<void> commentOnIssue(int number, String body) {
+    checkWriteNumber(number);
+    checkWriteBody(body);
+    return _http.post(_projectApi('/issues/$number/notes'), {'body': body});
+  }
+
+  @override
+  Future<void> setIssueOpen(int number, {required bool open}) {
+    checkWriteNumber(number);
+    return _http.put(_projectApi('/issues/$number'), {
+      'state_event': open ? 'reopen' : 'close',
+    });
+  }
+
+  @override
+  Future<List<String>> issueLabels() async {
+    // Read fresh, every page up to [maxPages], on this host only.
+    final names = <String>[];
+    Uri? next = _projectUrl('/labels');
+    for (var page = 0; page < maxPages && next != null; page++) {
+      final response = await _http.get(next);
+      final list = _decode(response.body);
+      if (list is List) {
+        for (final item in list) {
+          if (item is Map && item['name'] is String) {
+            names.add(item['name'] as String);
+          }
+        }
+      }
+      next = nextPageUrl(response.headers['link'], requestedFrom: next);
+    }
+    return names;
+  }
+
+  @override
+  Future<void> editIssueLabels(
+    int number, {
+    required Set<String> add,
+    required Set<String> remove,
+  }) {
+    checkWriteNumber(number);
+    checkLabelEdit(add, remove);
+    // GitLab takes each side as one comma-separated string, so a name with a
+    // comma in it would arrive as two labels.
+    for (final name in [...add, ...remove]) {
+      if (name.contains(',')) {
+        throw ArgumentError.value(name, 'label', 'must not contain a comma');
+      }
+    }
+    // Only what changes is named, so a label put on by someone else since
+    // the issue was read here stays on.
+    return _http.put(_projectApi('/issues/$number'), {
+      if (add.isNotEmpty) 'add_labels': add.join(','),
+      if (remove.isNotEmpty) 'remove_labels': remove.join(','),
+    });
+  }
+
+  @override
   Future<RerunResult> rerunFailedChecks(String headSha) {
     checkWriteSha(headSha);
     return _retryFailed(headSha);

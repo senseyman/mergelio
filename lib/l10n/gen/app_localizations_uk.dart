@@ -6518,7 +6518,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get pfForgeWritesBody =>
-      'Дозволяє Mergelio вашим токеном створювати pull і merge requests, коментувати, відповідати, надсилати рецензії, зливати, закривати чи знову відкривати їх та перезапускати невдалий CI — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
+      'Дозволяє Mergelio вашим токеном створювати pull і merge requests, коментувати, відповідати, надсилати рецензії, зливати, закривати чи знову відкривати їх перезапускати невдалий CI, а також створювати тікети, коментувати, закривати, знову відкривати їх і змінювати їхні мітки — щоразу лише після вашого натискання. Вимкнено: Mergelio лише читає з форджів.';
 
   @override
   String get fwMaybeSent =>
@@ -6855,4 +6855,72 @@ class AppLocalizationsUk extends AppLocalizations {
   String cprHintReadOnlyMr(String scope) {
     return 'Цей токен може лише читати. Для створення запитів на злиття в Mergelio потрібна область «$scope».';
   }
+
+  @override
+  String get ixClose => 'Закрити тікет';
+
+  @override
+  String get ixReopen => 'Відкрити тікет знову';
+
+  @override
+  String get ixClosedDone => 'Тікет закрито';
+
+  @override
+  String get ixReopenedDone => 'Тікет знову відкрито';
+
+  @override
+  String get ixLabels => 'Мітки…';
+
+  @override
+  String ixLabelsTitle(int number) {
+    return 'Мітки тікета #$number';
+  }
+
+  @override
+  String get ixLabelsNone =>
+      'У цьому репозиторії ще немає міток. Мітки створюються на форджі.';
+
+  @override
+  String get ixLabelsSave => 'Зберегти';
+
+  @override
+  String get ixLabelsDone => 'Мітки оновлено';
+
+  @override
+  String get ixNew => 'Новий тікет';
+
+  @override
+  String ixCreated(int number) {
+    return 'Тікет #$number створено';
+  }
+
+  @override
+  String get ixOpenIssue => 'Відкрити';
+
+  @override
+  String get ixMaybeCreated =>
+      'Відповіді не дочекалися — можливо, його все одно створено. Перегляньте тікети, перш ніж створювати знову.';
+
+  @override
+  String ixAccessUnknown(String forge) {
+    return 'Не вдалося перевірити, що може токен $forge, тож натомість відкрито сторінку нового тікета';
+  }
+
+  @override
+  String get ixHintOff =>
+      'Щоб створювати тікети в Mergelio, увімкніть «Дозволити дії на форджі» у Налаштуваннях → Облікові дані.';
+
+  @override
+  String ixHintNoToken(String forge) {
+    return 'Щоб створювати тікети в Mergelio, додайте токен $forge у Налаштуваннях → Облікові дані.';
+  }
+
+  @override
+  String ixHintReadOnly(String scope) {
+    return 'Цей токен може лише читати. Для створення тікетів у Mergelio потрібна область «$scope».';
+  }
+
+  @override
+  String get forgeCouldNotOpenNewIssue =>
+      'Не вдалося відкрити сторінку нового тікета у браузері';
 }

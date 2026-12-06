@@ -13,10 +13,12 @@ import '../../state/issue_view.dart';
 import '../common/forge_conversation.dart';
 import '../common/markdown_view.dart';
 import '../workspace/forge_presentation.dart';
+import 'issue_actions.dart';
 
 /// One issue read in the centre column: its number, title, state, author,
 /// labels and description as it reads on the forge, then its comments.
-/// Read-only — nothing here writes to the forge.
+/// With forge actions on, it can be closed or reopened, its labels edited
+/// and a comment added; with them off, those controls show disabled.
 ///
 /// Everything shown comes from the single-issue read, never from the sidebar
 /// list entry, so a stale title cannot sit beside a fresh description.
@@ -216,6 +218,7 @@ class _Body extends ConsumerWidget {
               style: TextStyle(color: t.textFaint, fontSize: 11.5),
             ),
           ),
+        IssueActionsRow(detail: detail, target: target, server: server),
         const SizedBox(height: 12),
         if (detail.body.trim().isEmpty)
           Text(
@@ -261,6 +264,7 @@ class _Body extends ConsumerWidget {
                   padding: EdgeInsets.zero,
                 ),
         ),
+        IssueComposer(target: target, server: server),
       ],
     );
   }

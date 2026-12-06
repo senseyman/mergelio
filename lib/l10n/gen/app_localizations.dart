@@ -10283,7 +10283,7 @@ abstract class AppLocalizations {
   /// No description provided for @pfForgeWritesBody.
   ///
   /// In en, this message translates to:
-  /// **'Lets Mergelio create pull and merge requests, comment, reply, submit reviews, merge, close or reopen them, and re-run failed CI with your token, each only when you click it. Off: Mergelio only reads from forges.'**
+  /// **'Lets Mergelio create pull and merge requests, comment, reply, submit reviews, merge, close or reopen them, re-run failed CI, and create, comment on, close, reopen and label issues with your token, each only when you click it. Off: Mergelio only reads from forges.'**
   String get pfForgeWritesBody;
 
   /// No description provided for @fwMaybeSent.
@@ -10735,6 +10735,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This token can only read. Creating merge requests in Mergelio needs the “{scope}” scope.'**
   String cprHintReadOnlyMr(String scope);
+
+  /// No description provided for @ixClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close issue'**
+  String get ixClose;
+
+  /// No description provided for @ixReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen issue'**
+  String get ixReopen;
+
+  /// No description provided for @ixClosedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue closed'**
+  String get ixClosedDone;
+
+  /// No description provided for @ixReopenedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue reopened'**
+  String get ixReopenedDone;
+
+  /// No description provided for @ixLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels…'**
+  String get ixLabels;
+
+  /// No description provided for @ixLabelsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels on #{number}'**
+  String ixLabelsTitle(int number);
+
+  /// No description provided for @ixLabelsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This repository has no labels yet. Labels are created on the forge.'**
+  String get ixLabelsNone;
+
+  /// No description provided for @ixLabelsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get ixLabelsSave;
+
+  /// No description provided for @ixLabelsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels updated'**
+  String get ixLabelsDone;
+
+  /// No description provided for @ixNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New issue'**
+  String get ixNew;
+
+  /// No description provided for @ixCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue #{number} created'**
+  String ixCreated(int number);
+
+  /// No description provided for @ixOpenIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get ixOpenIssue;
+
+  /// No description provided for @ixMaybeCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer in time — it may have been created anyway. Check the issues before creating it again.'**
+  String get ixMaybeCreated;
+
+  /// No description provided for @ixAccessUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check what the {forge} token may do, so the new issue page opened instead'**
+  String ixAccessUnknown(String forge);
+
+  /// No description provided for @ixHintOff.
+  ///
+  /// In en, this message translates to:
+  /// **'To create issues in Mergelio, turn on “Allow actions on the forge” in Preferences → Credentials.'**
+  String get ixHintOff;
+
+  /// No description provided for @ixHintNoToken.
+  ///
+  /// In en, this message translates to:
+  /// **'To create issues in Mergelio, add a {forge} token in Preferences → Credentials.'**
+  String ixHintNoToken(String forge);
+
+  /// No description provided for @ixHintReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This token can only read. Creating issues in Mergelio needs the “{scope}” scope.'**
+  String ixHintReadOnly(String scope);
+
+  /// No description provided for @forgeCouldNotOpenNewIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the new issue page in your browser'**
+  String get forgeCouldNotOpenNewIssue;
 }
 
 class _AppLocalizationsDelegate

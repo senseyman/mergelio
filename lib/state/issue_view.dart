@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../domain/forge/forge_error.dart';
 import '../domain/forge/models.dart';
 import 'forge.dart';
+import 'forge_actions.dart';
 
 /// Which issue of which repository is open in the centre column.
 typedef IssueTarget = ({String repoPath, int number});
@@ -42,4 +44,17 @@ final issueConversationProvider = FutureProvider.family
       final forge = await ref.watch(forgeProvider(target.repoPath).future);
       if (forge == null) return null;
       return forge.issueConversation(target.number);
+    });
+
+/// The labels an issue on [path]'s repository can carry, read when they are
+/// about to be edited. Fails with [ForgeNotVisible] when the repository has
+/// no forge that takes writes.
+///
+/// AutoDispose: read fresh each time the labels are edited, since one made
+/// on the forge in the meantime should be on offer.
+final issueLabelChoicesProvider = FutureProvider.family
+    .autoDispose<List<String>, String>((ref, path) async {
+      final actions = await ref.watch(forgeActionsProvider(path).future);
+      if (actions == null) throw const ForgeNotVisible();
+      return actions.issueLabels();
     });

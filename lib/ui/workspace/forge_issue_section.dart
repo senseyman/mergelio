@@ -11,6 +11,7 @@ import '../../state/issue_view.dart';
 import '../../state/settings.dart';
 import '../../state/settings_controller.dart';
 import '../common/dialogs.dart';
+import 'create_issue.dart';
 import 'forge_presentation.dart';
 import 'sidebar_section.dart';
 
@@ -60,19 +61,40 @@ class ForgeIssueSection extends ConsumerWidget {
       emptyLabel: l.forgeNoIssues,
       open: open,
       onToggle: () => ctl.toggleSection('issues'),
-      trailing: IconButton(
-        icon: Icon(Icons.refresh, size: 14, color: context.tokens.textFaint),
-        tooltip: l.forgeRefresh,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(),
-        visualDensity: VisualDensity.compact,
-        // Goes through the scheduler rather than a bare invalidate, so a
-        // manual refresh also pushes the next scheduled tick out a full
-        // interval — otherwise a background tick could land moments later
-        // and spend the same rate-limit budget again for nothing.
-        onPressed: refreshing
-            ? null
-            : () => ref.read(forgeRefreshProvider).refreshNow(repoPath),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Always offered: with forge actions off it opens the forge's own
+          // page, so it is never a dead control.
+          IconButton(
+            icon: Icon(Icons.add, size: 14, color: context.tokens.textFaint),
+            tooltip: l.ixNew,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            visualDensity: VisualDensity.compact,
+            onPressed: () =>
+                startIssue(context, repoPath: repoPath, host: host),
+          ),
+          const SizedBox(width: 6),
+          IconButton(
+            icon: Icon(
+              Icons.refresh,
+              size: 14,
+              color: context.tokens.textFaint,
+            ),
+            tooltip: l.forgeRefresh,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            visualDensity: VisualDensity.compact,
+            // Goes through the scheduler rather than a bare invalidate, so a
+            // manual refresh also pushes the next scheduled tick out a full
+            // interval — otherwise a background tick could land moments
+            // later and spend the same rate-limit budget again for nothing.
+            onPressed: refreshing
+                ? null
+                : () => ref.read(forgeRefreshProvider).refreshNow(repoPath),
+          ),
+        ],
       ),
       children: [
         ...?panel?.when(
