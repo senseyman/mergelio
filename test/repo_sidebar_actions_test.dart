@@ -402,4 +402,38 @@ void main() {
       },
     );
   });
+
+  group('remote branch at HEAD', () {
+    RepoData dataWith(String remoteTip) => RepoData(
+      branches: const [
+        Branch(
+          name: 'main',
+          current: true,
+          tip: 'aaa',
+          upstream: 'origin/main',
+        ),
+      ],
+      remotes: const ['origin'],
+      remoteBranches: [
+        RemoteBranch(
+          remote: 'origin',
+          branch: 'main',
+          hasLocal: true,
+          tip: remoteTip,
+        ),
+      ],
+    );
+
+    testWidgets('carries the HEAD badge when it matches the local tip', (
+      tester,
+    ) async {
+      await _pump(tester, _FakeGit(), data: dataWith('aaa'));
+      expect(find.text('HEAD'), findsNWidgets(2));
+    });
+
+    testWidgets('stays plain once the tips diverge', (tester) async {
+      await _pump(tester, _FakeGit(), data: dataWith('bbb'));
+      expect(find.text('HEAD'), findsOneWidget);
+    });
+  });
 }
