@@ -189,6 +189,24 @@ void main() {
       expect(await result, isNull);
     });
 
+    testWidgets('reading the changes failing after cancel shows no error', (
+      tester,
+    ) async {
+      final ready = Completer<CommitPromptInput>();
+      final (_, l) = await _open(
+        tester,
+        _Fake(StreamController<String>()),
+        fallback: 'git',
+        input: () => ready.future,
+      );
+      await tester.tap(find.text(l.cancel));
+      await tester.pumpAndSettle();
+      ready.completeError(StateError('git died'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('git died'), findsNothing);
+      expect(find.text(l.aiGenOwnTitle), findsOneWidget);
+    });
+
     testWidgets('keep returns nothing', (tester) async {
       final answer = StreamController<String>();
       final (result, l) = await _open(tester, _Fake(answer), fallback: 'git');

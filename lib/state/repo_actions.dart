@@ -3897,18 +3897,19 @@ class RepoActions {
   }
 
   /// New messages for several commits at once: one rebase rewrites them all,
-  /// so the branch is rewritten once and undone in one step. A single commit
-  /// goes through [rewordCommit], which amends HEAD in place.
+  /// so the branch is rewritten once and undone in one step. Branches stacked
+  /// on the rewritten commits move with them. A blank message leaves its
+  /// commit as it is. Rewording HEAD alone amends it in place.
   Future<void> rewordCommits(Map<String, String> messages) async {
-    if (messages.isEmpty) return;
     final full = <String, String>{
       for (final e in messages.entries)
-        await _out(['rev-parse', e.key]): e.value,
+        if (e.value.trim().isNotEmpty)
+          await _out(['rev-parse', e.key]): e.value,
     };
-    if (full.length == 1) {
-      final e = full.entries.single;
-      final (:summary, :description) = splitCommitMessage(e.value);
-      await rewordCommit(e.key, summary, description: description);
+    if (full.isEmpty) return;
+    if (full.length == 1 && full.keys.single == await _headSha()) {
+      final (:summary, :description) = splitCommitMessage(full.values.single);
+      await rewordCommit(full.keys.single, summary, description: description);
       return;
     }
     for (final sha in full.keys) {
@@ -3960,7 +3961,7 @@ class RepoActions {
       );
     }
     if (steps.isEmpty) return;
-    await rebase(parent.isEmpty ? '--root' : parent, steps);
+    await rebase(parent.isEmpty ? '--root' : parent, steps, updateRefs: true);
   }
 
   /// The whole message of [sha], as git stores it.

@@ -35,6 +35,12 @@ void main() {
       expect(out, contains('diff --git a/huge.txt'));
       expect(out.length, lessThanOrEqualTo(400));
       expect(out, contains('huge.txt (+1000 -0, cut)'));
+      // Cut at a line end, never inside a line.
+      final kept = out.substring(0, out.indexOf('\nOther changed files'));
+      expect(
+        kept.trimRight().split('\n').last,
+        matches(RegExp(r'^\+line \d+ of huge\.txt$')),
+      );
     });
   });
 

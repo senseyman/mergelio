@@ -107,7 +107,8 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
     try {
       input = await widget.input();
     } on Object catch (e) {
-      _fail(e.toString());
+      // Cancelled meanwhile: the user has moved on, the failure is moot.
+      if (!_cancelled) _fail(e.toString());
       return;
     }
     if (!mounted || _closed || _cancelled) return;

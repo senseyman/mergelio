@@ -61,9 +61,10 @@ String capDiff(String diff, {int maxChars = kAiDiffBudget}) {
     if (kept.length + f.text.length <= maxChars) {
       kept.write(f.text);
     } else if (kept.isEmpty) {
+      // Cut at a line end: half a line, or half a character, reads as noise.
       final room = maxChars * 3 ~/ 4;
-      kept.write(f.text.substring(0, room));
-      kept.writeln();
+      final end = f.text.lastIndexOf('\n', room);
+      kept.write(f.text.substring(0, end > 0 ? end + 1 : room));
       omitted.add('${f.path} (+${f.added} -${f.removed}, cut)');
     } else {
       omitted.add('${f.path} (+${f.added} -${f.removed}, omitted)');

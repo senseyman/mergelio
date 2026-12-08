@@ -153,4 +153,36 @@ void main() {
     expect(await out(['log', '-1', '--format=%b', 'HEAD~2']), 'Body');
     expect(await actions.isRebaseInProgress(), isFalse);
   });
+
+  test(
+    'rewordCommits carries branches stacked on the rewritten commits',
+    () async {
+      final c = container();
+      final actions = c.read(repoActionsProvider(dir.path));
+      await commit('base.txt', 'base\n', 'base');
+      final one = await commit('a.txt', 'a\n', 'one');
+      await g(['branch', 'stacked']);
+      await commit('b.txt', 'b\n', 'two');
+
+      await actions.rewordCommits({one: 'One new'});
+
+      expect(await out(['log', '-1', '--format=%s', 'stacked']), 'One new');
+      expect(
+        await out(['rev-parse', 'stacked']),
+        await out(['rev-parse', 'HEAD^']),
+      );
+    },
+  );
+
+  test('rewordCommits leaves a commit with a blank message alone', () async {
+    final c = container();
+    final actions = c.read(repoActionsProvider(dir.path));
+    await commit('base.txt', 'base\n', 'base');
+    final one = await commit('a.txt', 'a\n', 'one');
+    final two = await commit('b.txt', 'b\n', 'two');
+
+    await actions.rewordCommits({one: '  \n ', two: 'Two new'});
+
+    expect(await out(['log', '--format=%s']), 'Two new\none\nbase');
+  });
 }
