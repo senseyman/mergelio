@@ -12,6 +12,7 @@ import '../../state/settings_controller.dart';
 import '../../state/workspace.dart';
 import '../common/dialogs.dart';
 import '../graph/commit_columns.dart';
+import 'ai_tab.dart';
 import 'editor_command_row.dart';
 import 'forge_account_row.dart';
 import 'logs_row.dart';
@@ -22,60 +23,123 @@ import 'repo_config_tab.dart';
 import 'ssh_key_error_text.dart';
 import 'updates_tab.dart';
 
-/// Preferences with General and Appearance tabs. All edits apply live and
+/// Preferences, in sections. All edits apply live and
 /// persist through the settings controller.
 Future<void> showPreferencesDialog(BuildContext context) => showAppModal<void>(
   context: context,
   title: AppLocalizations.of(context).prefsTitle,
   icon: Icons.settings_outlined,
-  width: 560,
+  width: 760,
   body: const SizedBox(height: 460, child: _PrefsBody()),
 );
 
-class _PrefsBody extends ConsumerWidget {
+/// Sections listed down the left, the chosen one on the right. Only the
+/// chosen section is built, so a section that reads something when it opens
+/// does so when it is picked, not when Preferences opens.
+class _PrefsBody extends ConsumerStatefulWidget {
   const _PrefsBody();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PrefsBody> createState() => _PrefsBodyState();
+}
+
+class _PrefsBodyState extends ConsumerState<_PrefsBody> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.tokens;
     final l = AppLocalizations.of(context);
     // The repository on screen, not one the dashboard is covering.
     final repo = ref.watch(workspaceProvider.select((w) => w.shownTab?.path));
-    return DefaultTabController(
-      length: 8,
-      child: Column(
-        children: [
-          TabBar(
-            isScrollable: true,
-            labelColor: t.textPrimary,
-            unselectedLabelColor: t.textFaint,
-            indicatorColor: t.accent,
-            tabs: [
-              Tab(text: l.prefsTabGeneral),
-              Tab(text: l.prefsTabRepository),
-              Tab(text: l.prefsTabNotifications),
-              Tab(text: l.prefsTabAppearance),
-              Tab(text: l.prefsTabShortcuts),
-              Tab(text: l.prefsTabCredentials),
-              Tab(text: l.prefsTabNetwork),
-              Tab(text: l.prefsTabUpdates),
+    final labels = [
+      l.prefsTabGeneral,
+      l.prefsTabRepository,
+      l.prefsTabNotifications,
+      l.prefsTabAppearance,
+      l.prefsTabShortcuts,
+      l.prefsTabCredentials,
+      l.prefsTabNetwork,
+      l.prefsTabAi,
+      l.prefsTabUpdates,
+    ];
+    final Widget section = switch (_index) {
+      0 => const _GeneralTab(),
+      1 => RepoConfigTab(repoPath: repo),
+      2 => const NotificationsTab(),
+      3 => const _AppearanceTab(),
+      4 => const _ShortcutsTab(),
+      5 => const _CredentialsTab(),
+      6 => NetworkTab(repoPath: repo),
+      7 => const AiTab(),
+      _ => const UpdatesTab(),
+    };
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 170,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                _SectionRow(
+                  key: ValueKey('prefs-section-$i'),
+                  label: labels[i],
+                  selected: i == _index,
+                  onTap: () => setState(() => _index = i),
+                ),
             ],
           ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                const _GeneralTab(),
-                RepoConfigTab(repoPath: repo),
-                const NotificationsTab(),
-                const _AppearanceTab(),
-                const _ShortcutsTab(),
-                const _CredentialsTab(),
-                NetworkTab(repoPath: repo),
-                const UpdatesTab(),
-              ],
+        ),
+        VerticalDivider(width: 1, thickness: 1, color: t.border),
+        Expanded(
+          // Keyed so switching sections never hands one section's state to
+          // another of the same type.
+          child: KeyedSubtree(key: ValueKey(_index), child: section),
+        ),
+      ],
+    );
+  }
+}
+
+/// One entry in the section list.
+class _SectionRow extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _SectionRow({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      child: Material(
+        color: selected ? t.accent.withValues(alpha: 0.16) : Colors.transparent,
+        borderRadius: BorderRadius.circular(6),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected ? t.textPrimary : t.textMuted,
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

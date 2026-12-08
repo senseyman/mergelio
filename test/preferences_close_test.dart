@@ -70,15 +70,13 @@ void main() {
       initial: const AppSettings(savedThemes: {'Midnight': '{}'}),
     );
 
-    // The tab bar scrolls; with more tabs this one starts off to the side.
-    await tester.ensureVisible(find.text('Appearance'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
-    // Saved themes sit at the bottom of a long tab.
+    // Saved themes sit at the bottom of a long tab; the section list on the
+    // left is a ListView too, so scroll the section's own one.
     await tester.dragUntilVisible(
       find.text('Midnight'),
-      find.byType(ListView),
+      find.byType(ListView).last,
       const Offset(0, -80),
     );
     await tester.pumpAndSettle();

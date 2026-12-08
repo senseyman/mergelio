@@ -63,14 +63,6 @@ Future<void> _openCredentialsTab(
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
 
-  // The tab bar is scrollable and Credentials sits past the fold, so bring
-  // it into view before tapping it.
-  await tester.dragUntilVisible(
-    find.text('Credentials'),
-    find.byType(TabBar),
-    const Offset(-200, 0),
-  );
-  await tester.pumpAndSettle();
   await tester.tap(find.text('Credentials'));
   // Not pumpAndSettle: the SSH key list below the account rows reads the
   // real filesystem and shows a spinner while pending, which animates
@@ -239,17 +231,13 @@ void main() {
 
       expect(find.text('10m'), findsOneWidget);
 
-      // '10m' is enough to prove the row rendered, but ensureVisible aligns
-      // to whatever it was asked to reveal — '5m' sits earlier in the same
-      // row and can still be clipped at the very edge of the viewport, which
-      // is exactly where a tap's hit test misses. Settle once more before
-      // tapping: dragUntilVisible stops as soon as the finder resolves, not
-      // once the scroll's own frame has finished laying out.
-      await tester.dragUntilVisible(
-        find.text('5m'),
-        _credentialsListView,
-        const Offset(0, -20),
+      // A drag stops wherever the finder first resolves, which can leave
+      // '5m' clipped under the dialog header where a tap misses. Centre it.
+      await Scrollable.ensureVisible(
+        tester.element(find.text('5m')),
+        alignment: 0.5,
       );
+      // Not pumpAndSettle: the SSH key list's spinner never settles here.
       await tester.pump();
       await tester.tap(find.text('5m'));
       await tester.pump();
