@@ -96,13 +96,40 @@ class _Status extends ConsumerWidget {
 
 /// The downloaded models to choose from. Shown only once the server is
 /// known to be Ollama; before that there is nothing to list.
-class _Models extends ConsumerWidget {
+class _Models extends ConsumerStatefulWidget {
   final String chosen;
   final ValueChanged<String> onChosen;
   const _Models({required this.chosen, required this.onChosen});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Models> createState() => _ModelsState();
+}
+
+class _ModelsState extends ConsumerState<_Models> {
+  late final _focus = FocusNode(debugLabel: 'ollama-model')
+    ..addListener(_onFocus);
+
+  /// Set while the menu is open. Closing it hands focus back to the button
+  /// once its animation ends, which would leave the button highlighted after
+  /// the choice is made, so that one return of focus is let go.
+  bool _menuOpen = false;
+
+  void _onFocus() {
+    if (_menuOpen && _focus.hasFocus) {
+      _menuOpen = false;
+      _focus.unfocus();
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = widget.chosen;
     final t = context.tokens;
     final l = AppLocalizations.of(context);
     final status = ref.watch(ollamaStatusProvider).valueOrNull;
@@ -136,6 +163,11 @@ class _Models extends ConsumerWidget {
         DropdownButton<String>(
           key: const ValueKey('ollama-model'),
           isExpanded: true,
+          isDense: true,
+          dropdownColor: t.bgElevated,
+          // The theme default is a flat grey block; keyboard focus still
+          // shows, in the app's own colour.
+          focusColor: t.active,
           value: chosen.isEmpty ? null : chosen,
           hint: Text(l.aiOllamaModelNone, style: faint),
           style: AppFonts.mns(size: 12.5, color: t.textPrimary),
@@ -148,8 +180,10 @@ class _Models extends ConsumerWidget {
             for (final n in names)
               DropdownMenuItem(value: n, child: Text(label[n]!)),
           ],
+          focusNode: _focus,
+          onTap: () => _menuOpen = true,
           onChanged: (v) {
-            if (v != null && v != chosen) onChosen(v);
+            if (v != null && v != chosen) widget.onChosen(v);
           },
         ),
         if (missing) Text(l.aiOllamaModelMissing(chosen), style: danger),
@@ -175,14 +209,20 @@ class _AddressField extends StatefulWidget {
 }
 
 class _AddressFieldState extends State<_AddressField> {
-  late final _field = TextEditingController(text: widget.url);
+  late final _field = TextEditingController(text: _shown(widget.url));
+
+  /// The stored address as the field shows it: empty means the default, and
+  /// the default is spelled out so it is plain where requests go.
+  static String _shown(String url) => url.isEmpty ? kDefaultOllamaUrl : url;
   late final _focus = FocusNode()..addListener(_onFocus);
   bool _invalid = false;
 
   @override
   void didUpdateWidget(_AddressField old) {
     super.didUpdateWidget(old);
-    if (old.url != widget.url && !_focus.hasFocus) _field.text = widget.url;
+    if (old.url != widget.url && !_focus.hasFocus) {
+      _field.text = _shown(widget.url);
+    }
   }
 
   @override
@@ -197,7 +237,10 @@ class _AddressFieldState extends State<_AddressField> {
   }
 
   void _save() {
-    final text = _field.text.trim();
+    var text = _field.text.trim();
+    if (text.isEmpty) _field.text = kDefaultOllamaUrl;
+    // The default is stored as empty, so it keeps following the default.
+    if (text == kDefaultOllamaUrl) text = '';
     final ok = ollamaBaseUri(text) != null;
     if (_invalid == ok) setState(() => _invalid = !ok);
     if (ok && text != widget.url) widget.onChanged(text);

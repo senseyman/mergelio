@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,6 +96,77 @@ void main() {
     await tester.tap(find.text('qwen2.5-coder:7b').last);
     await tester.pumpAndSettle();
     expect(ctl.state.ollamaModel, 'qwen2.5-coder:7b');
+  });
+
+  testWidgets('the address field shows the default address', (tester) async {
+    final (ctl, _) = await _pump(
+      tester,
+      settings: const AppSettings(),
+      client: _ollama([]),
+    );
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+    TextField field() => tester.widget<TextField>(find.byType(TextField));
+    expect(field().controller!.text, 'http://localhost:11434');
+
+    // Cleared, it goes back to the default, which is stored as "default".
+    await tester.enterText(find.byType(TextField), '');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(field().controller!.text, 'http://localhost:11434');
+    expect(ctl.state.ollamaUrl, '');
+  });
+
+  testWidgets('opened with Ollama on, the field already shows the default', (
+    tester,
+  ) async {
+    await _pump(tester, client: _ollama([]));
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'http://localhost:11434');
+  });
+
+  testWidgets('typing the default address stores it as the default', (
+    tester,
+  ) async {
+    final (ctl, _) = await _pump(
+      tester,
+      settings: const AppSettings(
+        ollamaEnabled: true,
+        ollamaUrl: 'http://gpu-box:11434',
+      ),
+      client: _ollama([]),
+    );
+    await tester.enterText(find.byType(TextField), 'http://localhost:11434');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(ctl.state.ollamaUrl, '');
+  });
+
+  testWidgets('picking a model does not leave the dropdown highlighted', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
+      await _pump(tester, client: _ollama([]));
+      await tester.tap(find.byKey(const ValueKey('ollama-model')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('qwen2.5-coder:7b').last);
+      await tester.pumpAndSettle();
+      final dropdown = find.byKey(const ValueKey('ollama-model'));
+      final focused = FocusManager.instance.primaryFocus?.context;
+      final inDropdown =
+          focused != null &&
+          find
+              .descendant(
+                of: dropdown,
+                matching: find.byElementPredicate((e) => e == focused),
+              )
+              .evaluate()
+              .isNotEmpty;
+      expect(inDropdown, isFalse);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('a chosen model that was removed is called out', (tester) async {
