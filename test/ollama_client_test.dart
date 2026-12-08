@@ -127,4 +127,135 @@ void main() {
       );
     });
   });
+
+  group('chat', () {
+    MockClient streaming(
+      List<String> lines, {
+      int status = 200,
+      List<http.BaseRequest>? seen,
+      Duration gap = Duration.zero,
+      bool hang = false,
+    }) => MockClient.streaming((req, body) async {
+      seen?.add(req);
+      final out = StreamController<List<int>>();
+      () async {
+        for (final l in lines) {
+          if (gap > Duration.zero) await Future<void>.delayed(gap);
+          out.add(utf8.encode('$l\n'));
+        }
+        if (!hang) await out.close();
+      }();
+      return http.StreamedResponse(out.stream, status);
+    });
+
+    const msgs = [OllamaChatMessage('user', 'hi')];
+
+    test('streams content and sends model, messages and options', () async {
+      final seen = <http.BaseRequest>[];
+      final c = OllamaClient(
+        streaming([
+          '{"message":{"content":"Add "},"done":false}',
+          '{"message":{"content":"x"},"done":false}',
+          '{"done":true}',
+        ], seen: seen),
+      );
+      final parts = await c.chat(_base, 'gemma3:4b', msgs).toList();
+      expect(parts.join(), 'Add x');
+      final req = seen.single as http.Request;
+      expect(req.url.toString(), 'http://localhost:11434/api/chat');
+      expect(req.method, 'POST');
+      final body = jsonDecode(req.body) as Map;
+      expect(body['model'], 'gemma3:4b');
+      expect(body['stream'], isTrue);
+      expect((body['messages'] as List).single, {
+        'role': 'user',
+        'content': 'hi',
+      });
+      expect((body['options'] as Map)['num_ctx'], 8192);
+    });
+
+    test('a chunk split across reads is put back together', () async {
+      final c = OllamaClient(
+        MockClient.streaming((req, body) async {
+          final line = '{"message":{"content":"Fix"},"done":true}\n';
+          return http.StreamedResponse(
+            Stream.fromIterable([
+              utf8.encode(line.substring(0, 10)),
+              utf8.encode(line.substring(10)),
+            ]),
+            200,
+          );
+        }),
+      );
+      expect((await c.chat(_base, 'm', msgs).toList()).join(), 'Fix');
+    });
+
+    test('an error line becomes an error with the server text', () async {
+      final c = OllamaClient(streaming(['{"error":"model not found"}']));
+      await expectLater(
+        c.chat(_base, 'm', msgs).toList(),
+        throwsA(
+          isA<OllamaChatException>().having(
+            (e) => e.message,
+            'message',
+            'model not found',
+          ),
+        ),
+      );
+    });
+
+    test('a non-200 reply is an error', () async {
+      final c = OllamaClient(
+        streaming(['{"error":"no such model"}'], status: 404),
+      );
+      await expectLater(
+        c.chat(_base, 'm', msgs).toList(),
+        throwsA(isA<OllamaChatException>()),
+      );
+    });
+
+    test('a connection failure is an error', () async {
+      final c = OllamaClient(
+        MockClient.streaming((_, _) async => throw const SocketException('x')),
+      );
+      await expectLater(
+        c.chat(_base, 'm', msgs).toList(),
+        throwsA(isA<OllamaChatException>()),
+      );
+    });
+
+    test('a stream that goes quiet times out', () async {
+      final c = OllamaClient(
+        streaming(['{"message":{"content":"A"},"done":false}'], hang: true),
+        chatIdleTimeout: const Duration(milliseconds: 50),
+      );
+      await expectLater(
+        c.chat(_base, 'm', msgs).toList(),
+        throwsA(isA<OllamaChatException>()),
+      );
+    });
+
+    test('a server that never starts answering times out', () async {
+      final c = OllamaClient(
+        MockClient.streaming(
+          (_, _) => Completer<http.StreamedResponse>().future,
+        ),
+        chatStartTimeout: const Duration(milliseconds: 50),
+      );
+      await expectLater(
+        c.chat(_base, 'm', msgs).toList(),
+        throwsA(isA<OllamaChatException>()),
+      );
+    });
+
+    test('ending without done is an error, not a short message', () async {
+      final c = OllamaClient(
+        streaming(['{"message":{"content":"Ad"},"done":false}']),
+      );
+      await expectLater(
+        c.chat(_base, 'm', msgs).toList(),
+        throwsA(isA<OllamaChatException>()),
+      );
+    });
+  });
 }

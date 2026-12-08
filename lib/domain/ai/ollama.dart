@@ -138,3 +138,37 @@ class OllamaHttpError extends OllamaStatus {
 class OllamaNotOllama extends OllamaStatus {
   const OllamaNotOllama();
 }
+
+/// One turn of a conversation sent to `/api/chat`.
+class OllamaChatMessage {
+  /// 'system', 'user' or 'assistant'.
+  final String role;
+  final String content;
+  const OllamaChatMessage(this.role, this.content);
+
+  Map<String, String> toJson() => {'role': role, 'content': content};
+}
+
+/// One line of a streamed `/api/chat` reply.
+class OllamaChatChunk {
+  final String content;
+  final bool done;
+
+  /// What the server said went wrong, when the line is an error.
+  final String? error;
+  const OllamaChatChunk({this.content = '', this.done = false, this.error});
+}
+
+/// A streamed reply line, or null when it is not one.
+OllamaChatChunk? parseChatChunk(String line) {
+  final json = _decode(line);
+  if (json is! Map) return null;
+  final error = json['error'];
+  if (error is String) return OllamaChatChunk(error: error, done: true);
+  final message = json['message'];
+  final content = message is Map ? message['content'] : null;
+  return OllamaChatChunk(
+    content: content is String ? content : '',
+    done: json['done'] == true,
+  );
+}
