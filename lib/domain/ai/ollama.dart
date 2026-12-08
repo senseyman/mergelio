@@ -13,6 +13,9 @@ Uri? ollamaBaseUri(String typed) {
   if (uri == null) return null;
   if (uri.scheme != 'http' && uri.scheme != 'https') return null;
   if (uri.host.isEmpty) return null;
+  // Ollama has no login of its own, and settings are stored in plain text
+  // and shown in the address field, so a password has nowhere safe to live.
+  if (uri.userInfo.isNotEmpty) return null;
   var path = uri.path;
   while (path.endsWith('/')) {
     path = path.substring(0, path.length - 1);
@@ -20,7 +23,6 @@ Uri? ollamaBaseUri(String typed) {
   // Built afresh: Uri.replace treats a null query or fragment as "keep".
   return Uri(
     scheme: uri.scheme,
-    userInfo: uri.userInfo,
     host: uri.host,
     port: uri.hasPort ? uri.port : null,
     path: path,
@@ -123,6 +125,13 @@ class OllamaConnected extends OllamaStatus {
 /// Nothing answered: not running, wrong port, or it timed out.
 class OllamaUnreachable extends OllamaStatus {
   const OllamaUnreachable();
+}
+
+/// Something answered with an error code, such as a proxy in front of
+/// Ollama asking for a login. Worth showing as is: it may still be Ollama.
+class OllamaHttpError extends OllamaStatus {
+  final int statusCode;
+  const OllamaHttpError(this.statusCode);
 }
 
 /// Something answered, but not the way Ollama does.

@@ -6808,7 +6808,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiOllamaAddressInvalid =>
-      'Enter an http:// or https:// address, such as http://localhost:11434';
+      'Enter an http:// or https:// address without a user name or password, such as http://localhost:11434';
 
   @override
   String get aiOllamaChecking => 'Checking…';
@@ -6826,6 +6826,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiOllamaNotOllama =>
       'Something answered at this address, but it is not Ollama';
+
+  @override
+  String aiOllamaHttpError(int code) {
+    return 'The server answered with HTTP $code. If Ollama is behind a proxy, check that it lets requests through.';
+  }
 
   @override
   String get aiOllamaRefresh => 'Check again';

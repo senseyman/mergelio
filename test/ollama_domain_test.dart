@@ -27,6 +27,12 @@ void main() {
       expect(ollamaBaseUri('http://'), isNull);
       expect(ollamaBaseUri('not a url'), isNull);
     });
+
+    test('rejects a user name or password in the address', () {
+      // Settings are stored in plain text and the field shows its value.
+      expect(ollamaBaseUri('http://me:s3cret@gpu-box:11434'), isNull);
+      expect(ollamaBaseUri('http://me@gpu-box:11434'), isNull);
+    });
   });
 
   test('ollamaEndpoint keeps a base path and adds /api once', () {

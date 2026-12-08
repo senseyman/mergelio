@@ -6942,7 +6942,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get aiOllamaAddressInvalid =>
-      'Введіть адресу http:// або https://, наприклад http://localhost:11434';
+      'Введіть адресу http:// або https:// без імені користувача й пароля, наприклад http://localhost:11434';
 
   @override
   String get aiOllamaChecking => 'Перевірка…';
@@ -6960,6 +6960,11 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get aiOllamaNotOllama =>
       'За цією адресою щось відповідає, але це не Ollama';
+
+  @override
+  String aiOllamaHttpError(int code) {
+    return 'Сервер відповів кодом HTTP $code. Якщо Ollama стоїть за проксі, перевірте, що він пропускає запити.';
+  }
 
   @override
   String get aiOllamaRefresh => 'Перевірити ще раз';

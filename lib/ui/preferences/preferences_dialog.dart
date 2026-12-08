@@ -46,6 +46,14 @@ class _PrefsBody extends ConsumerStatefulWidget {
 class _PrefsBodyState extends ConsumerState<_PrefsBody> {
   int _index = 0;
 
+  void _select(int i) {
+    // Fields here save when they lose focus. Let them, before the section
+    // holding them is taken down: the focus change lands in a microtask,
+    // ahead of the frame that rebuilds.
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _index = i);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -87,7 +95,7 @@ class _PrefsBodyState extends ConsumerState<_PrefsBody> {
                   key: ValueKey('prefs-section-$i'),
                   label: labels[i],
                   selected: i == _index,
-                  onTap: () => setState(() => _index = i),
+                  onTap: () => _select(i),
                 ),
             ],
           ),

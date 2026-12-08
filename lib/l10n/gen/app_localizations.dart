@@ -10877,7 +10877,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiOllamaAddressInvalid.
   ///
   /// In en, this message translates to:
-  /// **'Enter an http:// or https:// address, such as http://localhost:11434'**
+  /// **'Enter an http:// or https:// address without a user name or password, such as http://localhost:11434'**
   String get aiOllamaAddressInvalid;
 
   /// No description provided for @aiOllamaChecking.
@@ -10903,6 +10903,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something answered at this address, but it is not Ollama'**
   String get aiOllamaNotOllama;
+
+  /// No description provided for @aiOllamaHttpError.
+  ///
+  /// In en, this message translates to:
+  /// **'The server answered with HTTP {code}. If Ollama is behind a proxy, check that it lets requests through.'**
+  String aiOllamaHttpError(int code);
 
   /// No description provided for @aiOllamaRefresh.
   ///

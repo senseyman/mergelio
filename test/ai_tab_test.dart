@@ -138,21 +138,28 @@ void main() {
     expect(find.text(l.aiOllamaModelsFailed), findsOneWidget);
   });
 
-  testWidgets('a password in the address is never shown in the status', (
+  testWidgets('an address with a password is refused and not saved', (
+    tester,
+  ) async {
+    final (ctl, l) = await _pump(tester, client: _ollama([]));
+    await tester.enterText(
+      find.byType(TextField),
+      'http://me:s3cret@gpu-box:11434',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text(l.aiOllamaAddressInvalid), findsOneWidget);
+    expect(ctl.state.ollamaUrl, '');
+  });
+
+  testWidgets('an error code from the server is shown with the code', (
     tester,
   ) async {
     final (_, l) = await _pump(
       tester,
-      settings: const AppSettings(
-        ollamaEnabled: true,
-        ollamaUrl: 'http://me:s3cret@gpu-box:11434',
-      ),
-      client: _ollama([], mode: 'down'),
+      client: MockClient((_) async => http.Response('no', 401)),
     );
-    expect(
-      find.text(l.aiOllamaUnreachable('http://gpu-box:11434')),
-      findsOneWidget,
-    );
+    expect(find.text(l.aiOllamaHttpError(401)), findsOneWidget);
   });
 
   testWidgets('something other than Ollama on the port', (tester) async {

@@ -41,6 +41,15 @@ void main() {
       expect(await c.status(_base), isA<OllamaNotOllama>());
     });
 
+    test('other error codes are reported with the code', () async {
+      for (final code in [401, 403, 500, 502]) {
+        final c = _client((_) async => http.Response('x', code));
+        final s = await c.status(_base);
+        expect(s, isA<OllamaHttpError>(), reason: '$code');
+        expect((s as OllamaHttpError).statusCode, code);
+      }
+    });
+
     test('a web page on the port is something other than Ollama', () async {
       final c = _client((_) async => http.Response('<html></html>', 200));
       expect(await c.status(_base), isA<OllamaNotOllama>());

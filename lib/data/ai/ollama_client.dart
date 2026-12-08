@@ -20,7 +20,9 @@ class OllamaClient {
   Future<OllamaStatus> status(Uri base) async {
     final r = await _get(ollamaEndpoint(base, 'version'));
     if (r == null) return const OllamaUnreachable();
-    if (r.statusCode != 200) return const OllamaNotOllama();
+    // Every Ollama has this endpoint, so a missing one means something else.
+    if (r.statusCode == 404) return const OllamaNotOllama();
+    if (r.statusCode != 200) return OllamaHttpError(r.statusCode);
     final version = parseOllamaVersion(r.body);
     return version == null ? const OllamaNotOllama() : OllamaConnected(version);
   }

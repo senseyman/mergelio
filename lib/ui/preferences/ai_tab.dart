@@ -62,8 +62,7 @@ class _Status extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final url = ref.watch(settingsProvider.select((s) => s.ollamaUrl));
     final status = ref.watch(ollamaStatusProvider);
-    // Without user info: the status line must never show a password.
-    final address = ollamaBaseUri(url)?.replace(userInfo: '').toString() ?? '';
+    final address = ollamaBaseUri(url)?.toString() ?? '';
     final (String text, Color color) = switch (status.valueOrNull) {
       null => (l.aiOllamaChecking, t.textFaint),
       OllamaConnected(:final version) => (
@@ -72,6 +71,10 @@ class _Status extends ConsumerWidget {
       ),
       OllamaUnreachable() => (l.aiOllamaUnreachable(address), t.danger),
       OllamaNotOllama() => (l.aiOllamaNotOllama, t.danger),
+      OllamaHttpError(:final statusCode) => (
+        l.aiOllamaHttpError(statusCode),
+        t.danger,
+      ),
       OllamaBadAddress() => (l.aiOllamaAddressInvalid, t.danger),
       OllamaOff() => ('', t.textFaint),
     };
