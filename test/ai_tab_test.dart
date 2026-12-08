@@ -23,6 +23,9 @@ MockClient _ollama(
   seen.add(r.url);
   if (mode == 'down') throw const SocketException('Connection refused');
   if (mode == 'web') return http.Response('<html></html>', 200);
+  if (mode == 'tags-fail' && r.url.path.endsWith('/api/tags')) {
+    return http.Response('boom', 500);
+  }
   if (r.url.path.endsWith('/api/version')) {
     return http.Response('{"version":"0.5.1"}', 200);
   }
@@ -125,6 +128,31 @@ void main() {
     await tester.tap(find.text(l.aiOllamaRefresh));
     await tester.pumpAndSettle();
     expect(seen.length, greaterThan(before));
+  });
+
+  testWidgets('a model list that fails is said, not left blank', (
+    tester,
+  ) async {
+    final (_, l) = await _pump(tester, client: _ollama([], mode: 'tags-fail'));
+    expect(find.text(l.aiOllamaConnected('0.5.1')), findsOneWidget);
+    expect(find.text(l.aiOllamaModelsFailed), findsOneWidget);
+  });
+
+  testWidgets('a password in the address is never shown in the status', (
+    tester,
+  ) async {
+    final (_, l) = await _pump(
+      tester,
+      settings: const AppSettings(
+        ollamaEnabled: true,
+        ollamaUrl: 'http://me:s3cret@gpu-box:11434',
+      ),
+      client: _ollama([], mode: 'down'),
+    );
+    expect(
+      find.text(l.aiOllamaUnreachable('http://gpu-box:11434')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('something other than Ollama on the port', (tester) async {

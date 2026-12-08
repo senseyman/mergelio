@@ -13,6 +13,14 @@ void main() {
       expect(ollamaBaseUri('https://h/ollama/').toString(), 'https://h/ollama');
     });
 
+    test('drops a query and fragment so they never reach the endpoints', () {
+      expect(ollamaBaseUri('http://h:1/?x=1#f').toString(), 'http://h:1');
+      expect(
+        ollamaEndpoint(ollamaBaseUri('http://h:1/p?x=1')!, 'tags').toString(),
+        'http://h:1/p/api/tags',
+      );
+    });
+
     test('rejects anything that is not an http(s) url with a host', () {
       expect(ollamaBaseUri('ftp://h'), isNull);
       expect(ollamaBaseUri('localhost:11434'), isNull);

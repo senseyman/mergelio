@@ -17,7 +17,14 @@ Uri? ollamaBaseUri(String typed) {
   while (path.endsWith('/')) {
     path = path.substring(0, path.length - 1);
   }
-  return uri.replace(path: path, query: null, fragment: null);
+  // Built afresh: Uri.replace treats a null query or fragment as "keep".
+  return Uri(
+    scheme: uri.scheme,
+    userInfo: uri.userInfo,
+    host: uri.host,
+    port: uri.hasPort ? uri.port : null,
+    path: path,
+  );
 }
 
 /// `<base>/api/<name>`, keeping any path the base already has (Ollama behind

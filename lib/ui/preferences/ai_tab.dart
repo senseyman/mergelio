@@ -62,7 +62,8 @@ class _Status extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final url = ref.watch(settingsProvider.select((s) => s.ollamaUrl));
     final status = ref.watch(ollamaStatusProvider);
-    final address = ollamaBaseUri(url)?.toString() ?? url;
+    // Without user info: the status line must never show a password.
+    final address = ollamaBaseUri(url)?.replace(userInfo: '').toString() ?? '';
     final (String text, Color color) = switch (status.valueOrNull) {
       null => (l.aiOllamaChecking, t.textFaint),
       OllamaConnected(:final version) => (
@@ -195,7 +196,7 @@ class _AddressFieldState extends State<_AddressField> {
   void _save() {
     final text = _field.text.trim();
     final ok = ollamaBaseUri(text) != null;
-    if (ok != !_invalid) setState(() => _invalid = !ok);
+    if (_invalid == ok) setState(() => _invalid = !ok);
     if (ok && text != widget.url) widget.onChanged(text);
   }
 

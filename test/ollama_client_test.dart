@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,23 @@ void main() {
       final models = await c.models(_base);
       expect(models!.map((m) => m.name), ['a', 'b']);
       expect(seen.single.toString(), 'http://localhost:11434/api/tags');
+    });
+
+    test('names are read as utf-8 even without a charset', () async {
+      final c = _client(
+        (_) async => http.Response.bytes(
+          utf8.encode('{"models":[{"name":"модель:1b"}]}'),
+          200,
+          headers: {'content-type': 'application/json'},
+        ),
+      );
+      expect((await c.models(_base))!.single.name, 'модель:1b');
+    });
+
+    test('a TLS failure is unreachable, not an exception', () async {
+      final c = _client((_) async => throw const TlsException('bad cert'));
+      expect(await c.status(_base), isA<OllamaUnreachable>());
+      expect(await c.models(_base), isNull);
     });
 
     test('null on a failed request', () async {

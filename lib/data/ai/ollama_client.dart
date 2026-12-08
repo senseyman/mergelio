@@ -35,13 +35,12 @@ class OllamaClient {
   Future<http.Response?> _get(Uri url) async {
     try {
       return await _http.get(url).timeout(timeout);
-    } on SocketException {
+    } on IOException {
+      // Refused connections, TLS failures and the like.
       return null;
     } on TimeoutException {
       return null;
     } on http.ClientException {
-      return null;
-    } on HandshakeException {
       return null;
     }
   }
