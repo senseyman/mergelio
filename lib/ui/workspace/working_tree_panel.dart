@@ -1686,7 +1686,15 @@ class _ComposerState extends ConsumerState<_Composer> {
                         key: const ValueKey('composer-ai'),
                         tooltip: l.aiGenButton,
                         icon: const Icon(Icons.auto_awesome, size: 16),
-                        onPressed: _draftReady ? _aiWrite : null,
+                        // Nothing staged leaves the model nothing to
+                        // describe, unless the commit is an amend or a merge.
+                        onPressed:
+                            _draftReady &&
+                                (widget.stagedCount > 0 ||
+                                    _amend ||
+                                    widget.merging)
+                            ? _aiWrite
+                            : null,
                       )
                     : null,
                 // A meter, not a rule: an over-long subject is still allowed.

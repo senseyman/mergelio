@@ -92,6 +92,10 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
   late final _field = TextEditingController(text: widget.fallback ?? '');
   var _closed = false;
 
+  /// Set by Cancel. Reading the changes can still be under way then, and
+  /// must not go on to start the model.
+  var _cancelled = false;
+
   @override
   void initState() {
     super.initState();
@@ -106,7 +110,7 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
       _fail(e.toString());
       return;
     }
-    if (!mounted || _closed) return;
+    if (!mounted || _closed || _cancelled) return;
     _sub = widget.generator
         .generate(input)
         .listen(
@@ -140,6 +144,7 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
   }
 
   void _cancel() {
+    _cancelled = true;
     _sub?.cancel();
     _sub = null;
     if (widget.fallback == null) {

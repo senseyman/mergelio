@@ -34,6 +34,7 @@ Future<(Future<String?>, AppLocalizations)> _open(
   AiCommitGenerator gen, {
   String? fallback,
   String? subtitle,
+  Future<CommitPromptInput> Function()? input,
 }) async {
   late Future<String?> result;
   await tester.pumpWidget(
@@ -47,7 +48,7 @@ Future<(Future<String?>, AppLocalizations)> _open(
             onPressed: () => result = showAiMessageDialog(
               context,
               generator: gen,
-              input: () async => _input,
+              input: input ?? () async => _input,
               fallback: fallback,
               subtitle: subtitle,
             ),
@@ -163,6 +164,29 @@ void main() {
       await tester.tap(find.text(l.apply));
       await tester.pumpAndSettle();
       expect(await result, 'Mine');
+    });
+
+    testWidgets('cancel while the changes are read never starts the model', (
+      tester,
+    ) async {
+      final ready = Completer<CommitPromptInput>();
+      final answer = StreamController<String>();
+      final gen = _Fake(answer);
+      final (result, l) = await _open(
+        tester,
+        gen,
+        fallback: 'git',
+        input: () => ready.future,
+      );
+      await tester.tap(find.text(l.cancel));
+      await tester.pumpAndSettle();
+      ready.complete(_input);
+      await tester.pumpAndSettle();
+      expect(answer.hasListener, isFalse);
+      expect(find.text(l.aiGenOwnTitle), findsOneWidget);
+      await tester.tap(find.text(l.aiGenKeep));
+      await tester.pumpAndSettle();
+      expect(await result, isNull);
     });
 
     testWidgets('keep returns nothing', (tester) async {

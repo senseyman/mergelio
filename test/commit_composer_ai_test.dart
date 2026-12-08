@@ -111,6 +111,7 @@ Widget _harness(
   Future<void>? templateGate,
   String Function()? templateSource,
   AiCommitGenerator? generator,
+  bool staged = true,
 }) => ProviderScope(
   overrides: [
     aiCommitGeneratorProvider.overrideWithValue(generator),
@@ -135,7 +136,20 @@ Widget _harness(
     supportedLocales: AppLocalizations.supportedLocales,
     theme: ThemeData(extensions: [AppTokens.dark()]),
     home: Scaffold(
-      body: WorkingTreePanel(repoPath: '/r', data: _data(branch)),
+      body: WorkingTreePanel(
+        repoPath: '/r',
+        data: staged
+            ? _data(branch)
+            : RepoData(
+                working: const [
+                  WorkingFile(
+                    path: 'unstaged.txt',
+                    worktree: GitChange.modified,
+                  ),
+                ],
+                branches: [Branch(name: branch, current: true)],
+              ),
+      ),
     ),
   ),
 );
@@ -174,6 +188,22 @@ void main() {
   testWidgets('no AI button unless AI is ready', (tester) async {
     await _pump(tester, _harness(_FakeActions(), InMemoryKeyValueStore()));
     expect(find.byKey(const ValueKey('composer-ai')), findsNothing);
+  });
+
+  testWidgets('with nothing staged the AI button is off', (tester) async {
+    await _pump(
+      tester,
+      _harness(
+        _FakeActions(),
+        InMemoryKeyValueStore(),
+        generator: _Gen('x'),
+        staged: false,
+      ),
+    );
+    final button = tester.widget<IconButton>(
+      find.byKey(const ValueKey('composer-ai')),
+    );
+    expect(button.onPressed, isNull);
   });
 
   testWidgets('the AI button fills summary and description', (tester) async {
