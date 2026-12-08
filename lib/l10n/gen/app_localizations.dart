@@ -10843,6 +10843,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open the new issue page in your browser'**
   String get forgeCouldNotOpenNewIssue;
+
+  /// No description provided for @prefsTabAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI'**
+  String get prefsTabAi;
+
+  /// No description provided for @aiOllamaTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local models (Ollama)'**
+  String get aiOllamaTitle;
+
+  /// No description provided for @aiOllamaEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Use local Ollama models'**
+  String get aiOllamaEnable;
+
+  /// No description provided for @aiOllamaEnableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mergelio talks only to the Ollama server at the address below. Nothing is contacted while this is off.'**
+  String get aiOllamaEnableHint;
+
+  /// No description provided for @aiOllamaAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address'**
+  String get aiOllamaAddress;
+
+  /// No description provided for @aiOllamaAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an http:// or https:// address without a user name or password, such as http://localhost:11434'**
+  String get aiOllamaAddressInvalid;
+
+  /// No description provided for @aiOllamaChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get aiOllamaChecking;
+
+  /// No description provided for @aiOllamaConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected — Ollama {version}'**
+  String aiOllamaConnected(String version);
+
+  /// No description provided for @aiOllamaUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Ollama is not running at {address}'**
+  String aiOllamaUnreachable(String address);
+
+  /// No description provided for @aiOllamaNotOllama.
+  ///
+  /// In en, this message translates to:
+  /// **'Something answered at this address, but it is not Ollama'**
+  String get aiOllamaNotOllama;
+
+  /// No description provided for @aiOllamaHttpError.
+  ///
+  /// In en, this message translates to:
+  /// **'The server answered with HTTP {code}. If Ollama is behind a proxy, check that it lets requests through.'**
+  String aiOllamaHttpError(int code);
+
+  /// No description provided for @aiOllamaRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get aiOllamaRefresh;
+
+  /// No description provided for @aiOllamaModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get aiOllamaModel;
+
+  /// No description provided for @aiOllamaNoModels.
+  ///
+  /// In en, this message translates to:
+  /// **'No models downloaded yet. Run “ollama pull <model>” in a terminal, then check again.'**
+  String get aiOllamaNoModels;
+
+  /// No description provided for @aiOllamaModelsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not list the downloaded models'**
+  String get aiOllamaModelsFailed;
+
+  /// No description provided for @aiOllamaModelNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a model'**
+  String get aiOllamaModelNone;
+
+  /// No description provided for @aiOllamaModelMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} is no longer downloaded on this server'**
+  String aiOllamaModelMissing(String model);
 }
 
 class _AppLocalizationsDelegate

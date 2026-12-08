@@ -6789,4 +6789,67 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get forgeCouldNotOpenNewIssue =>
       'Could not open the new issue page in your browser';
+
+  @override
+  String get prefsTabAi => 'AI';
+
+  @override
+  String get aiOllamaTitle => 'Local models (Ollama)';
+
+  @override
+  String get aiOllamaEnable => 'Use local Ollama models';
+
+  @override
+  String get aiOllamaEnableHint =>
+      'Mergelio talks only to the Ollama server at the address below. Nothing is contacted while this is off.';
+
+  @override
+  String get aiOllamaAddress => 'Server address';
+
+  @override
+  String get aiOllamaAddressInvalid =>
+      'Enter an http:// or https:// address without a user name or password, such as http://localhost:11434';
+
+  @override
+  String get aiOllamaChecking => 'Checking…';
+
+  @override
+  String aiOllamaConnected(String version) {
+    return 'Connected — Ollama $version';
+  }
+
+  @override
+  String aiOllamaUnreachable(String address) {
+    return 'Ollama is not running at $address';
+  }
+
+  @override
+  String get aiOllamaNotOllama =>
+      'Something answered at this address, but it is not Ollama';
+
+  @override
+  String aiOllamaHttpError(int code) {
+    return 'The server answered with HTTP $code. If Ollama is behind a proxy, check that it lets requests through.';
+  }
+
+  @override
+  String get aiOllamaRefresh => 'Check again';
+
+  @override
+  String get aiOllamaModel => 'Model';
+
+  @override
+  String get aiOllamaNoModels =>
+      'No models downloaded yet. Run “ollama pull <model>” in a terminal, then check again.';
+
+  @override
+  String get aiOllamaModelsFailed => 'Could not list the downloaded models';
+
+  @override
+  String get aiOllamaModelNone => 'Choose a model';
+
+  @override
+  String aiOllamaModelMissing(String model) {
+    return '$model is no longer downloaded on this server';
+  }
 }

@@ -2128,5 +2128,22 @@
   "ixHintOff": "Щоб створювати тікети в Mergelio, увімкніть «Дозволити дії на форджі» у Налаштуваннях → Облікові дані.",
   "ixHintNoToken": "Щоб створювати тікети в Mergelio, додайте токен {forge} у Налаштуваннях → Облікові дані.",
   "ixHintReadOnly": "Цей токен може лише читати. Для створення тікетів у Mergelio потрібна область «{scope}».",
-  "forgeCouldNotOpenNewIssue": "Не вдалося відкрити сторінку нового тікета у браузері"
+  "forgeCouldNotOpenNewIssue": "Не вдалося відкрити сторінку нового тікета у браузері",
+  "prefsTabAi": "ШІ",
+  "aiOllamaTitle": "Локальні моделі (Ollama)",
+  "aiOllamaEnable": "Використовувати локальні моделі Ollama",
+  "aiOllamaEnableHint": "Mergelio звертається лише до сервера Ollama за адресою нижче. Поки це вимкнено, жодних запитів немає.",
+  "aiOllamaAddress": "Адреса сервера",
+  "aiOllamaAddressInvalid": "Введіть адресу http:// або https:// без імені користувача й пароля, наприклад http://localhost:11434",
+  "aiOllamaChecking": "Перевірка…",
+  "aiOllamaConnected": "Підключено — Ollama {version}",
+  "aiOllamaUnreachable": "Ollama не запущено за адресою {address}",
+  "aiOllamaNotOllama": "За цією адресою щось відповідає, але це не Ollama",
+  "aiOllamaHttpError": "Сервер відповів кодом HTTP {code}. Якщо Ollama стоїть за проксі, перевірте, що він пропускає запити.",
+  "aiOllamaRefresh": "Перевірити ще раз",
+  "aiOllamaModel": "Модель",
+  "aiOllamaNoModels": "Ще немає завантажених моделей. Виконайте «ollama pull <модель>» у терміналі, потім перевірте ще раз.",
+  "aiOllamaModelsFailed": "Не вдалося отримати список завантажених моделей",
+  "aiOllamaModelNone": "Виберіть модель",
+  "aiOllamaModelMissing": "{model} більше не завантажена на цьому сервері"
 }

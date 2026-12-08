@@ -125,6 +125,12 @@ abstract class AppSettings with _$AppSettings {
     // Whether manual and off also apply to git's fetch, pull, push and clone,
     // overriding git's own proxy configuration for those commands.
     @Default(false) bool proxyForGit,
+    // Local Ollama server. Off until switched on, and nothing is contacted
+    // while it is. '' address means Ollama's default local one; '' model
+    // means none chosen yet.
+    @Default(false) bool ollamaEnabled,
+    @Default('') String ollamaUrl,
+    @Default('') String ollamaModel,
     // A release the user dismissed, as "1.5.0+16". Cleared by the next one.
     @Default('') String updateSkippedVersion,
     // Epoch ms of the last completed check; 0 means never.

@@ -6923,4 +6923,68 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get forgeCouldNotOpenNewIssue =>
       'Не вдалося відкрити сторінку нового тікета у браузері';
+
+  @override
+  String get prefsTabAi => 'ШІ';
+
+  @override
+  String get aiOllamaTitle => 'Локальні моделі (Ollama)';
+
+  @override
+  String get aiOllamaEnable => 'Використовувати локальні моделі Ollama';
+
+  @override
+  String get aiOllamaEnableHint =>
+      'Mergelio звертається лише до сервера Ollama за адресою нижче. Поки це вимкнено, жодних запитів немає.';
+
+  @override
+  String get aiOllamaAddress => 'Адреса сервера';
+
+  @override
+  String get aiOllamaAddressInvalid =>
+      'Введіть адресу http:// або https:// без імені користувача й пароля, наприклад http://localhost:11434';
+
+  @override
+  String get aiOllamaChecking => 'Перевірка…';
+
+  @override
+  String aiOllamaConnected(String version) {
+    return 'Підключено — Ollama $version';
+  }
+
+  @override
+  String aiOllamaUnreachable(String address) {
+    return 'Ollama не запущено за адресою $address';
+  }
+
+  @override
+  String get aiOllamaNotOllama =>
+      'За цією адресою щось відповідає, але це не Ollama';
+
+  @override
+  String aiOllamaHttpError(int code) {
+    return 'Сервер відповів кодом HTTP $code. Якщо Ollama стоїть за проксі, перевірте, що він пропускає запити.';
+  }
+
+  @override
+  String get aiOllamaRefresh => 'Перевірити ще раз';
+
+  @override
+  String get aiOllamaModel => 'Модель';
+
+  @override
+  String get aiOllamaNoModels =>
+      'Ще немає завантажених моделей. Виконайте «ollama pull <модель>» у терміналі, потім перевірте ще раз.';
+
+  @override
+  String get aiOllamaModelsFailed =>
+      'Не вдалося отримати список завантажених моделей';
+
+  @override
+  String get aiOllamaModelNone => 'Виберіть модель';
+
+  @override
+  String aiOllamaModelMissing(String model) {
+    return '$model більше не завантажена на цьому сервері';
+  }
 }

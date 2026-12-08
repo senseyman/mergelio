@@ -110,6 +110,14 @@ class SettingsController extends StateNotifier<AppSettings> {
 
   void setProxyForGit(bool v) => _update(state.copyWith(proxyForGit: v));
 
+  void setOllamaEnabled(bool v) => _update(state.copyWith(ollamaEnabled: v));
+
+  void setOllamaUrl(String url) =>
+      _update(state.copyWith(ollamaUrl: url.trim()));
+
+  void setOllamaModel(String name) =>
+      _update(state.copyWith(ollamaModel: name));
+
   void setUpdateSkippedVersion(String version) =>
       _update(state.copyWith(updateSkippedVersion: version));
 

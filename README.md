@@ -546,6 +546,15 @@ change never needs a second window.*
   Dock. Terminal-only tools such as `vimdiff` are refused with a hint, since
   there is no terminal for them to draw in.
 
+### Local AI (Ollama)
+
+- Connects to an [Ollama](https://ollama.com) server you already run
+  (Preferences → AI), off by default. Mergelio checks that the server
+  answers, lists the models already downloaded on it, and remembers the one
+  you choose; it does not download models itself. The address defaults to
+  `http://localhost:11434`. Ollama on this machine is always reached
+  directly; a server elsewhere follows the proxy setting.
+
 ### Safety net
 
 - `reset --hard` **auto-stashes** uncommitted work first; undo restores it.
@@ -944,6 +953,9 @@ Mergelio has no accounts and phones home to nothing by default.
   failed CI — under your token's
   account, and
   asks the forge once per repository what that token is allowed to do.
+- **Local AI is opt-in.** With it on, Mergelio talks only to the Ollama
+  server at the address you set — by default the one on your own machine.
+  Nothing is sent anywhere while it is off, which is the default.
 - Credentials are handled by your existing git credential helper and
   `ssh-agent`; Mergelio does not store passwords or tokens itself. The one
   exception is a proxy URL typed into Preferences → Network: it is saved as
