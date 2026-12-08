@@ -59,6 +59,10 @@ void main() {
         ),
       );
       expect(m.first.content, contains('Conventional Commits'));
+      // Small models drop a rule given only once; the request repeats it
+      // with an example.
+      expect(m.last.content, contains('feat('));
+      expect(m.last.content, contains('must start with'));
     });
 
     test('each kind says what the notes are', () {
@@ -100,6 +104,15 @@ void main() {
       expect(cleanGeneratedMessage('"Fix typo"'), 'Fix typo');
       expect(cleanGeneratedMessage('Commit message: Fix typo'), 'Fix typo');
       expect(cleanGeneratedMessage('```text\nFix\n```'), 'Fix');
+    });
+
+    test('a body straight under the subject gets its blank line', () {
+      expect(
+        cleanGeneratedMessage(
+          'Add divide\nAdds a divide function.\nChecks zero.',
+        ),
+        'Add divide\n\nAdds a divide function.\nChecks zero.',
+      );
     });
 
     test('nothing left is null', () {

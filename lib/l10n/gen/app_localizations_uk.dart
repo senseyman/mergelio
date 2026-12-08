@@ -6987,4 +6987,52 @@ class AppLocalizationsUk extends AppLocalizations {
   String aiOllamaModelMissing(String model) {
     return '$model більше не завантажена на цьому сервері';
   }
+
+  @override
+  String get aiGenButton => 'Написати повідомлення за допомогою ШІ';
+
+  @override
+  String get aiGenTitle => 'Написання повідомлення коміту';
+
+  @override
+  String aiGenWorking(String model) {
+    return '$model пише повідомлення…';
+  }
+
+  @override
+  String aiGenRemote(String host) {
+    return 'Для цього ваші зміни надсилаються на $host.';
+  }
+
+  @override
+  String aiGenFailed(String reason) {
+    return 'Повідомлення не написано: $reason';
+  }
+
+  @override
+  String get aiGenNothing => 'у відповіді моделі не було повідомлення';
+
+  @override
+  String get aiGenOwnTitle => 'Напишіть повідомлення самі';
+
+  @override
+  String get aiGenOwnHint =>
+      'Це повідомлення git склав зі сквошених комітів. Змініть його або залиште як є.';
+
+  @override
+  String get aiGenKeep => 'Залишити повідомлення git';
+
+  @override
+  String aiGenProgress(int index, int count, String subject) {
+    return 'Сквошений коміт $index з $count: $subject';
+  }
+
+  @override
+  String get rbAiSquash =>
+      'Писати повідомлення сквошених комітів за допомогою ШІ';
+
+  @override
+  String rbAiSquashHint(String model) {
+    return 'Коли ребейз завершиться, $model напише нове повідомлення для кожного коміту, зробленого через squash. Можна скасувати й написати своє.';
+  }
 }

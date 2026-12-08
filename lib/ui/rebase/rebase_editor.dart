@@ -12,11 +12,17 @@ import '../../l10n/gen/app_localizations.dart';
 /// plain-language description, so nobody has to already know what `fixup`
 /// does. [stackedBranches] are the branches sitting on these commits, offered
 /// to move along. Returns the edited plan on Start, or null on cancel.
+///
+/// [aiModel] names the local model when one is ready to write messages: the
+/// plan can then ask for squashed commits' messages to be written once the
+/// rebase is done, and [onAiReword] writes a reword row's new message.
 Future<RebasePlan?> showRebaseEditor(
   BuildContext context, {
   required List<RebaseStep> steps,
   String? onto,
   List<String> stackedBranches = const [],
+  String? aiModel,
+  Future<String?> Function(RebaseStep step)? onAiReword,
 }) {
   return showDialog<RebasePlan>(
     context: context,
@@ -24,6 +30,8 @@ Future<RebasePlan?> showRebaseEditor(
       initial: steps,
       onto: onto,
       stackedBranches: stackedBranches,
+      aiModel: aiModel,
+      onAiReword: onAiReword,
     ),
   );
 }
@@ -62,10 +70,14 @@ class _RebaseEditor extends StatefulWidget {
   final List<RebaseStep> initial;
   final String? onto;
   final List<String> stackedBranches;
+  final String? aiModel;
+  final Future<String?> Function(RebaseStep step)? onAiReword;
   const _RebaseEditor({
     required this.initial,
     this.onto,
     this.stackedBranches = const [],
+    this.aiModel,
+    this.onAiReword,
   });
 
   @override
@@ -97,6 +109,25 @@ class _RebaseEditorState extends State<_RebaseEditor> {
   bool get _autosquash => _paired.isNotEmpty;
 
   var _updateRefs = false;
+
+  var _aiSquash = false;
+
+  /// Offered only when there is a squash for the model to write a message
+  /// for; fixups keep the message they fold into.
+  bool get _offerAiSquash =>
+      widget.aiModel != null && planHasSquashGroup(_steps);
+
+  Future<void> _aiReword(String id) async {
+    final step = _steps.firstWhere((s) => s.id == id);
+    final message = await widget.onAiReword!(step);
+    if (message == null || !mounted) return;
+    final i = _steps.indexWhere((s) => s.id == id);
+    if (i < 0) return;
+    setState(() {
+      _controllers[id]?.text = message;
+      _setMessage(i, message);
+    });
+  }
 
   TextEditingController _controllerFor(RebaseStep s) =>
       _controllers.putIfAbsent(
@@ -173,7 +204,13 @@ class _RebaseEditorState extends State<_RebaseEditor> {
     ];
     if (commands.isNotEmpty && !await _confirmExec(commands)) return;
     if (!mounted) return;
-    Navigator.of(context).pop(RebasePlan(_steps, updateRefs: _updateRefs));
+    Navigator.of(context).pop(
+      RebasePlan(
+        _steps,
+        updateRefs: _updateRefs,
+        aiSquash: _aiSquash && _offerAiSquash,
+      ),
+    );
   }
 
   Future<bool> _confirmExec(List<String> commands) async {
@@ -301,7 +338,8 @@ class _RebaseEditorState extends State<_RebaseEditor> {
                       onSelected: () => _choosePreset(null),
                     ),
                     if (_autosquashable > 0 ||
-                        widget.stackedBranches.isNotEmpty) ...[
+                        widget.stackedBranches.isNotEmpty ||
+                        _offerAiSquash) ...[
                       Divider(height: 1, color: t.border),
                       if (_autosquashable > 0)
                         _OptionTile(
@@ -318,6 +356,13 @@ class _RebaseEditorState extends State<_RebaseEditor> {
                           ),
                           value: _updateRefs,
                           onChanged: (v) => setState(() => _updateRefs = v),
+                        ),
+                      if (_offerAiSquash)
+                        _OptionTile(
+                          title: l.rbAiSquash,
+                          subtitle: l.rbAiSquashHint(widget.aiModel!),
+                          value: _aiSquash,
+                          onChanged: (v) => setState(() => _aiSquash = v),
                         ),
                     ],
                     if (_custom) ...[
@@ -407,6 +452,9 @@ class _RebaseEditorState extends State<_RebaseEditor> {
             foldsInto: _foldTarget(_steps[i]),
             onAction: (a) => _setAction(i, a),
             onMessage: (m) => _setMessage(i, m),
+            onAi: widget.onAiReword == null
+                ? null
+                : () => _aiReword(_steps[i].id),
           )
         else
           _ExtraStepRow(
@@ -523,6 +571,10 @@ class _StepRow extends StatelessWidget {
   final String? foldsInto;
   final ValueChanged<RebaseAction> onAction;
   final ValueChanged<String> onMessage;
+
+  /// Has the local model write this reword's message; null when there is no
+  /// model to ask.
+  final VoidCallback? onAi;
   const _StepRow({
     super.key,
     required this.index,
@@ -531,6 +583,7 @@ class _StepRow extends StatelessWidget {
     this.foldsInto,
     required this.onAction,
     required this.onMessage,
+    this.onAi,
   });
 
   @override
@@ -594,10 +647,21 @@ class _StepRow extends StatelessWidget {
                 ? TextField(
                     controller: controller,
                     onChanged: onMessage,
+                    // A written message can have a body.
+                    minLines: 1,
+                    maxLines: 4,
                     style: TextStyle(color: t.textPrimary, fontSize: 12.5),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       isDense: true,
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: onAi == null
+                          ? null
+                          : IconButton(
+                              key: ValueKey('reword-ai-${step.sha}'),
+                              tooltip: l.aiGenButton,
+                              icon: const Icon(Icons.auto_awesome, size: 16),
+                              onPressed: onAi,
+                            ),
                     ),
                   )
                 : Column(

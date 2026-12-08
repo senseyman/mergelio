@@ -86,7 +86,15 @@ class RebaseStep {
 class RebasePlan {
   final List<RebaseStep> steps;
   final bool updateRefs;
-  const RebasePlan(this.steps, {this.updateRefs = false});
+
+  /// New messages for the commits squash groups produce are to be written by
+  /// the local model once the rebase is done.
+  final bool aiSquash;
+  const RebasePlan(
+    this.steps, {
+    this.updateRefs = false,
+    this.aiSquash = false,
+  });
 }
 
 /// Builds a git rebase todo from [steps] (oldest-first). Reword is expressed as

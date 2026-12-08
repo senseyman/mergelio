@@ -126,6 +126,9 @@ void main() {
     expect(await actions.isRebaseInProgress(), isTrue);
     expect(c.read(aiSquashRequestProvider(dir.path)), isNull);
 
+    // A commit noted that is not on this branch is not asked about.
+    // The pre-rebase commit was rewritten, so it is no longer on the branch.
+    await marker().writeAsString('$a\n', mode: FileMode.append);
     await File('${dir.path}/f.txt').writeAsString('resolved\n');
     await g(['add', 'f.txt']);
     await actions.continueOp();
@@ -143,7 +146,8 @@ void main() {
     await commit('b.txt', 'b\n', 'two');
     final three = await commit('c.txt', 'c\n', 'three');
 
-    await actions.rewordCommits({one: 'One new\n\nBody', three: 'Three new'});
+    // Newest first: the oldest must still be found to start below it.
+    await actions.rewordCommits({three: 'Three new', one: 'One new\n\nBody'});
 
     expect(await out(['log', '--format=%s']), 'Three new\ntwo\nOne new\nbase');
     expect(await out(['log', '-1', '--format=%b', 'HEAD~2']), 'Body');

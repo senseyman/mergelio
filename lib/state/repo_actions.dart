@@ -3963,6 +3963,10 @@ class RepoActions {
     await rebase(parent.isEmpty ? '--root' : parent, steps);
   }
 
+  /// The whole message of [sha], as git stores it.
+  Future<String> commitMessage(String sha) =>
+      _out(['log', '-1', '--format=%B', sha]);
+
   /// Reads the commits a squash rebase noted (see [rebase]'s aiSquash) and
   /// hands the ones still on this branch to [aiSquashRequestProvider].
   Future<void> _collectAiSquash() async {

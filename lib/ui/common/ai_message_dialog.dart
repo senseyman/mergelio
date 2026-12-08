@@ -1,0 +1,266 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme.dart';
+import '../../core/tokens.dart';
+import '../../domain/ai/commit_prompt.dart';
+import '../../domain/git/git_providers.dart';
+import '../../l10n/gen/app_localizations.dart';
+import '../../state/ai_commit.dart';
+import '../../state/commit_composer.dart';
+
+/// Has [generator] write a commit message from [input], showing only that it
+/// is at work and a Cancel. Returns the message, or null when there is none
+/// to use.
+///
+/// With a [fallback] — git's own message for the commit — cancelling or a
+/// failure turns the dialog into an editor holding it: what the user applies
+/// is returned, and keeping git's text unchanged returns null.
+Future<String?> showAiMessageDialog(
+  BuildContext context, {
+  required AiCommitGenerator generator,
+  required Future<CommitPromptInput> Function() input,
+  String? fallback,
+  String? subtitle,
+}) => showDialog<String>(
+  context: context,
+  // Clicking past it must not leave a model running for nothing.
+  barrierDismissible: false,
+  builder: (_) => _AiMessageDialog(
+    generator: generator,
+    input: input,
+    fallback: fallback,
+    subtitle: subtitle,
+  ),
+);
+
+/// A new message for the existing commit [sha] in the repository at [path],
+/// written by the local model from the commit's message and changes. Null
+/// when AI is not ready or nothing is to change; see [showAiMessageDialog]
+/// for [fallback].
+Future<String?> aiMessageForCommit(
+  BuildContext context,
+  WidgetRef ref,
+  String path,
+  String sha,
+  CommitContextKind kind, {
+  String? fallback,
+  String? subtitle,
+}) async {
+  final generator = ref.read(aiCommitGeneratorProvider);
+  if (generator == null) return null;
+  final git = ref.read(gitServiceProvider);
+  final conventional = ref.read(composerPrefsProvider(path)).conventional;
+  return showAiMessageDialog(
+    context,
+    generator: generator,
+    input: () =>
+        commitAiInput(git, path, sha, kind, conventional: conventional),
+    fallback: fallback,
+    subtitle: subtitle,
+  );
+}
+
+class _AiMessageDialog extends StatefulWidget {
+  final AiCommitGenerator generator;
+  final Future<CommitPromptInput> Function() input;
+  final String? fallback;
+  final String? subtitle;
+  const _AiMessageDialog({
+    required this.generator,
+    required this.input,
+    this.fallback,
+    this.subtitle,
+  });
+
+  @override
+  State<_AiMessageDialog> createState() => _AiMessageDialogState();
+}
+
+class _AiMessageDialogState extends State<_AiMessageDialog> {
+  StreamSubscription<String>? _sub;
+  final _answer = StringBuffer();
+
+  /// Why no message was written; null while writing or when cancelled.
+  String? _error;
+
+  /// The user is writing the message: cancelled, or the model failed, with a
+  /// fallback to start from.
+  bool _editing = false;
+  late final _field = TextEditingController(text: widget.fallback ?? '');
+  var _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    final CommitPromptInput input;
+    try {
+      input = await widget.input();
+    } on Object catch (e) {
+      _fail(e.toString());
+      return;
+    }
+    if (!mounted || _closed) return;
+    _sub = widget.generator
+        .generate(input)
+        .listen(
+          _answer.write,
+          onError: (Object e) => _fail(_reason(e)),
+          onDone: _done,
+          cancelOnError: true,
+        );
+  }
+
+  String _reason(Object e) {
+    final s = e.toString();
+    return s.startsWith('Exception: ') ? s.substring(11) : s;
+  }
+
+  void _done() {
+    final message = cleanGeneratedMessage(_answer.toString());
+    if (message == null) {
+      _fail(AppLocalizations.of(context).aiGenNothing);
+      return;
+    }
+    _pop(message);
+  }
+
+  void _fail(String reason) {
+    if (!mounted || _closed) return;
+    setState(() {
+      _error = reason;
+      _editing = widget.fallback != null;
+    });
+  }
+
+  void _cancel() {
+    _sub?.cancel();
+    _sub = null;
+    if (widget.fallback == null) {
+      _pop(null);
+    } else {
+      setState(() => _editing = true);
+    }
+  }
+
+  void _apply() {
+    final text = _field.text.trim();
+    _pop(text.isEmpty || text == widget.fallback!.trim() ? null : text);
+  }
+
+  void _pop(String? result) {
+    if (_closed || !mounted) return;
+    _closed = true;
+    Navigator.of(context).pop(result);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final t = context.tokens;
+    final muted = TextStyle(color: t.textMuted, fontSize: 12.5);
+    final error = _error;
+    final remote = widget.generator.remoteHost;
+
+    final List<Widget> body;
+    final List<Widget> actions;
+    if (_editing) {
+      body = [
+        if (error != null) ...[
+          Text(
+            l.aiGenFailed(error),
+            style: TextStyle(color: t.danger, fontSize: 12.5),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Text(l.aiGenOwnHint, style: muted),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _field,
+          autofocus: true,
+          minLines: 4,
+          maxLines: 10,
+          style: AppFonts.mns(size: 12.5, color: t.textPrimary),
+          decoration: const InputDecoration(
+            isDense: true,
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ];
+      actions = [
+        TextButton(onPressed: () => _pop(null), child: Text(l.aiGenKeep)),
+        FilledButton(onPressed: _apply, child: Text(l.apply)),
+      ];
+    } else if (error != null) {
+      body = [
+        Text(
+          l.aiGenFailed(error),
+          style: TextStyle(color: t.danger, fontSize: 12.5),
+        ),
+      ];
+      actions = [TextButton(onPressed: () => _pop(null), child: Text(l.close))];
+    } else {
+      body = [
+        Row(
+          children: [
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                l.aiGenWorking(widget.generator.model),
+                style: TextStyle(color: t.textPrimary, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+        if (remote != null) ...[
+          const SizedBox(height: 8),
+          Text(l.aiGenRemote(remote), style: muted),
+        ],
+      ];
+      actions = [TextButton(onPressed: _cancel, child: Text(l.cancel))];
+    }
+
+    return AlertDialog(
+      title: Text(_editing ? l.aiGenOwnTitle : l.aiGenTitle),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 360, maxWidth: 520),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.subtitle != null) ...[
+                Text(
+                  widget.subtitle!,
+                  overflow: TextOverflow.ellipsis,
+                  style: muted,
+                ),
+                const SizedBox(height: 10),
+              ],
+              ...body,
+            ],
+          ),
+        ),
+      ),
+      actions: actions,
+    );
+  }
+}

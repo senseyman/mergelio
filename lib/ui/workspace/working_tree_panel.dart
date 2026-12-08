@@ -16,6 +16,7 @@ import '../../domain/git/lfs.dart';
 import '../../domain/git/models.dart';
 import '../../domain/git/rebase_plan.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../state/ai_commit.dart';
 import '../../state/commit_composer.dart';
 import '../../state/diff_target.dart';
 import '../../state/feedback.dart';
@@ -29,6 +30,7 @@ import '../../state/repo_data.dart';
 import '../../state/repo_watcher.dart';
 import '../../state/settings_controller.dart';
 import '../../state/working_selection.dart';
+import '../common/ai_message_dialog.dart';
 import '../common/confirm.dart';
 import '../common/dialogs.dart';
 import '../common/external_tool_items.dart';
@@ -1335,6 +1337,28 @@ class _ComposerState extends ConsumerState<_Composer> {
     super.dispose();
   }
 
+  /// Has the local model write the message from what this commit will hold
+  /// and puts it in the fields, replacing what is typed: it was asked for.
+  Future<void> _aiWrite() async {
+    final generator = ref.read(aiCommitGeneratorProvider);
+    if (generator == null) return;
+    final git = ref.read(gitServiceProvider);
+    final amend = _amend;
+    final conventional = _conventional;
+    final message = await showAiMessageDialog(
+      context,
+      generator: generator,
+      input: () => composerAiInput(
+        git,
+        widget.repoPath,
+        amend: amend,
+        conventional: conventional,
+      ),
+    );
+    if (message == null || !mounted) return;
+    _putMessage(message);
+  }
+
   /// Turning Amend on pre-fills the composer with HEAD's message so the user
   /// edits the real text instead of retyping it. Turning it off clears the
   /// prefill again — but only if the user has not since edited it.
@@ -1657,6 +1681,14 @@ class _ComposerState extends ConsumerState<_Composer> {
               readOnly: !_draftReady,
               style: TextStyle(color: t.textPrimary, fontSize: 13),
               decoration: _dec(t, l.wtpSummary).copyWith(
+                suffixIcon: ref.watch(aiCommitReadyProvider)
+                    ? IconButton(
+                        key: const ValueKey('composer-ai'),
+                        tooltip: l.aiGenButton,
+                        icon: const Icon(Icons.auto_awesome, size: 16),
+                        onPressed: _draftReady ? _aiWrite : null,
+                      )
+                    : null,
                 // A meter, not a rule: an over-long subject is still allowed.
                 suffixText: '$length/${prefs.subjectLimit}',
                 suffixStyle: TextStyle(

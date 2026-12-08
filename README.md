@@ -554,6 +554,13 @@ change never needs a second window.*
   you choose; it does not download models itself. The address defaults to
   `http://localhost:11434`. Ollama on this machine is always reached
   directly; a server elsewhere follows the proxy setting.
+- **Commit messages written by the model**: an AI button by the composer's
+  summary drafts the message from what the commit will hold — the staged
+  changes, an amend, a merge or a squash merge — in Conventional Commits form
+  when the composer uses it. Reword rows in the interactive rebase editor
+  have the same button. A rebase that squashes commits can have the model
+  write each squashed commit's message once it is done; cancel it to write
+  your own or keep git's. Mergelio only writes the text: you commit.
 
 ### Safety net
 
@@ -954,8 +961,11 @@ Mergelio has no accounts and phones home to nothing by default.
   account, and
   asks the forge once per repository what that token is allowed to do.
 - **Local AI is opt-in.** With it on, Mergelio talks only to the Ollama
-  server at the address you set — by default the one on your own machine.
-  Nothing is sent anywhere while it is off, which is the default.
+  server at the address you set — by default the one on your own machine —
+  and only when you ask for a message: then the changes and messages of
+  that commit are sent to it. When the server is not this machine, the
+  message dialog says where they go. Nothing is sent anywhere while it is
+  off, which is the default.
 - Credentials are handled by your existing git credential helper and
   `ssh-agent`; Mergelio does not store passwords or tokens itself. The one
   exception is a proxy URL typed into Preferences → Network: it is saved as

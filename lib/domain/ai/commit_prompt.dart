@@ -140,6 +140,14 @@ List<OllamaChatMessage> commitMessagePrompt(CommitPromptInput input) {
   user
     ..write('\n\n--- diff ---\n')
     ..write(diff);
+  // Said again after the diff, with an example: a small model reads the end
+  // of a long request far more closely than the rules before it.
+  if (input.conventional) {
+    user.write(
+      '\n\nThe first line must start with a Conventional Commits type, '
+      'for example "feat(api): add divide function" or "fix: handle empty input".',
+    );
+  }
   return [
     OllamaChatMessage('system', system),
     OllamaChatMessage('user', user.toString()),
@@ -165,6 +173,9 @@ String? cleanGeneratedMessage(String raw) {
     s = s.substring(1, s.length - 1).trim();
   }
   // Trailing spaces on a line are noise in a commit message.
-  s = s.split('\n').map((l) => l.trimRight()).join('\n').trim();
+  final lines = s.split('\n').map((l) => l.trimRight()).toList();
+  // git reads everything before the first blank line as the subject.
+  if (lines.length > 1 && lines[1].isNotEmpty) lines.insert(1, '');
+  s = lines.join('\n').trim();
   return s.isEmpty ? null : s;
 }
