@@ -112,7 +112,8 @@ void main() {
   testWidgets('a suggestion opens in the editor and resolves only when used', (
     tester,
   ) async {
-    final gen = _Gen(['```python\n    x = 3\n```']);
+    // The model also repeats the line below the conflict; it is trimmed.
+    final gen = _Gen(['```python\n    x = 3\n    pass\n```']);
     final (c, l) = await _pump(tester, gen: gen);
     await tester.tap(find.byKey(const ValueKey('merge-ai-1')));
     await tester.pumpAndSettle();

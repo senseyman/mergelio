@@ -144,4 +144,58 @@ void main() {
       expect(cleanMergedLines('```\n```'), isNull);
     });
   });
+
+  group('trimEchoedContext', () {
+    test('a repeated line from below the conflict goes', () {
+      expect(
+        trimEchoedContext(
+          ['def d(a: float):', '    check()', '    return a'],
+          before: ['# calc'],
+          after: ['    return a', '', 'def add():'],
+          ours: ['def d(a: float):'],
+          theirs: ['def d(a):', '    check()'],
+        ),
+        ['def d(a: float):', '    check()'],
+      );
+    });
+
+    test('a repeated line from above goes too', () {
+      expect(
+        trimEchoedContext(
+          ['# calc', 'x = 3'],
+          before: ['import os', '# calc'],
+          after: const [],
+          ours: ['x = 1'],
+          theirs: ['x = 2'],
+        ),
+        ['x = 3'],
+      );
+    });
+
+    test('a line a side really has is kept', () {
+      expect(
+        trimEchoedContext(
+          ['x = 3', '}'],
+          before: const [],
+          after: ['}'],
+          ours: ['x = 1', '}'],
+          theirs: ['x = 2'],
+        ),
+        ['x = 3', '}'],
+      );
+    });
+
+    test('the last line says not to repeat the surrounding code', () {
+      final last = conflictPrompt(
+        const ConflictPromptInput(
+          path: 'f',
+          ours: ['a'],
+          theirs: ['b'],
+          oursLabel: 'o',
+          theirsLabel: 't',
+        ),
+      ).last.content.trimRight().split('\n').last;
+      expect(last, contains('not repeat'));
+    });
+  });
 }

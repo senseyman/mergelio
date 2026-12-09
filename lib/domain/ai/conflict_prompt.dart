@@ -44,7 +44,8 @@ Reply with only the merged lines that replace the conflicting region: no explana
 Keep the file's indentation and style exactly.''';
 
 const _shape =
-    'Reply with only the merged lines that replace the conflicting region.';
+    'Reply with only the merged lines that replace the conflicting region; '
+    'do not repeat the code above or below it.';
 
 String _block(List<String>? lines) {
   if (lines == null) return '(not available)';
@@ -103,6 +104,54 @@ List<String>? cleanMergedLines(String raw) {
   }
   if (lines.isEmpty) return null;
   if (lines.any(_marker.hasMatch)) return null;
+  return lines;
+}
+
+/// [merged] without lines the model copied from around the conflict: a
+/// leading run equal to the end of [before], a trailing run equal to the
+/// start of [after]. Left in would put them in the file twice. A run that
+/// one of the sides itself starts or ends with is real, and kept.
+List<String> trimEchoedContext(
+  List<String> merged, {
+  required List<String> before,
+  required List<String> after,
+  required List<String> ours,
+  required List<String> theirs,
+}) {
+  bool same(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].trimRight() != b[i].trimRight()) return false;
+    }
+    return true;
+  }
+
+  bool sideEnds(List<String> run) => [ours, theirs].any(
+    (s) =>
+        s.length >= run.length && same(s.sublist(s.length - run.length), run),
+  );
+  bool sideStarts(List<String> run) => [
+    ours,
+    theirs,
+  ].any((s) => s.length >= run.length && same(s.sublist(0, run.length), run));
+
+  var lines = merged;
+  for (var n = after.length; n > 0; n--) {
+    if (n >= lines.length) continue;
+    final tail = lines.sublist(lines.length - n);
+    if (same(tail, after.sublist(0, n)) && !sideEnds(tail)) {
+      lines = lines.sublist(0, lines.length - n);
+      break;
+    }
+  }
+  for (var n = before.length; n > 0; n--) {
+    if (n >= lines.length) continue;
+    final head = lines.sublist(0, n);
+    if (same(head, before.sublist(before.length - n)) && !sideStarts(head)) {
+      lines = lines.sublist(n);
+      break;
+    }
+  }
   return lines;
 }
 

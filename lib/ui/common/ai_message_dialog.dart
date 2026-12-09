@@ -48,13 +48,30 @@ Future<List<String>?> showAiConflictDialog(
   required Future<ConflictPromptInput> Function() input,
   String? subtitle,
 }) async {
+  ConflictPromptInput? asked;
   final merged = await showDialog<String>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => _AiMessageDialog(
       generator: generator,
-      answer: () async => generator.chat(conflictPrompt(await input())),
-      clean: (raw) => cleanMergedLines(raw)?.join('\n'),
+      answer: () async {
+        final prompt = await input();
+        asked = prompt;
+        return generator.chat(conflictPrompt(prompt));
+      },
+      clean: (raw) {
+        final lines = cleanMergedLines(raw);
+        final p = asked;
+        if (lines == null || p == null) return lines?.join('\n');
+        final kept = trimEchoedContext(
+          lines,
+          before: p.before,
+          after: p.after,
+          ours: p.ours,
+          theirs: p.theirs,
+        );
+        return kept.isEmpty ? null : kept.join('\n');
+      },
       subtitle: subtitle,
       title: AppLocalizations.of(ctx).aiMergeTitle,
       working: AppLocalizations.of(ctx).aiMergeWorking(generator.model),
