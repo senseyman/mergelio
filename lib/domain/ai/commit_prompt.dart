@@ -167,6 +167,10 @@ final _preamble = RegExp(
   caseSensitive: false,
 );
 final _separator = RegExp(r'^\s*-{3,}(?:\s+\w[\w ]*?\s+-{3,})?\s*$');
+final _label = RegExp(
+  r'^\s*(?:\*\*)?(?:summary|description)\s*:\s*(?:\*\*)?\s*',
+  caseSensitive: false,
+);
 final _fence = RegExp(r'^```[\w-]*\s*$', multiLine: true);
 
 /// The message in a model's [raw] answer, without the wrapping small models
@@ -186,6 +190,13 @@ String? cleanGeneratedMessage(String raw) {
       .split('\n')
       .map((l) => l.trimRight())
       .where((l) => !_separator.hasMatch(l))
+      // Asked for "a summary line and a description", a model may label
+      // them; the labels are not part of the message, and a line that held
+      // only a label goes with it.
+      .expand((l) {
+        final bare = l.replaceFirst(_label, '');
+        return bare.isEmpty && l.isNotEmpty ? const <String>[] : [bare];
+      })
       .toList();
   while (lines.isNotEmpty && lines.first.isEmpty) {
     lines.removeAt(0);

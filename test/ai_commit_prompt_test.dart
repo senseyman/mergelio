@@ -152,6 +152,25 @@ void main() {
       );
     });
 
+    test('Summary and Description labels go, words that merely start so stay', () {
+      expect(
+        cleanGeneratedMessage(
+          'Summary: Add divide\n\nDescription:\n- Adds divide.\n- Checks zero.',
+        ),
+        'Add divide\n\n- Adds divide.\n- Checks zero.',
+      );
+      expect(
+        cleanGeneratedMessage('**Summary:** Add x\n**Description:** Adds x.'),
+        'Add x\n\nAdds x.',
+      );
+      expect(
+        cleanGeneratedMessage(
+          'Add summary view\n\nDescription field now wraps.',
+        ),
+        'Add summary view\n\nDescription field now wraps.',
+      );
+    });
+
     test('nothing left is null', () {
       expect(cleanGeneratedMessage(''), isNull);
       expect(cleanGeneratedMessage('<think>only</think>'), isNull);
