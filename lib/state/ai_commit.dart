@@ -65,11 +65,16 @@ class AiCommitGenerator {
   String? get remoteHost => ollamaUsesProxy(base) ? base.host : null;
 
   /// The model's answer as it arrives. Cancelling the subscription stops it.
-  Stream<String> generate(CommitPromptInput input) async* {
+  Stream<String> generate(CommitPromptInput input) =>
+      chat(commitMessagePrompt(input));
+
+  /// The model's answer to [messages] as it arrives. Cancelling the
+  /// subscription stops it.
+  Stream<String> chat(List<OllamaChatMessage> messages) async* {
     final (inner, owned) = await newClient();
     final client = OllamaClient(inner);
     try {
-      yield* client.chat(base, model, commitMessagePrompt(input));
+      yield* client.chat(base, model, messages);
     } finally {
       if (owned) client.close();
     }

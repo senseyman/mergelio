@@ -11017,6 +11017,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When the rebase is done, {model} writes a new message for each commit made with squash. You can cancel it and write your own.'**
   String rbAiSquashHint(String model);
+
+  /// No description provided for @aiMergeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a merge with AI'**
+  String get aiMergeButton;
+
+  /// No description provided for @aiMergeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest all with AI'**
+  String get aiMergeAll;
+
+  /// No description provided for @aiMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging the conflict'**
+  String get aiMergeTitle;
+
+  /// No description provided for @aiMergeWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} is merging the conflict…'**
+  String aiMergeWorking(String model);
+
+  /// No description provided for @aiMergeSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'AI suggestion — check it, then use it or change it. Nothing is resolved until you do.'**
+  String get aiMergeSuggestion;
+
+  /// No description provided for @aiMergeProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict {index} of {count} in {path}'**
+  String aiMergeProgress(int index, int count, String path);
 }
 
 class _AppLocalizationsDelegate

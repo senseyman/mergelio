@@ -3485,5 +3485,13 @@
   "@aiGenProgress": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}, "subject": {"type": "String"}}},
   "rbAiSquash": "Write squashed commit messages with AI",
   "rbAiSquashHint": "When the rebase is done, {model} writes a new message for each commit made with squash. You can cancel it and write your own.",
-  "@rbAiSquashHint": {"placeholders": {"model": {"type": "String"}}}
+  "@rbAiSquashHint": {"placeholders": {"model": {"type": "String"}}},
+  "aiMergeButton": "Suggest a merge with AI",
+  "aiMergeAll": "Suggest all with AI",
+  "aiMergeTitle": "Merging the conflict",
+  "aiMergeWorking": "{model} is merging the conflict…",
+  "@aiMergeWorking": {"placeholders": {"model": {"type": "String"}}},
+  "aiMergeSuggestion": "AI suggestion — check it, then use it or change it. Nothing is resolved until you do.",
+  "aiMergeProgress": "Conflict {index} of {count} in {path}",
+  "@aiMergeProgress": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}, "path": {"type": "String"}}}
 }

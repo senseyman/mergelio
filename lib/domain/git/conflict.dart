@@ -33,10 +33,19 @@ class ConflictHunk extends ConflictPart {
   final List<String> ours;
   final List<String> theirs;
 
+  /// The common ancestor's lines, when the markers carry them (diff3 style);
+  /// null otherwise.
+  final List<String>? base;
+
   /// 1-based line of the `<<<<<<<` marker in the original file — shown as the
   /// hunk's `@@ line N @@` header.
   final int line;
-  ConflictHunk({required this.ours, required this.theirs, this.line = 0});
+  ConflictHunk({
+    required this.ours,
+    required this.theirs,
+    this.base,
+    this.line = 0,
+  });
 }
 
 final _start = RegExp(r'^<{7}');
@@ -76,10 +85,13 @@ List<ConflictPart> parseConflicts(String content) {
           !_base.hasMatch(lines[i])) {
         ours.add(lines[i++]);
       }
-      // Skip the diff3 base section, if present, up to =======.
+      // The diff3 base section, if present, up to =======.
+      List<String>? base;
       if (i < lines.length && _base.hasMatch(lines[i])) {
+        base = [];
+        i++;
         while (i < lines.length && !_sep.hasMatch(lines[i])) {
-          i++;
+          base.add(lines[i++]);
         }
       }
       i++; // skip =======
@@ -87,7 +99,9 @@ List<ConflictPart> parseConflicts(String content) {
         theirs.add(lines[i++]);
       }
       i++; // skip >>>>>>>
-      parts.add(ConflictHunk(ours: ours, theirs: theirs, line: markerLine));
+      parts.add(
+        ConflictHunk(ours: ours, theirs: theirs, base: base, line: markerLine),
+      );
     } else {
       context.add(lines[i++]);
     }

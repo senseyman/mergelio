@@ -1,0 +1,133 @@
+import '../git/conflict.dart';
+import 'ollama.dart';
+
+/// Everything one conflict is merged from.
+class ConflictPromptInput {
+  final String path;
+  final List<String> ours;
+  final List<String> theirs;
+
+  /// The common ancestor's lines; null when they could not be worked out.
+  final List<String>? base;
+
+  /// Unconflicted lines just above and below, so the merge fits its place.
+  final List<String> before;
+  final List<String> after;
+
+  /// What each side is called in the merge tool: a branch, a commit.
+  final String oursLabel;
+  final String theirsLabel;
+
+  /// The subject of the commit each side comes from; empty when unknown.
+  final String oursIntent;
+  final String theirsIntent;
+
+  const ConflictPromptInput({
+    required this.path,
+    required this.ours,
+    required this.theirs,
+    this.base,
+    this.before = const [],
+    this.after = const [],
+    required this.oursLabel,
+    required this.theirsLabel,
+    this.oursIntent = '',
+    this.theirsIntent = '',
+  });
+}
+
+const _rules = '''
+You resolve git merge conflicts.
+You get the common base version, our version and their version of one conflicting region, with the code around it.
+Combine both changes so that neither side's intent is lost. When they truly cannot both be kept, prefer the version that keeps the code correct.
+Reply with only the merged lines that replace the conflicting region: no explanation, no code fences, no conflict markers, and none of the surrounding lines.
+Keep the file's indentation and style exactly.''';
+
+const _shape =
+    'Reply with only the merged lines that replace the conflicting region.';
+
+String _block(List<String>? lines) {
+  if (lines == null) return '(not available)';
+  if (lines.isEmpty) return '(empty)';
+  return lines.join('\n');
+}
+
+/// The conversation that asks for one conflict to be merged.
+List<OllamaChatMessage> conflictPrompt(ConflictPromptInput input) {
+  String side(String label, String intent) =>
+      intent.isEmpty ? label : '$label — "$intent"';
+  final user = StringBuffer()
+    ..writeln('File: ${input.path}')
+    ..writeln()
+    ..writeln('--- code above the conflict ---')
+    ..writeln(_block(input.before))
+    ..writeln()
+    ..writeln('--- base (common ancestor) ---')
+    ..writeln(_block(input.base))
+    ..writeln()
+    ..writeln('--- ours: ${side(input.oursLabel, input.oursIntent)} ---')
+    ..writeln(_block(input.ours))
+    ..writeln()
+    ..writeln('--- theirs: ${side(input.theirsLabel, input.theirsIntent)} ---')
+    ..writeln(_block(input.theirs))
+    ..writeln()
+    ..writeln('--- code below the conflict ---')
+    ..writeln(_block(input.after))
+    ..writeln()
+    ..write(_shape);
+  return [
+    const OllamaChatMessage('system', _rules),
+    OllamaChatMessage('user', user.toString()),
+  ];
+}
+
+final _think = RegExp(r'<think>[\s\S]*?</think>', caseSensitive: false);
+final _fence = RegExp(r'^\s*```[\w+-]*\s*$');
+final _marker = RegExp(r'^(?:<{7}|={7}|>{7}|\|{7})');
+
+/// The merged lines in a model's [raw] answer, indentation kept; null when
+/// there are none, or when the answer still holds conflict markers — that is
+/// not a merge.
+List<String>? cleanMergedLines(String raw) {
+  final lines = raw
+      .replaceAll(_think, '')
+      .split('\n')
+      .map((l) => l.trimRight())
+      .where((l) => !_fence.hasMatch(l))
+      .toList();
+  while (lines.isNotEmpty && lines.first.trim().isEmpty) {
+    lines.removeAt(0);
+  }
+  while (lines.isNotEmpty && lines.last.trim().isEmpty) {
+    lines.removeLast();
+  }
+  if (lines.isEmpty) return null;
+  if (lines.any(_marker.hasMatch)) return null;
+  return lines;
+}
+
+/// The base of each conflict in [diff3] — the same merge redone with diff3
+/// markers — in order. When its conflicts do not match the [expected] count
+/// of the file on screen, they cannot be matched up and none is given.
+List<List<String>?> diff3Bases(String diff3, int expected) {
+  final hunks = parseConflicts(diff3).whereType<ConflictHunk>().toList();
+  if (hunks.length != expected) return List.filled(expected, null);
+  return [for (final h in hunks) h.base];
+}
+
+/// Up to [lines] unconflicted lines right above and right below the part at
+/// [index].
+({List<String> before, List<String> after}) conflictContext(
+  List<ConflictPart> parts,
+  int index, {
+  int lines = 20,
+}) {
+  final prev = index > 0 ? parts[index - 1] : null;
+  final next = index + 1 < parts.length ? parts[index + 1] : null;
+  final above = prev is ContextBlock ? prev.lines : const <String>[];
+  final below = next is ContextBlock ? next.lines : const <String>[];
+  return (
+    before: above.length > lines ? above.sublist(above.length - lines) : above,
+    after: below.length > lines ? below.sublist(0, lines) : below,
+  );
+}

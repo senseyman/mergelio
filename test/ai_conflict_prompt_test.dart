@@ -1,0 +1,147 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mergelio/domain/ai/conflict_prompt.dart';
+import 'package:mergelio/domain/git/conflict.dart';
+
+const _diff3 = '''
+a
+<<<<<<< ours
+x = 1
+||||||| base
+x = 0
+=======
+x = 2
+>>>>>>> theirs
+b
+<<<<<<< ours
+y
+||||||| base
+=======
+z
+>>>>>>> theirs
+''';
+
+void main() {
+  group('diff3 base', () {
+    test('parseConflicts keeps the base section', () {
+      final hunks = parseConflicts(_diff3).whereType<ConflictHunk>().toList();
+      expect(hunks[0].ours, ['x = 1']);
+      expect(hunks[0].base, ['x = 0']);
+      expect(hunks[0].theirs, ['x = 2']);
+      expect(hunks[1].base, isEmpty);
+    });
+
+    test('plain markers have no base', () {
+      final h = parseConflicts('<<<<<<< a\n1\n=======\n2\n>>>>>>> b\n')
+          .whereType<ConflictHunk>()
+          .single;
+      expect(h.base, isNull);
+    });
+
+    test('bases line up with the file hunk for hunk', () {
+      expect(diff3Bases(_diff3, 2), [
+        ['x = 0'],
+        <String>[],
+      ]);
+    });
+
+    test('a different hunk count gives no bases rather than wrong ones', () {
+      expect(diff3Bases(_diff3, 3), [null, null, null]);
+    });
+  });
+
+  group('surrounding lines', () {
+    final parts = parseConflicts(
+      '${List.generate(30, (i) => 'pre$i').join('\n')}\n'
+      '<<<<<<< a\n1\n=======\n2\n>>>>>>> b\n'
+      'post0\npost1\n',
+    );
+
+    test('the last lines before and the first after', () {
+      final hunk = parts.indexWhere((p) => p is ConflictHunk);
+      final (:before, :after) = conflictContext(parts, hunk, lines: 5);
+      expect(before, ['pre25', 'pre26', 'pre27', 'pre28', 'pre29']);
+      expect(after, ['post0', 'post1']);
+    });
+  });
+
+  group('conflictPrompt', () {
+    const input = ConflictPromptInput(
+      path: 'lib/calc.py',
+      ours: ['x = 1'],
+      theirs: ['x = 2'],
+      base: ['x = 0'],
+      before: ['def f():'],
+      after: ['return x'],
+      oursLabel: 'main',
+      theirsLabel: 'topic',
+      oursIntent: 'Use one',
+      theirsIntent: 'Use two',
+    );
+
+    test('carries every side, the context and both intents', () {
+      final m = conflictPrompt(input);
+      expect(m.first.role, 'system');
+      expect(m.first.content, contains('only'));
+      final u = m.last.content;
+      for (final s in [
+        'lib/calc.py',
+        'x = 0',
+        'x = 1',
+        'x = 2',
+        'def f():',
+        'return x',
+        'main',
+        'topic',
+        'Use one',
+        'Use two',
+      ]) {
+        expect(u, contains(s), reason: s);
+      }
+    });
+
+    test('without a base says so instead of leaving a blank section', () {
+      final m = conflictPrompt(
+        const ConflictPromptInput(
+          path: 'f',
+          ours: ['a'],
+          theirs: ['b'],
+          oursLabel: 'o',
+          theirsLabel: 't',
+        ),
+      );
+      expect(m.last.content, contains('(not available)'));
+    });
+
+    test('the last line restates the reply shape', () {
+      final last = conflictPrompt(input).last.content
+          .trimRight()
+          .split('\n')
+          .last;
+      expect(last, contains('merged lines'));
+    });
+  });
+
+  group('cleanMergedLines', () {
+    test('plain lines come back as they are, indentation kept', () {
+      expect(cleanMergedLines('    x = 3\n    y = 4\n'), [
+        '    x = 3',
+        '    y = 4',
+      ]);
+    });
+
+    test('fences and thinking go', () {
+      expect(cleanMergedLines('<think>hm</think>\n```python\n    x = 3\n```'), [
+        '    x = 3',
+      ]);
+    });
+
+    test('an answer still holding conflict markers is refused', () {
+      expect(cleanMergedLines('<<<<<<< a\nx\n=======\ny\n>>>>>>> b'), isNull);
+    });
+
+    test('nothing is null', () {
+      expect(cleanMergedLines(''), isNull);
+      expect(cleanMergedLines('```\n```'), isNull);
+    });
+  });
+}

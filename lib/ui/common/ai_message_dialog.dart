@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../core/tokens.dart';
 import '../../data/ai/ollama_client.dart';
 import '../../domain/ai/commit_prompt.dart';
+import '../../domain/ai/conflict_prompt.dart';
 import '../../domain/git/git_providers.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../state/ai_commit.dart';
@@ -31,11 +32,36 @@ Future<String?> showAiMessageDialog(
   barrierDismissible: false,
   builder: (_) => _AiMessageDialog(
     generator: generator,
-    input: input,
+    answer: () async => generator.generate(await input()),
+    clean: cleanGeneratedMessage,
     fallback: fallback,
     subtitle: subtitle,
   ),
 );
+
+/// Has [generator] merge one conflict from [input], showing only that it is
+/// at work and a Cancel. Returns the merged lines, or null when there are
+/// none to use.
+Future<List<String>?> showAiConflictDialog(
+  BuildContext context, {
+  required AiCommitGenerator generator,
+  required Future<ConflictPromptInput> Function() input,
+  String? subtitle,
+}) async {
+  final merged = await showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => _AiMessageDialog(
+      generator: generator,
+      answer: () async => generator.chat(conflictPrompt(await input())),
+      clean: (raw) => cleanMergedLines(raw)?.join('\n'),
+      subtitle: subtitle,
+      title: AppLocalizations.of(ctx).aiMergeTitle,
+      working: AppLocalizations.of(ctx).aiMergeWorking(generator.model),
+    ),
+  );
+  return merged?.split('\n');
+}
 
 /// A new message for the existing commit [sha] in the repository at [path],
 /// written by the local model from the commit's message and changes. Null
@@ -66,14 +92,28 @@ Future<String?> aiMessageForCommit(
 
 class _AiMessageDialog extends StatefulWidget {
   final AiCommitGenerator generator;
-  final Future<CommitPromptInput> Function() input;
+
+  /// Gathers what the model needs and starts it.
+  final Future<Stream<String>> Function() answer;
+
+  /// The usable result in the model's raw answer, or null when there is
+  /// none.
+  final String? Function(String raw) clean;
   final String? fallback;
   final String? subtitle;
+
+  /// Wording for something other than a commit message; the commit-message
+  /// wording when null.
+  final String? title;
+  final String? working;
   const _AiMessageDialog({
     required this.generator,
-    required this.input,
+    required this.answer,
+    required this.clean,
     this.fallback,
     this.subtitle,
+    this.title,
+    this.working,
   });
 
   @override
@@ -107,23 +147,21 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
   }
 
   Future<void> _start() async {
-    final CommitPromptInput input;
+    final Stream<String> answer;
     try {
-      input = await widget.input();
+      answer = await widget.answer();
     } on Object catch (e) {
       // Cancelled meanwhile: the user has moved on, the failure is moot.
       if (!_cancelled) _fail(e.toString());
       return;
     }
     if (!mounted || _closed || _cancelled) return;
-    _sub = widget.generator
-        .generate(input)
-        .listen(
-          _answer.write,
-          onError: _onError,
-          onDone: _done,
-          cancelOnError: true,
-        );
+    _sub = answer.listen(
+      _answer.write,
+      onError: _onError,
+      onDone: _done,
+      cancelOnError: true,
+    );
   }
 
   void _onError(Object e) {
@@ -142,7 +180,7 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
   }
 
   void _done() {
-    final message = cleanGeneratedMessage(_answer.toString());
+    final message = widget.clean(_answer.toString());
     if (message == null) {
       _fail(AppLocalizations.of(context).aiGenNothing);
       return;
@@ -244,7 +282,7 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                l.aiGenWorking(widget.generator.model),
+                widget.working ?? l.aiGenWorking(widget.generator.model),
                 style: TextStyle(color: t.textPrimary, fontSize: 13),
               ),
             ),
@@ -259,7 +297,7 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
     }
 
     return AlertDialog(
-      title: Text(_editing ? l.aiGenOwnTitle : l.aiGenTitle),
+      title: Text(_editing ? l.aiGenOwnTitle : (widget.title ?? l.aiGenTitle)),
       content: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 360, maxWidth: 520),
         child: SingleChildScrollView(

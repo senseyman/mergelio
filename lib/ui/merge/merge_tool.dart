@@ -6,15 +6,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
 import '../../core/tokens.dart';
 import '../../domain/git/conflict.dart';
+import '../../domain/git/git_providers.dart';
+import '../../domain/git/git_service.dart';
 import '../../domain/git/diff.dart';
 import '../../domain/git/models.dart';
 import '../../domain/text_tabs.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../state/ai_commit.dart';
+import '../../state/ai_conflict.dart';
 import '../../state/binary_diff.dart';
 import '../../state/merge_session.dart';
 import '../../state/repo_actions.dart';
 import '../../state/repo_data.dart';
 import '../../state/workspace.dart';
+import '../common/ai_message_dialog.dart';
 import '../common/dialogs.dart';
 import '../diff/image_diff.dart';
 
@@ -177,6 +182,8 @@ class _MergeToolState extends ConsumerState<MergeTool> {
                             : l.mtIncomingNamed(session.branch),
                         onResolve: _resolve,
                         onResolveFile: _resolveFile,
+                        generator: ref.watch(aiCommitGeneratorProvider),
+                        git: ref.read(gitServiceProvider),
                       ),
                     ),
                   ],
@@ -377,8 +384,14 @@ class _ConflictView extends StatefulWidget {
   final String theirsLabel;
   final void Function(int hunk, Resolution r, {List<String>? lines}) onResolve;
   final ValueChanged<FileResolution> onResolveFile;
+
+  /// The local model, when it is ready to suggest merges; null otherwise.
+  final AiCommitGenerator? generator;
+  final GitService? git;
   const _ConflictView({
     super.key,
+    this.generator,
+    this.git,
     required this.repoPath,
     required this.file,
     required this.oursLabel,
@@ -417,6 +430,55 @@ class _ConflictViewState extends State<_ConflictView> {
     _scroll.addListener(_onScroll);
   }
 
+  /// The model's merged lines by part index, waiting in their conflict's
+  /// editor for the user to use or change.
+  var _suggestions = <int, List<String>>{};
+
+  /// What git knows about this file beyond its markers, worked out on the
+  /// first AI request and kept for the rest.
+  Future<ConflictAiSource>? _source;
+
+  /// Asks the model to merge the conflict at part [index]; false when it
+  /// gave nothing, so a run over several conflicts stops there.
+  Future<bool> _suggest(int index, {String? subtitle}) async {
+    final generator = widget.generator;
+    final git = widget.git;
+    if (generator == null || git == null) return false;
+    final file = widget.file;
+    final source = _source ??= conflictAiSource(git, widget.repoPath, file);
+    final lines = await showAiConflictDialog(
+      context,
+      generator: generator,
+      subtitle: subtitle,
+      input: () async => conflictAiInput(
+        file,
+        index,
+        await source,
+        oursLabel: widget.oursLabel,
+        theirsLabel: widget.theirsLabel,
+      ),
+    );
+    if (lines == null || !mounted) return false;
+    setState(() => _suggestions = {..._suggestions, index: lines});
+    return true;
+  }
+
+  /// Suggests a merge for every conflict not yet resolved, in file order.
+  Future<void> _suggestAll() async {
+    final l = AppLocalizations.of(context);
+    final open = [
+      for (final i in widget.file.hunkIndices)
+        if (!widget.file.resolutions.containsKey(i)) i,
+    ];
+    for (var n = 0; n < open.length; n++) {
+      final ok = await _suggest(
+        open[n],
+        subtitle: l.aiMergeProgress(n + 1, open.length, widget.file.path),
+      );
+      if (!ok || !mounted) return;
+    }
+  }
+
   @override
   void didUpdateWidget(_ConflictView old) {
     super.didUpdateWidget(old);
@@ -426,6 +488,8 @@ class _ConflictViewState extends State<_ConflictView> {
         !identical(old.file.parts, widget.file.parts)) {
       _current = null;
       _partKeys.clear();
+      _suggestions = {};
+      _source = null;
     }
     if (old.file.path != widget.file.path && _scroll.hasClients) {
       _scroll.jumpTo(0);
@@ -578,6 +642,9 @@ class _ConflictViewState extends State<_ConflictView> {
             resolution: file.resolutions[i],
             custom: file.custom[i],
             onAccept: (r, {lines}) => onResolve(i, r, lines: lines),
+            suggestion: _suggestions[i],
+            aiKey: ValueKey('merge-ai-$i'),
+            onAi: widget.generator == null ? null : () => _suggest(i),
           ),
           final ContextBlock block
               when block.lines.any((l) => l.trim().isNotEmpty) =>
@@ -620,6 +687,17 @@ class _ConflictViewState extends State<_ConflictView> {
                   ),
                 ),
               ),
+              if (widget.generator != null &&
+                  file.hunkIndices.any((i) => !file.resolutions.containsKey(i)))
+                TextButton.icon(
+                  key: const ValueKey('merge-ai-all'),
+                  onPressed: _suggestAll,
+                  icon: const Icon(Icons.auto_awesome, size: 14),
+                  label: Text(
+                    l.aiMergeAll,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
               IconButton(
                 tooltip: l.mtPrevConflict,
                 iconSize: 18,
@@ -763,6 +841,13 @@ class _HunkCard extends StatefulWidget {
   final Resolution? resolution;
   final List<String>? custom;
   final void Function(Resolution r, {List<String>? lines}) onAccept;
+
+  /// The model's merged lines, put in the editor for the user to check.
+  final List<String>? suggestion;
+
+  /// Asks the model for a merge; null when there is no model.
+  final VoidCallback? onAi;
+  final Key? aiKey;
   const _HunkCard({
     super.key,
     required this.hunk,
@@ -771,6 +856,9 @@ class _HunkCard extends StatefulWidget {
     required this.resolution,
     required this.custom,
     required this.onAccept,
+    this.suggestion,
+    this.onAi,
+    this.aiKey,
   });
 
   @override
@@ -779,6 +867,33 @@ class _HunkCard extends StatefulWidget {
 
 class _HunkCardState extends State<_HunkCard> {
   TextEditingController? _editor;
+
+  /// The editor holds the model's suggestion, not yet used or changed.
+  var _fromAi = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _takeSuggestion();
+  }
+
+  @override
+  void didUpdateWidget(_HunkCard old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.suggestion, widget.suggestion)) _takeSuggestion();
+  }
+
+  void _takeSuggestion() {
+    final lines = widget.suggestion;
+    if (lines == null) return;
+    final text = lines.join('\n');
+    if (_editor == null) {
+      _editor = TextEditingController(text: text);
+    } else {
+      _editor!.text = text;
+    }
+    _fromAi = true;
+  }
 
   void _startEdit() {
     final seed = (widget.custom ?? [...widget.hunk.ours, ...widget.hunk.theirs])
@@ -870,6 +985,15 @@ class _HunkCardState extends State<_HunkCard> {
                   ),
                 ),
                 const Spacer(),
+                if (widget.onAi != null)
+                  IconButton(
+                    key: widget.aiKey,
+                    tooltip: l.aiMergeButton,
+                    iconSize: 16,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: widget.onAi,
+                    icon: const Icon(Icons.auto_awesome),
+                  ),
                 TextButton(
                   onPressed: _editor == null ? _startEdit : null,
                   child: Text(l.edit, style: TextStyle(fontSize: 12)),
@@ -882,6 +1006,14 @@ class _HunkCardState extends State<_HunkCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_fromAi && widget.resolution == null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          l.aiMergeSuggestion,
+                          style: TextStyle(color: t.warning, fontSize: 11.5),
+                        ),
+                      ),
                     TextField(
                       controller: _editor,
                       maxLines: null,
