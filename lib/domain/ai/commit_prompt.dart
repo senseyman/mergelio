@@ -113,15 +113,19 @@ You write git commit messages.
 Reply with the commit message only: no preamble, no explanation, no quotes, no code fences.
 First line: a summary in the imperative mood ("Add", "Fix", "Remove"), at most 72 characters, no trailing period.
 Always follow it with a blank line and a description: two to five short lines saying what changed and why, wrapped at 72 characters. Use "- " bullets when there are several separate changes.
-Describe what the diff actually does. Do not invent changes, issue numbers or names.''';
+Describe what the diff actually does. In the diff, lines starting with "+" were added and lines starting with "-" were removed. Do not invent changes, issue numbers or names.''';
 
 const _conventionalRule = '''
 Use the Conventional Commits format for the first line: type(scope): summary, where type is one of feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert. Leave out the scope when no single area fits.''';
 
-/// The last thing the model reads: a small model given only a summary rule
-/// at the top tends to stop after the first line.
-const kAiShapeReminder =
-    'Reply with the summary line, then a blank line, then the description.';
+/// The last thing the model reads. A small model follows the end of a long
+/// request far more closely than rules at the top: given only those, it
+/// stops after the summary, and a reminder that leaves out the Conventional
+/// Commits type makes it drop the type.
+String aiShapeReminder({bool conventional = false}) => conventional
+    ? 'Reply with the summary line in the form "type(scope): summary", '
+          'then a blank line, then the description.'
+    : 'Reply with the summary line, then a blank line, then the description.';
 
 /// The conversation that asks for a commit message.
 List<OllamaChatMessage> commitMessagePrompt(CommitPromptInput input) {
@@ -154,7 +158,7 @@ List<OllamaChatMessage> commitMessagePrompt(CommitPromptInput input) {
       'for example "feat(api): add divide function" or "fix: handle empty input".',
     );
   }
-  user.write('\n\n$kAiShapeReminder');
+  user.write('\n\n${aiShapeReminder(conventional: input.conventional)}');
   return [
     OllamaChatMessage('system', system),
     OllamaChatMessage('user', user.toString()),

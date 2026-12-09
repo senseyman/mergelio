@@ -70,10 +70,32 @@ void main() {
         // Small models read the end of a long request most closely.
         expect(
           m.last.content.trimRight(),
-          endsWith(kAiShapeReminder),
+          endsWith(aiShapeReminder(conventional: conv)),
           reason: 'conventional=$conv',
         );
       }
+    });
+
+    test('in conventional mode the very last line asks for the type', () {
+      final m = commitMessagePrompt(
+        const CommitPromptInput(
+          kind: CommitContextKind.commit,
+          diff: 'x',
+          conventional: true,
+        ),
+      );
+      final last = m.last.content.trimRight().split('\n').last;
+      expect(last, contains('type(scope): '));
+      expect(last, contains('description'));
+      expect(aiShapeReminder(), isNot(contains('type(scope)')));
+    });
+
+    test('the rules say what + and - lines mean', () {
+      final m = commitMessagePrompt(
+        const CommitPromptInput(kind: CommitContextKind.commit, diff: 'x'),
+      );
+      expect(m.first.content, contains('"+" were added'));
+      expect(m.first.content, contains('"-" were removed'));
     });
 
     test('conventional mode asks for type(scope)', () {
