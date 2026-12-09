@@ -6926,4 +6926,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mergeLineByLine =>
       'Each line was changed on one side only, so this is merged line by line from the base. Check it, then use it.';
+
+  @override
+  String get aiMergeReplaceTitle => 'Replace your edit?';
+
+  @override
+  String get aiMergeReplaceBody =>
+      'The result for this conflict has changes of yours. A new suggestion replaces them.';
+
+  @override
+  String get aiMergeReplace => 'Replace';
 }

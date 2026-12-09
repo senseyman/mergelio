@@ -11059,6 +11059,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Each line was changed on one side only, so this is merged line by line from the base. Check it, then use it.'**
   String get mergeLineByLine;
+
+  /// No description provided for @aiMergeReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace your edit?'**
+  String get aiMergeReplaceTitle;
+
+  /// No description provided for @aiMergeReplaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The result for this conflict has changes of yours. A new suggestion replaces them.'**
+  String get aiMergeReplaceBody;
+
+  /// No description provided for @aiMergeReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get aiMergeReplace;
 }
 
 class _AppLocalizationsDelegate

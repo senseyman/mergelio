@@ -7062,4 +7062,14 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get mergeLineByLine =>
       'Кожен рядок змінено лише з одного боку, тож тут злито рядок за рядком від спільної основи. Перевірте, потім використайте.';
+
+  @override
+  String get aiMergeReplaceTitle => 'Замінити ваші зміни?';
+
+  @override
+  String get aiMergeReplaceBody =>
+      'Результат цього конфлікту містить ваші правки. Нова пропозиція їх замінить.';
+
+  @override
+  String get aiMergeReplace => 'Замінити';
 }

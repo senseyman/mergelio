@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/logging.dart';
 import '../../core/theme.dart';
 import '../../core/tokens.dart';
 import '../../domain/git/conflict.dart';
@@ -453,9 +454,16 @@ class _ConflictViewState extends State<_ConflictView> {
     ConflictAiSource source;
     try {
       source = await (_source ??= conflictAiSource(git, widget.repoPath, file));
-    } on Object {
+    } on Object catch (e, st) {
       // No base or intents is a weaker request, not a reason to give up;
       // and the failure is not kept, so the next request tries git again.
+      appLog.log(
+        LogLevel.warn,
+        'conflict base for ${file.path} unavailable',
+        error: e,
+        stack: st,
+        scope: 'ai',
+      );
       _source = null;
       source = const ConflictAiSource();
     }
@@ -492,8 +500,23 @@ class _ConflictViewState extends State<_ConflictView> {
     return true;
   }
 
+  /// A "suggest all" run is under way. Until its first dialog opens the
+  /// button is still on screen, and a second run would ask about the same
+  /// conflicts again.
+  var _suggestingAll = false;
+
   /// Suggests a merge for every conflict not yet resolved, in file order.
   Future<void> _suggestAll() async {
+    if (_suggestingAll) return;
+    setState(() => _suggestingAll = true);
+    try {
+      await _suggestOpen();
+    } finally {
+      if (mounted) setState(() => _suggestingAll = false);
+    }
+  }
+
+  Future<void> _suggestOpen() async {
     final l = AppLocalizations.of(context);
     final open = [
       for (final i in widget.file.hunkIndices)
@@ -722,7 +745,7 @@ class _ConflictViewState extends State<_ConflictView> {
                   file.hunkIndices.any((i) => !file.resolutions.containsKey(i)))
                 TextButton.icon(
                   key: const ValueKey('merge-ai-all'),
-                  onPressed: _suggestAll,
+                  onPressed: _suggestingAll ? null : _suggestAll,
                   icon: const Icon(Icons.auto_awesome, size: 14),
                   label: Text(
                     l.aiMergeAll,
@@ -903,8 +926,29 @@ class _HunkCard extends StatefulWidget {
 class _HunkCardState extends State<_HunkCard> {
   TextEditingController? _editor;
 
-  /// The editor holds the model's suggestion, not yet used or changed.
+  /// The editor holds a suggestion, not yet used.
   var _fromAi = false;
+
+  /// What the editor was last filled with; text that differs is the user's.
+  String? _filled;
+
+  bool get _edited => _editor != null && _editor!.text != _filled;
+
+  /// Asks for a new suggestion, first checking before it replaces the
+  /// user's own changes to the result.
+  Future<void> _askAi() async {
+    if (_edited) {
+      final l = AppLocalizations.of(context);
+      final ok = await showConfirmDialog(
+        context,
+        title: l.aiMergeReplaceTitle,
+        body: l.aiMergeReplaceBody,
+        confirmLabel: l.aiMergeReplace,
+      );
+      if (!ok || !mounted) return;
+    }
+    widget.onAi?.call();
+  }
 
   @override
   void initState() {
@@ -923,17 +967,26 @@ class _HunkCardState extends State<_HunkCard> {
     if (lines == null) return;
     final text = lines.join('\n');
     if (_editor == null) {
-      _editor = TextEditingController(text: text);
+      _editor = TextEditingController(text: text)..addListener(_onEdit);
     } else {
       _editor!.text = text;
     }
+    _filled = text;
     _fromAi = true;
+  }
+
+  /// Rebuilds once the user changes the text, so the suggestion note goes.
+  void _onEdit() {
+    if (_fromAi && _edited) setState(() {});
   }
 
   void _startEdit() {
     final seed = (widget.custom ?? [...widget.hunk.ours, ...widget.hunk.theirs])
         .join('\n');
-    setState(() => _editor = TextEditingController(text: seed));
+    setState(() {
+      _editor = TextEditingController(text: seed)..addListener(_onEdit);
+      _filled = seed;
+    });
   }
 
   @override
@@ -1026,7 +1079,7 @@ class _HunkCardState extends State<_HunkCard> {
                     tooltip: l.aiMergeButton,
                     iconSize: 16,
                     visualDensity: VisualDensity.compact,
-                    onPressed: widget.onAi,
+                    onPressed: _askAi,
                     icon: const Icon(Icons.auto_awesome),
                   ),
                 TextButton(
@@ -1041,7 +1094,7 @@ class _HunkCardState extends State<_HunkCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_fromAi && widget.resolution == null)
+                    if (_fromAi && !_edited && widget.resolution == null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Text(

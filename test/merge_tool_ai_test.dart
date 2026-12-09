@@ -23,6 +23,9 @@ class _FakeGit implements GitService {
   /// Commands run so far.
   var calls = 0;
 
+  /// When set, every command waits for it: a slow git.
+  Completer<void>? gate;
+
   @override
   Future<GitResult> run(
     List<String> a, {
@@ -33,6 +36,7 @@ class _FakeGit implements GitService {
     String? stdin,
   }) async {
     calls++;
+    await gate?.future;
     if (broken) throw StateError('git is gone');
     return const GitResult(0, '', '');
   }
@@ -239,4 +243,62 @@ void main() {
       expect(git.calls, greaterThan(before));
     },
   );
+
+  testWidgets('suggest all cannot be started twice at once', (tester) async {
+    final gen = _Gen([null, null, null, null]);
+    final git = _FakeGit()..gate = Completer<void>();
+    final (_, l) = await _pump(tester, gen: gen, git: git);
+    final all = find.byKey(const ValueKey('merge-ai-all'));
+    await tester.tap(all);
+    // git is still being read: no dialog covers the button yet.
+    await tester.pump();
+    await tester.tap(all, warnIfMissed: false);
+    await tester.pump();
+    git.gate!.complete();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(l.aiMergeTitle), findsOneWidget);
+    await tester.tap(find.text(l.cancel));
+    await tester.pumpAndSettle();
+    expect(gen.asked, hasLength(1));
+    expect(find.text(l.aiMergeTitle), findsNothing);
+  });
+
+  testWidgets('asking again over a hand edit asks first', (tester) async {
+    final gen = _Gen(['    x = 3', '    x = 4']);
+    final (_, l) = await _pump(tester, gen: gen);
+    await tester.tap(find.byKey(const ValueKey('merge-ai-1')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '    x = 99');
+    await tester.pump();
+    // The note is about the model's text, which this no longer is.
+    expect(find.text(l.aiMergeSuggestion), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('merge-ai-1')));
+    await tester.pumpAndSettle();
+    expect(find.text(l.aiMergeReplaceTitle), findsOneWidget);
+    await tester.tap(find.text(l.cancel).last);
+    await tester.pumpAndSettle();
+    expect(gen.asked, hasLength(1));
+    expect(_editorText(tester), '    x = 99');
+
+    await tester.tap(find.byKey(const ValueKey('merge-ai-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.aiMergeReplace));
+    await tester.pumpAndSettle();
+    expect(gen.asked, hasLength(2));
+    expect(_editorText(tester), '    x = 4');
+  });
+
+  testWidgets('asking again over an untouched suggestion just asks', (
+    tester,
+  ) async {
+    final gen = _Gen(['    x = 3', '    x = 4']);
+    final (_, l) = await _pump(tester, gen: gen);
+    await tester.tap(find.byKey(const ValueKey('merge-ai-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('merge-ai-1')));
+    await tester.pumpAndSettle();
+    expect(find.text(l.aiMergeReplaceTitle), findsNothing);
+    expect(_editorText(tester), '    x = 4');
+  });
 }
