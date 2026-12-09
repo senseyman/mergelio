@@ -52,11 +52,14 @@ class OllamaClient {
     try {
       res = await _http.send(req).timeout(chatStartTimeout);
     } on TimeoutException {
-      throw const OllamaChatException('Ollama did not answer in time.');
+      throw const OllamaChatException(
+        'Ollama did not answer in time.',
+        unreachable: true,
+      );
     } on IOException catch (e) {
-      throw OllamaChatException(e.toString());
+      throw OllamaChatException(e.toString(), unreachable: true);
     } on http.ClientException catch (e) {
-      throw OllamaChatException(e.message);
+      throw OllamaChatException(e.message, unreachable: true);
     }
     final lines = res.stream
         .transform(utf8.decoder)
@@ -135,7 +138,11 @@ class OllamaClient {
 /// Why a chat failed, in words fit to show.
 class OllamaChatException implements Exception {
   final String message;
-  const OllamaChatException(this.message);
+
+  /// Nothing answered at the address: not running, wrong port, or gone
+  /// quiet. Worth saying in plain words rather than as the socket's error.
+  final bool unreachable;
+  const OllamaChatException(this.message, {this.unreachable = false});
 
   @override
   String toString() => message;

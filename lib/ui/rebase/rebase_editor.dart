@@ -433,6 +433,9 @@ class _RebaseEditorState extends State<_RebaseEditor> {
   }
 
   Widget _stepList() => ReorderableListView(
+    // Each row has its grip at the start; the one desktop adds at the end
+    // would sit over a reword field's button.
+    buildDefaultDragHandles: false,
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
     padding: const EdgeInsets.symmetric(vertical: 8),

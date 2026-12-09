@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/core/tokens.dart';
@@ -142,5 +143,27 @@ void main() {
     await tester.tap(find.textContaining('reword — ').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('reword-ai-sha1')), findsNothing);
+  });
+
+  testWidgets('nothing is drawn over the reword AI button', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    try {
+      final l = await open(tester, aiModel: 'm', onAiReword: (_) async => null);
+      await tester.tap(find.text(l.rbCustomize));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButton<RebaseAction>).at(1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('reword — ').last);
+      await tester.pumpAndSettle();
+      // The row has its own grip at the start; a second one at the end
+      // would sit over the field's button.
+      expect(find.byIcon(Icons.drag_handle), findsNothing);
+      expect(
+        find.byKey(const ValueKey('reword-ai-sha1')).hitTestable(),
+        findsOneWidget,
+      );
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

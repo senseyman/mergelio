@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mergelio/core/tokens.dart';
+import 'package:mergelio/data/ai/ollama_client.dart';
 import 'package:mergelio/domain/ai/commit_prompt.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
 import 'package:mergelio/state/ai_commit.dart';
@@ -227,6 +228,40 @@ void main() {
       await tester.tap(find.text(l.apply));
       await tester.pumpAndSettle();
       expect(await result, isNull);
+    });
+
+    testWidgets('the editor opens at the start of git\'s message', (
+      tester,
+    ) async {
+      final answer = StreamController<String>();
+      final (_, l) = await _open(
+        tester,
+        _Fake(answer),
+        fallback: 'first line\n\n${'body\n' * 30}',
+      );
+      await tester.tap(find.text(l.cancel));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.selection.baseOffset, 0);
+    });
+
+    testWidgets('Ollama not answering is said plainly', (tester) async {
+      final answer = StreamController<String>();
+      final (_, l) = await _open(tester, _Fake(answer), fallback: 'git');
+      answer.addError(
+        const OllamaChatException(
+          'ClientException with SocketException: Connection refused',
+          unreachable: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          l.aiGenFailed(l.aiOllamaUnreachable('http://localhost:11434')),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('SocketException'), findsNothing);
     });
 
     testWidgets('a failure goes to the editor with the reason', (tester) async {

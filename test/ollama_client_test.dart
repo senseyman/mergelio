@@ -214,13 +214,38 @@ void main() {
       );
     });
 
-    test('a connection failure is an error', () async {
-      final c = OllamaClient(
-        MockClient.streaming((_, _) async => throw const SocketException('x')),
-      );
+    test('a connection failure is an unreachable error', () async {
+      for (final error in <Object>[
+        const SocketException('x'),
+        http.ClientException('Connection refused'),
+      ]) {
+        final c = OllamaClient(
+          MockClient.streaming((_, _) async => throw error),
+        );
+        await expectLater(
+          c.chat(_base, 'm', msgs).toList(),
+          throwsA(
+            isA<OllamaChatException>().having(
+              (e) => e.unreachable,
+              'unreachable',
+              isTrue,
+            ),
+          ),
+        );
+      }
+    });
+
+    test('a server error is not called unreachable', () async {
+      final c = OllamaClient(streaming(['{"error":"model not found"}']));
       await expectLater(
         c.chat(_base, 'm', msgs).toList(),
-        throwsA(isA<OllamaChatException>()),
+        throwsA(
+          isA<OllamaChatException>().having(
+            (e) => e.unreachable,
+            'unreachable',
+            isFalse,
+          ),
+        ),
       );
     });
 

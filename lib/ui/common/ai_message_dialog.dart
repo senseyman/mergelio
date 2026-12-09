@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
 import '../../core/tokens.dart';
+import '../../data/ai/ollama_client.dart';
 import '../../domain/ai/commit_prompt.dart';
 import '../../domain/git/git_providers.dart';
 import '../../l10n/gen/app_localizations.dart';
@@ -89,7 +90,10 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
   /// The user is writing the message: cancelled, or the model failed, with a
   /// fallback to start from.
   bool _editing = false;
-  late final _field = TextEditingController(text: widget.fallback ?? '');
+  // The cursor starts at the top: a long joined message would otherwise open
+  // scrolled to its end, hiding the first commit's subject.
+  late final _field = TextEditingController(text: widget.fallback ?? '')
+    ..selection = const TextSelection.collapsed(offset: 0);
   var _closed = false;
 
   /// Set by Cancel. Reading the changes can still be under way then, and
@@ -116,10 +120,20 @@ class _AiMessageDialogState extends State<_AiMessageDialog> {
         .generate(input)
         .listen(
           _answer.write,
-          onError: (Object e) => _fail(_reason(e)),
+          onError: _onError,
           onDone: _done,
           cancelOnError: true,
         );
+  }
+
+  void _onError(Object e) {
+    if (!mounted) return;
+    _fail(
+      e is OllamaChatException && e.unreachable
+          ? AppLocalizations.of(context)
+                .aiOllamaUnreachable(widget.generator.base.toString())
+          : _reason(e),
+    );
   }
 
   String _reason(Object e) {
