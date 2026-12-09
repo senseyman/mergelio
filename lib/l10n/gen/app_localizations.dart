@@ -11053,6 +11053,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Conflict {index} of {count} in {path}'**
   String aiMergeProgress(int index, int count, String path);
+
+  /// No description provided for @mergeLineByLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line was changed on one side only, so this is merged line by line from the base. Check it, then use it.'**
+  String get mergeLineByLine;
 }
 
 class _AppLocalizationsDelegate

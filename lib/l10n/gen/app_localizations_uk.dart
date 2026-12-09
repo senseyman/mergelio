@@ -7058,4 +7058,8 @@ class AppLocalizationsUk extends AppLocalizations {
   String aiMergeProgress(int index, int count, String path) {
     return 'Конфлікт $index з $count у $path';
   }
+
+  @override
+  String get mergeLineByLine =>
+      'Кожен рядок змінено лише з одного боку, тож тут злито рядок за рядком від спільної основи. Перевірте, потім використайте.';
 }

@@ -3493,5 +3493,6 @@
   "@aiMergeWorking": {"placeholders": {"model": {"type": "String"}}},
   "aiMergeSuggestion": "AI suggestion — check it, then use it or change it. Nothing is resolved until you do.",
   "aiMergeProgress": "Conflict {index} of {count} in {path}",
-  "@aiMergeProgress": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}, "path": {"type": "String"}}}
+  "@aiMergeProgress": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}, "path": {"type": "String"}}},
+  "mergeLineByLine": "Each line was changed on one side only, so this is merged line by line from the base. Check it, then use it."
 }

@@ -198,4 +198,41 @@ void main() {
       expect(last, contains('not repeat'));
     });
   });
+
+  group('lineByLineMerge', () {
+    test('each line changed on one side only merges exactly', () {
+      expect(
+        lineByLineMerge(
+          base: ['def label(x):', '    return "x=" + str(x)'],
+          ours: ['def label(x: int) -> str:', '    return "x=" + str(x)'],
+          theirs: ['def label(x):', '    return f"x={x}"'],
+        ),
+        ['def label(x: int) -> str:', '    return f"x={x}"'],
+      );
+    });
+
+    test('the same change on both sides is fine', () {
+      expect(lineByLineMerge(base: ['a'], ours: ['b'], theirs: ['b']), ['b']);
+    });
+
+    test('a line both sides changed differently is not mechanical', () {
+      expect(lineByLineMerge(base: ['a'], ours: ['b'], theirs: ['c']), isNull);
+    });
+
+    test('different line counts are not mechanical', () {
+      expect(
+        lineByLineMerge(base: ['a'], ours: ['a', 'x'], theirs: ['b']),
+        isNull,
+      );
+      // A line only theirs added would otherwise be dropped.
+      expect(
+        lineByLineMerge(base: ['a'], ours: ['b'], theirs: ['a', 'x']),
+        isNull,
+      );
+    });
+
+    test('no base, no merge', () {
+      expect(lineByLineMerge(base: null, ours: ['a'], theirs: ['b']), isNull);
+    });
+  });
 }

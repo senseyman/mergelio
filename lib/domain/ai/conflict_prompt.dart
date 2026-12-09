@@ -155,6 +155,33 @@ List<String> trimEchoedContext(
   return lines;
 }
 
+/// The merge of a conflict whose sides each changed different lines of the
+/// [base], line for line; null when it is not that simple — no base, a
+/// different number of lines anywhere, or a line both sides changed in
+/// different ways. git marks such a region as conflicting only because the
+/// changes sit next to each other, and the answer needs no guessing.
+List<String>? lineByLineMerge({
+  required List<String>? base,
+  required List<String> ours,
+  required List<String> theirs,
+}) {
+  if (base == null) return null;
+  final n = base.length;
+  if (ours.length != n || theirs.length != n) return null;
+  final out = <String>[];
+  for (var i = 0; i < n; i++) {
+    final o = ours[i], t = theirs[i], b = base[i];
+    if (o == t || t == b) {
+      out.add(o);
+    } else if (o == b) {
+      out.add(t);
+    } else {
+      return null;
+    }
+  }
+  return out;
+}
+
 /// The base of each conflict in [diff3] — the same merge redone with diff3
 /// markers — in order. When its conflicts do not match the [expected] count
 /// of the file on screen, they cannot be matched up and none is given.

@@ -172,4 +172,35 @@ void main() {
     expect(gen.asked, hasLength(1));
     expect(find.byType(TextField), findsNothing);
   });
+
+  testWidgets('one-sided line changes merge without asking the model', (
+    tester,
+  ) async {
+    final gen = _Gen([]);
+    final (c, l) = await _pump(
+      tester,
+      gen: gen,
+      file: ConflictFile(
+        path: 'label.py',
+        parts: [
+          ConflictHunk(
+            base: ['def label(x):', '    return "x=" + str(x)'],
+            ours: ['def label(x: int) -> str:', '    return "x=" + str(x)'],
+            theirs: ['def label(x):', '    return f"x={x}"'],
+            line: 1,
+          ),
+        ],
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('merge-ai-0')));
+    await tester.pumpAndSettle();
+    expect(gen.asked, isEmpty);
+    expect(
+      _editorText(tester),
+      'def label(x: int) -> str:\n    return f"x={x}"',
+    );
+    expect(find.text(l.mergeLineByLine), findsOneWidget);
+    expect(find.text(l.aiMergeSuggestion), findsNothing);
+    expect(_session(c).resolutions, isEmpty);
+  });
 }

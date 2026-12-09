@@ -13,6 +13,7 @@ import '../../domain/git/models.dart';
 import '../../domain/text_tabs.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../state/ai_commit.dart';
+import '../../domain/ai/conflict_prompt.dart';
 import '../../state/ai_conflict.dart';
 import '../../state/binary_diff.dart';
 import '../../state/merge_session.dart';
@@ -430,9 +431,13 @@ class _ConflictViewState extends State<_ConflictView> {
     _scroll.addListener(_onScroll);
   }
 
-  /// The model's merged lines by part index, waiting in their conflict's
-  /// editor for the user to use or change.
+  /// Merged lines by part index, waiting in their conflict's editor for the
+  /// user to use or change.
   var _suggestions = <int, List<String>>{};
+
+  /// Part indices whose suggestion came from a line-by-line merge rather
+  /// than the model, so the note says which.
+  var _mechanical = <int>{};
 
   /// What git knows about this file beyond its markers, worked out on the
   /// first AI request and kept for the rest.
@@ -446,20 +451,36 @@ class _ConflictViewState extends State<_ConflictView> {
     if (generator == null || git == null) return false;
     final file = widget.file;
     final source = _source ??= conflictAiSource(git, widget.repoPath, file);
-    final lines = await showAiConflictDialog(
-      context,
-      generator: generator,
-      subtitle: subtitle,
-      input: () async => conflictAiInput(
-        file,
-        index,
-        await source,
-        oursLabel: widget.oursLabel,
-        theirsLabel: widget.theirsLabel,
-      ),
+    final input = conflictAiInput(
+      file,
+      index,
+      await source,
+      oursLabel: widget.oursLabel,
+      theirsLabel: widget.theirsLabel,
     );
+    if (!mounted) return false;
+    // Changes on different lines merge exactly; the model is only asked
+    // when the merge needs judgement.
+    final exact = lineByLineMerge(
+      base: input.base,
+      ours: input.ours,
+      theirs: input.theirs,
+    );
+    final lines =
+        exact ??
+        await showAiConflictDialog(
+          context,
+          generator: generator,
+          subtitle: subtitle,
+          input: () async => input,
+        );
     if (lines == null || !mounted) return false;
-    setState(() => _suggestions = {..._suggestions, index: lines});
+    setState(() {
+      _suggestions = {..._suggestions, index: lines};
+      _mechanical = exact == null
+          ? ({..._mechanical}..remove(index))
+          : {..._mechanical, index};
+    });
     return true;
   }
 
@@ -489,6 +510,7 @@ class _ConflictViewState extends State<_ConflictView> {
       _current = null;
       _partKeys.clear();
       _suggestions = {};
+      _mechanical = {};
       _source = null;
     }
     if (old.file.path != widget.file.path && _scroll.hasClients) {
@@ -643,6 +665,7 @@ class _ConflictViewState extends State<_ConflictView> {
             custom: file.custom[i],
             onAccept: (r, {lines}) => onResolve(i, r, lines: lines),
             suggestion: _suggestions[i],
+            suggestionIsExact: _mechanical.contains(i),
             aiKey: ValueKey('merge-ai-$i'),
             onAi: widget.generator == null ? null : () => _suggest(i),
           ),
@@ -842,8 +865,11 @@ class _HunkCard extends StatefulWidget {
   final List<String>? custom;
   final void Function(Resolution r, {List<String>? lines}) onAccept;
 
-  /// The model's merged lines, put in the editor for the user to check.
+  /// Merged lines put in the editor for the user to check.
   final List<String>? suggestion;
+
+  /// The suggestion is a line-by-line merge, not the model's.
+  final bool suggestionIsExact;
 
   /// Asks the model for a merge; null when there is no model.
   final VoidCallback? onAi;
@@ -857,6 +883,7 @@ class _HunkCard extends StatefulWidget {
     required this.custom,
     required this.onAccept,
     this.suggestion,
+    this.suggestionIsExact = false,
     this.onAi,
     this.aiKey,
   });
@@ -1010,7 +1037,9 @@ class _HunkCardState extends State<_HunkCard> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Text(
-                          l.aiMergeSuggestion,
+                          widget.suggestionIsExact
+                              ? l.mergeLineByLine
+                              : l.aiMergeSuggestion,
                           style: TextStyle(color: t.warning, fontSize: 11.5),
                         ),
                       ),

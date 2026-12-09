@@ -6922,4 +6922,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiMergeProgress(int index, int count, String path) {
     return 'Conflict $index of $count in $path';
   }
+
+  @override
+  String get mergeLineByLine =>
+      'Each line was changed on one side only, so this is merged line by line from the base. Check it, then use it.';
 }
