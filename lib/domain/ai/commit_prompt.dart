@@ -112,11 +112,16 @@ const _rules = '''
 You write git commit messages.
 Reply with the commit message only: no preamble, no explanation, no quotes, no code fences.
 First line: a summary in the imperative mood ("Add", "Fix", "Remove"), at most 72 characters, no trailing period.
-If the change needs explaining, add a blank line and then a short body saying what changed and why, wrapped at 72 characters.
+Always follow it with a blank line and a description: two to five short lines saying what changed and why, wrapped at 72 characters. Use "- " bullets when there are several separate changes.
 Describe what the diff actually does. Do not invent changes, issue numbers or names.''';
 
 const _conventionalRule = '''
 Use the Conventional Commits format for the first line: type(scope): summary, where type is one of feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert. Leave out the scope when no single area fits.''';
+
+/// The last thing the model reads: a small model given only a summary rule
+/// at the top tends to stop after the first line.
+const kAiShapeReminder =
+    'Reply with the summary line, then a blank line, then the description.';
 
 /// The conversation that asks for a commit message.
 List<OllamaChatMessage> commitMessagePrompt(CommitPromptInput input) {
@@ -149,6 +154,7 @@ List<OllamaChatMessage> commitMessagePrompt(CommitPromptInput input) {
       'for example "feat(api): add divide function" or "fix: handle empty input".',
     );
   }
+  user.write('\n\n$kAiShapeReminder');
   return [
     OllamaChatMessage('system', system),
     OllamaChatMessage('user', user.toString()),
@@ -160,6 +166,7 @@ final _preamble = RegExp(
   r"^(?:here(?:'s| is) (?:the |a |your )?(?:suggested )?commit message:?|commit message:)\s*",
   caseSensitive: false,
 );
+final _separator = RegExp(r'^\s*-{3,}(?:\s+\w[\w ]*?\s+-{3,})?\s*$');
 final _fence = RegExp(r'^```[\w-]*\s*$', multiLine: true);
 
 /// The message in a model's [raw] answer, without the wrapping small models
@@ -173,8 +180,16 @@ String? cleanGeneratedMessage(String raw) {
           (s.startsWith("'") && s.endsWith("'")))) {
     s = s.substring(1, s.length - 1).trim();
   }
-  // Trailing spaces on a line are noise in a commit message.
-  final lines = s.split('\n').map((l) => l.trimRight()).toList();
+  // Trailing spaces are noise, and a line of dashes is the request's own
+  // section markers echoed back.
+  final lines = s
+      .split('\n')
+      .map((l) => l.trimRight())
+      .where((l) => !_separator.hasMatch(l))
+      .toList();
+  while (lines.isNotEmpty && lines.first.isEmpty) {
+    lines.removeAt(0);
+  }
   // git reads everything before the first blank line as the subject.
   if (lines.length > 1 && lines[1].isNotEmpty) lines.insert(1, '');
   s = lines.join('\n').trim();

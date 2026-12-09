@@ -56,6 +56,26 @@ void main() {
       expect(m.last.content, contains('D!'));
     });
 
+    test('a description is always asked for, and again at the end', () {
+      for (final conv in [false, true]) {
+        final m = commitMessagePrompt(
+          CommitPromptInput(
+            kind: CommitContextKind.commit,
+            diff: 'x',
+            conventional: conv,
+          ),
+        );
+        expect(m.first.content, contains('Always'));
+        expect(m.first.content, isNot(contains('If the change needs')));
+        // Small models read the end of a long request most closely.
+        expect(
+          m.last.content.trimRight(),
+          endsWith(kAiShapeReminder),
+          reason: 'conventional=$conv',
+        );
+      }
+    });
+
     test('conventional mode asks for type(scope)', () {
       final m = commitMessagePrompt(
         const CommitPromptInput(
@@ -118,6 +138,17 @@ void main() {
           'Add divide\nAdds a divide function.\nChecks zero.',
         ),
         'Add divide\n\nAdds a divide function.\nChecks zero.',
+      );
+    });
+
+    test('separator lines echoed from the request go', () {
+      expect(
+        cleanGeneratedMessage('fix: typo\n---\nFixed a typo.\n- Tidied.'),
+        'fix: typo\n\nFixed a typo.\n- Tidied.',
+      );
+      expect(
+        cleanGeneratedMessage('--- message ---\nAdd x\n\nBody'),
+        'Add x\n\nBody',
       );
     });
 
