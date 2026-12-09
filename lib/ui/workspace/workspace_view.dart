@@ -20,6 +20,7 @@ import '../../state/issue_view.dart';
 import '../../state/review.dart';
 import '../issue/issue_view.dart';
 import '../review/review_view.dart';
+import 'ai_squash_follow_up.dart';
 import 'commit_details.dart';
 import 'lfs_locks_section.dart';
 import 'compare_details.dart';
@@ -48,7 +49,10 @@ class WorkspaceView extends ConsumerWidget {
     }
     return tab == null
         ? view
-        : LfsLocksUnsupportedNotice(repoPath: tab.path, child: view);
+        : LfsLocksUnsupportedNotice(
+            repoPath: tab.path,
+            child: AiSquashFollowUp(repoPath: tab.path, child: view),
+          );
   }
 
   Widget _panels(AppSettings s, SettingsController ctl) => MergeToolGate(

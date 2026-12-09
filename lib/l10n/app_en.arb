@@ -3468,5 +3468,22 @@
   "aiOllamaModelsFailed": "Could not list the downloaded models",
   "aiOllamaModelNone": "Choose a model",
   "aiOllamaModelMissing": "{model} is no longer downloaded on this server",
-  "@aiOllamaModelMissing": {"placeholders": {"model": {"type": "String"}}}
+  "@aiOllamaModelMissing": {"placeholders": {"model": {"type": "String"}}},
+  "aiGenButton": "Write message with AI",
+  "aiGenTitle": "Writing commit message",
+  "aiGenWorking": "{model} is writing the message…",
+  "@aiGenWorking": {"placeholders": {"model": {"type": "String"}}},
+  "aiGenRemote": "Your changes are sent to {host} for this.",
+  "@aiGenRemote": {"placeholders": {"host": {"type": "String"}}},
+  "aiGenFailed": "No message was written: {reason}",
+  "@aiGenFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "aiGenNothing": "the model's answer had no message in it",
+  "aiGenOwnTitle": "Write the message yourself",
+  "aiGenOwnHint": "This is the message git made by joining the squashed commits. Change it, or keep it as it is.",
+  "aiGenKeep": "Keep git's message",
+  "aiGenProgress": "Squashed commit {index} of {count}: {subject}",
+  "@aiGenProgress": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}, "subject": {"type": "String"}}},
+  "rbAiSquash": "Write squashed commit messages with AI",
+  "rbAiSquashHint": "When the rebase is done, {model} writes a new message for each commit made with squash. You can cancel it and write your own.",
+  "@rbAiSquashHint": {"placeholders": {"model": {"type": "String"}}}
 }

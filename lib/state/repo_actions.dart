@@ -3447,10 +3447,15 @@ class RepoActions {
   ///
   /// [onPaused] runs once the rebase has stopped on a step of the plan — not
   /// on a conflict — while the repository is still marked busy.
+  ///
+  /// [aiSquash] notes the commit each squash group produces, and once the
+  /// whole rebase is done — however many continues away — hands them to
+  /// [aiSquashRequestProvider] for new messages to be written.
   Future<void> rebase(
     String base,
     List<RebaseStep> steps, {
     bool updateRefs = false,
+    bool aiSquash = false,
     Future<void> Function()? onPaused,
   }) async {
     // Replaying a signed commit without -S would quietly drop its signature.
@@ -3463,7 +3468,11 @@ class RepoActions {
     final stacked = updateRefs
         ? await rebaseStackedBranches(base)
         : const <String, List<String>>{};
-    final todo = buildRebaseTodo(steps, updateRefs: stacked);
+    final todo = buildRebaseTodo(
+      steps,
+      updateRefs: stacked,
+      markSquashGroups: aiSquash && planHasSquashGroup(steps),
+    );
     await _runRebase(
       stackedBranches: {
         for (final MapEntry(key: sha, value: names) in stacked.entries)
@@ -3887,6 +3896,106 @@ class RepoActions {
     return null;
   }
 
+  /// New messages for several commits at once: one rebase rewrites them all,
+  /// so the branch is rewritten once and undone in one step. Branches stacked
+  /// on the rewritten commits move with them. A blank message leaves its
+  /// commit as it is. Rewording HEAD alone amends it in place.
+  Future<void> rewordCommits(Map<String, String> messages) async {
+    final full = <String, String>{
+      for (final e in messages.entries)
+        if (e.value.trim().isNotEmpty)
+          await _out(['rev-parse', e.key]): e.value,
+    };
+    if (full.isEmpty) return;
+    if (full.length == 1 && full.keys.single == await _headSha()) {
+      final (:summary, :description) = splitCommitMessage(full.values.single);
+      await rewordCommit(full.keys.single, summary, description: description);
+      return;
+    }
+    for (final sha in full.keys) {
+      if (!await _isAncestorOfHead(sha)) {
+        _ref
+            .read(toastProvider.notifier)
+            .show(_l.actNotOnBranch, kind: ToastKind.warning);
+        return;
+      }
+    }
+    // The oldest has the most commits above it; the rebase starts below it.
+    var oldest = full.keys.first;
+    var most = -1;
+    for (final sha in full.keys) {
+      final n = int.tryParse(await _out(['rev-list', '--count', '$sha..HEAD']));
+      if (n != null && n > most) (oldest, most) = (sha, n);
+    }
+    final parent = await _out(['rev-parse', '--verify', '--quiet', '$oldest^']);
+    if (await rebaseCrossesMerge(parent)) {
+      _ref
+          .read(toastProvider.notifier)
+          .show(
+            _l.actCannotEditMessage,
+            description: _l.actRewordWouldFlatten,
+            kind: ToastKind.warning,
+          );
+      return;
+    }
+    final range = parent.isEmpty ? 'HEAD' : '$parent..HEAD';
+    final steps = <RebaseStep>[];
+    for (final line in (await _out([
+      'log',
+      '--reverse',
+      '--format=%H',
+      range,
+    ])).split('\n')) {
+      final sha = line.trim();
+      if (sha.isEmpty) continue;
+      final message = full[sha];
+      steps.add(
+        message == null
+            ? RebaseStep(sha, RebaseAction.pick)
+            : RebaseStep(
+                sha,
+                RebaseAction.reword,
+                message: message,
+                sign: _isSigned(await _out(['log', '-1', '--format=%G?', sha])),
+              ),
+      );
+    }
+    if (steps.isEmpty) return;
+    await rebase(parent.isEmpty ? '--root' : parent, steps, updateRefs: true);
+  }
+
+  /// The whole message of [sha], as git stores it.
+  Future<String> commitMessage(String sha) =>
+      _out(['log', '-1', '--format=%B', sha]);
+
+  /// Reads the commits a squash rebase noted (see [rebase]'s aiSquash) and
+  /// hands the ones still on this branch to [aiSquashRequestProvider].
+  Future<void> _collectAiSquash() async {
+    final f = await _stateFilePath(kAiSquashMarkerFile);
+    if (f == null || !File(f).existsSync()) return;
+    final text = await File(f).readAsString();
+    await _clearAiSquashMarker();
+    final shas = <String>[];
+    for (final line in text.split('\n')) {
+      final sha = line.trim();
+      if (sha.isEmpty || shas.contains(sha)) continue;
+      if (await _isAncestorOfHead(sha)) shas.add(sha);
+    }
+    if (shas.isEmpty) return;
+    _ref.read(aiSquashRequestProvider(path).notifier).state = shas;
+  }
+
+  Future<void> _clearAiSquashMarker() async {
+    final f = await _stateFilePath(kAiSquashMarkerFile);
+    if (f == null) return;
+    try {
+      final file = File(f);
+      if (file.existsSync()) await file.delete();
+    } on FileSystemException {
+      // A marker that cannot be removed is filtered by ancestry when read.
+    }
+  }
+
   Future<bool> _isAncestorOfHead(String sha) async => (await _git.run([
     'merge-base',
     '--is-ancestor',
@@ -4012,6 +4121,8 @@ class RepoActions {
       return;
     }
     final prev = await _headSha();
+    // Left by a rebase that never finished; this one writes its own.
+    await _clearAiSquashMarker();
     _ref.read(rebaseExecOutputProvider(path).notifier).state = null;
     // Replaces whatever an earlier rebase left: kept until this one finishes,
     // which may be several continues away, or is aborted.
@@ -4035,6 +4146,7 @@ class RepoActions {
         return;
       }
       await _recordFinishUndo(prev, _l.actRebase, rebase: true);
+      await _collectAiSquash();
       _refresh();
       _ref
           .read(toastProvider.notifier)
@@ -4628,6 +4740,7 @@ class RepoActions {
       );
     }
     _ref.read(_opBaseProvider(path).notifier).state = null;
+    if (pending.kind == MergeKind.rebase) await _collectAiSquash();
     _refresh();
     _ref.read(toastProvider.notifier).show(switch (pending.kind) {
       MergeKind.rebase => _l.actComplete(_l.actRebase),
@@ -5124,6 +5237,7 @@ class RepoActions {
         switch (kind) {
           case MergeKind.rebase:
             await _writer.rebaseAbort();
+            await _clearAiSquashMarker();
           case MergeKind.cherryPick:
             await _writer.cherryPickAbort();
           case MergeKind.revert:
@@ -5305,6 +5419,13 @@ final _opStackedProvider =
 /// continued or aborted so the user can read why it failed. Null when the
 /// rebase is not stopped on a failed exec.
 final rebaseExecOutputProvider = StateProvider.family<String?, String>(
+  (ref, path) => null,
+);
+
+/// Commits a finished rebase folded together with squash, oldest first, that
+/// the user asked to have new messages written for. Set when the rebase ends;
+/// the workspace takes it up and clears it.
+final aiSquashRequestProvider = StateProvider.family<List<String>?, String>(
   (ref, path) => null,
 );
 

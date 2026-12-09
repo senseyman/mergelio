@@ -86,7 +86,15 @@ class RebaseStep {
 class RebasePlan {
   final List<RebaseStep> steps;
   final bool updateRefs;
-  const RebasePlan(this.steps, {this.updateRefs = false});
+
+  /// New messages for the commits squash groups produce are to be written by
+  /// the local model once the rebase is done.
+  final bool aiSquash;
+  const RebasePlan(
+    this.steps, {
+    this.updateRefs = false,
+    this.aiSquash = false,
+  });
 }
 
 /// Builds a git rebase todo from [steps] (oldest-first). Reword is expressed as
@@ -97,61 +105,126 @@ class RebasePlan {
 /// gets an `update-ref` line once its commit — and the squash/fixup run folded
 /// into it — has been replayed, so a branch stacked on the rebased one follows
 /// its commit. A dropped commit's branches stay at that place in the stack.
+///
+/// [markSquashGroups] adds [kAiSquashMarkerExec] after each group of commits
+/// folded together that has at least one squash in it, so the commit each
+/// produced can be found once the rebase is over.
 String buildRebaseTodo(
   List<RebaseStep> steps, {
   Map<String, List<String>> updateRefs = const {},
+  bool markSquashGroups = false,
 }) {
   final lines = <String>[];
+  final markAfter = markSquashGroups ? _squashGroupEnds(steps) : const <int>{};
   for (var i = 0; i < steps.length; i++) {
-    final s = steps[i];
-    switch (s.action) {
-      case RebaseAction.pick:
-        lines.add('pick ${s.sha}');
-      case RebaseAction.reword:
-        lines.add('pick ${s.sha}');
-        // The message is piped in rather than passed with -m: a todo file is
-        // line-oriented, so a message with a body would otherwise split the
-        // exec across lines git reads as separate instructions. `printf %b`
-        // turns the escaped one-liner back into the real multi-line message.
-        lines.add(
-          '$_rewordExec${_shellQuote(_escapeNewlines(s.message))} '
-          '| git commit --amend ${s.sign ? '-S ' : ''}'
-          '${s.noVerify ? '--no-verify ' : ''}-F -',
-        );
-      case RebaseAction.squash:
-        lines.add('squash ${s.sha}');
-      case RebaseAction.fixup:
-        lines.add('fixup ${s.sha}');
-      case RebaseAction.drop:
-        // Omit dropped commits entirely.
-        break;
-      case RebaseAction.edit:
-        lines.add('edit ${s.sha}');
-      case RebaseAction.exec:
-        lines.add('exec ${s.command.trim()}');
-      case RebaseAction.breakpoint:
-        lines.add('break');
-    }
-    if (!s.isCommit) continue;
-    // A squash or fixup below this commit is still part of it, so a branch on
-    // either one lands on the folded result — and only once it is complete.
-    var end = i;
-    while (end + 1 < steps.length && _folds(steps[end + 1].action)) {
-      end++;
-    }
-    final branches = [
-      for (final c in steps.sublist(i, end + 1)) ...?updateRefs[c.sha],
-    ];
-    if (branches.isEmpty) continue;
-    for (final f in steps.sublist(i + 1, end + 1)) {
-      lines.add('${f.action.name} ${f.sha}');
-    }
-    i = end;
-    for (final b in branches) {
-      lines.add('update-ref refs/heads/$b');
+    final from = i;
+    i = _emitStep(steps, i, lines, updateRefs);
+    if (markAfter.any((e) => e >= from && e <= i)) {
+      lines.add(kAiSquashMarkerExec);
     }
   }
   return '${lines.join('\n')}\n';
+}
+
+/// Writes step [i] into [lines] and returns the index of the last step it
+/// wrote: a stacked branch writes its whole folded group at once.
+int _emitStep(
+  List<RebaseStep> steps,
+  int i,
+  List<String> lines,
+  Map<String, List<String>> updateRefs,
+) {
+  final s = steps[i];
+  switch (s.action) {
+    case RebaseAction.pick:
+      lines.add('pick ${s.sha}');
+    case RebaseAction.reword:
+      lines.add('pick ${s.sha}');
+      // The message is piped in rather than passed with -m: a todo file is
+      // line-oriented, so a message with a body would otherwise split the
+      // exec across lines git reads as separate instructions. `printf %b`
+      // turns the escaped one-liner back into the real multi-line message.
+      lines.add(
+        '$_rewordExec${_shellQuote(_escapeNewlines(s.message))} '
+        '| git commit --amend ${s.sign ? '-S ' : ''}'
+        '${s.noVerify ? '--no-verify ' : ''}-F -',
+      );
+    case RebaseAction.squash:
+      lines.add('squash ${s.sha}');
+    case RebaseAction.fixup:
+      lines.add('fixup ${s.sha}');
+    case RebaseAction.drop:
+      // Omit dropped commits entirely.
+      break;
+    case RebaseAction.edit:
+      lines.add('edit ${s.sha}');
+    case RebaseAction.exec:
+      lines.add('exec ${s.command.trim()}');
+    case RebaseAction.breakpoint:
+      lines.add('break');
+  }
+  if (!s.isCommit) return i;
+  // A squash or fixup below this commit is still part of it, so a branch on
+  // either one lands on the folded result — and only once it is complete.
+  var end = i;
+  while (end + 1 < steps.length && _folds(steps[end + 1].action)) {
+    end++;
+  }
+  final branches = [
+    for (final c in steps.sublist(i, end + 1)) ...?updateRefs[c.sha],
+  ];
+  if (branches.isEmpty) return i;
+  for (final f in steps.sublist(i + 1, end + 1)) {
+    lines.add('${f.action.name} ${f.sha}');
+  }
+  for (final b in branches) {
+    lines.add('update-ref refs/heads/$b');
+  }
+  return end;
+}
+
+/// The file, inside the git directory, that [kAiSquashMarkerExec] appends to.
+const kAiSquashMarkerFile = 'mergelio-ai-squash';
+
+/// Records the commit a squash group produced. `--git-path` names the file in
+/// this worktree's own git directory, wherever that is.
+const kAiSquashMarkerExec =
+    'exec git rev-parse HEAD >> "\$(git rev-parse --git-path $kAiSquashMarkerFile)"';
+
+/// Whether [steps] fold at least one commit in with a squash — the only kind
+/// that asks for a new combined message.
+bool planHasSquashGroup(List<RebaseStep> steps) =>
+    _squashGroupEnds(steps).isNotEmpty;
+
+/// The index of the last folded step of every group containing a squash.
+/// A group runs from a kept commit through every squash or fixup after it;
+/// dropped commits and exec or break steps in between do not end it, since
+/// git folds the next squash into whatever HEAD is by then.
+Set<int> _squashGroupEnds(List<RebaseStep> steps) {
+  final ends = <int>{};
+  var lastFold = -1;
+  var hasSquash = false;
+  var open = false;
+  void close() {
+    if (open && hasSquash && lastFold >= 0) ends.add(lastFold);
+    lastFold = -1;
+    hasSquash = false;
+  }
+
+  for (var i = 0; i < steps.length; i++) {
+    final s = steps[i];
+    if (!s.isCommit || s.action == RebaseAction.drop) continue;
+    if (_folds(s.action)) {
+      if (!open) continue;
+      lastFold = i;
+      if (s.action == RebaseAction.squash) hasSquash = true;
+    } else {
+      close();
+      open = true;
+    }
+  }
+  close();
+  return ends;
 }
 
 bool _folds(RebaseAction a) =>
@@ -173,7 +246,12 @@ bool isNoOpPlan(List<RebaseStep> original, List<RebaseStep> steps) {
 /// of time — rather than only the quick amends a reword is made of.
 bool todoRunsUserExec(String todo) => todo
     .split('\n')
-    .any((l) => l.startsWith('exec ') && !_rewordLine.hasMatch(l));
+    .any(
+      (l) =>
+          l.startsWith('exec ') &&
+          !_rewordLine.hasMatch(l) &&
+          l != kAiSquashMarkerExec,
+    );
 
 /// How every reword's exec line starts.
 const _rewordExec = "exec printf '%b' ";

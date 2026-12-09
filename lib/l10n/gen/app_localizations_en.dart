@@ -6852,4 +6852,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiOllamaModelMissing(String model) {
     return '$model is no longer downloaded on this server';
   }
+
+  @override
+  String get aiGenButton => 'Write message with AI';
+
+  @override
+  String get aiGenTitle => 'Writing commit message';
+
+  @override
+  String aiGenWorking(String model) {
+    return '$model is writing the message…';
+  }
+
+  @override
+  String aiGenRemote(String host) {
+    return 'Your changes are sent to $host for this.';
+  }
+
+  @override
+  String aiGenFailed(String reason) {
+    return 'No message was written: $reason';
+  }
+
+  @override
+  String get aiGenNothing => 'the model\'s answer had no message in it';
+
+  @override
+  String get aiGenOwnTitle => 'Write the message yourself';
+
+  @override
+  String get aiGenOwnHint =>
+      'This is the message git made by joining the squashed commits. Change it, or keep it as it is.';
+
+  @override
+  String get aiGenKeep => 'Keep git\'s message';
+
+  @override
+  String aiGenProgress(int index, int count, String subject) {
+    return 'Squashed commit $index of $count: $subject';
+  }
+
+  @override
+  String get rbAiSquash => 'Write squashed commit messages with AI';
+
+  @override
+  String rbAiSquashHint(String model) {
+    return 'When the rebase is done, $model writes a new message for each commit made with squash. You can cancel it and write your own.';
+  }
 }

@@ -10945,6 +10945,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{model} is no longer downloaded on this server'**
   String aiOllamaModelMissing(String model);
+
+  /// No description provided for @aiGenButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Write message with AI'**
+  String get aiGenButton;
+
+  /// No description provided for @aiGenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing commit message'**
+  String get aiGenTitle;
+
+  /// No description provided for @aiGenWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} is writing the message…'**
+  String aiGenWorking(String model);
+
+  /// No description provided for @aiGenRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes are sent to {host} for this.'**
+  String aiGenRemote(String host);
+
+  /// No description provided for @aiGenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'No message was written: {reason}'**
+  String aiGenFailed(String reason);
+
+  /// No description provided for @aiGenNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'the model\'s answer had no message in it'**
+  String get aiGenNothing;
+
+  /// No description provided for @aiGenOwnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the message yourself'**
+  String get aiGenOwnTitle;
+
+  /// No description provided for @aiGenOwnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the message git made by joining the squashed commits. Change it, or keep it as it is.'**
+  String get aiGenOwnHint;
+
+  /// No description provided for @aiGenKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep git\'s message'**
+  String get aiGenKeep;
+
+  /// No description provided for @aiGenProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Squashed commit {index} of {count}: {subject}'**
+  String aiGenProgress(int index, int count, String subject);
+
+  /// No description provided for @rbAiSquash.
+  ///
+  /// In en, this message translates to:
+  /// **'Write squashed commit messages with AI'**
+  String get rbAiSquash;
+
+  /// No description provided for @rbAiSquashHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When the rebase is done, {model} writes a new message for each commit made with squash. You can cancel it and write your own.'**
+  String rbAiSquashHint(String model);
 }
 
 class _AppLocalizationsDelegate

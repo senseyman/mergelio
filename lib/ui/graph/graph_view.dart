@@ -10,6 +10,8 @@ import '../../domain/git/bisect.dart';
 import '../../domain/git/commit_message.dart';
 import '../../domain/git/models.dart';
 import '../../domain/search.dart';
+import '../../domain/ai/commit_prompt.dart';
+import '../../state/ai_commit.dart';
 import '../../state/bisect.dart';
 import '../../state/content_search.dart';
 import '../../state/feedback.dart';
@@ -23,6 +25,7 @@ import '../../state/repo_data.dart';
 import '../../state/search.dart';
 import '../../state/settings_controller.dart';
 import '../../state/workspace.dart';
+import '../common/ai_message_dialog.dart';
 import '../common/confirm.dart';
 import '../common/dialogs.dart';
 import '../rebase/rebase_editor.dart';
@@ -1709,11 +1712,22 @@ class _CommitContextMenu extends ConsumerWidget {
           }
           final stacked = await actions.rebaseStackedBranches(sha);
           if (!context.mounted) return;
+          final aiReady = ref.read(aiCommitReadyProvider);
           final plan = await showRebaseEditor(
             context,
             steps: steps,
             onto: commit.shortSha,
             stackedBranches: [for (final b in stacked.values) ...b],
+            aiModel: aiReady ? ref.read(settingsProvider).ollamaModel : null,
+            onAiReword: aiReady
+                ? (step) => aiMessageForCommit(
+                    context,
+                    ref,
+                    path,
+                    step.sha,
+                    CommitContextKind.reword,
+                  )
+                : null,
           );
           if (plan == null) return;
           // Unchanged picks onto an ancestor replay to the same shas, so a
@@ -1727,7 +1741,12 @@ class _CommitContextMenu extends ConsumerWidget {
                 );
             return;
           }
-          await actions.rebase(sha, plan.steps, updateRefs: plan.updateRefs);
+          await actions.rebase(
+            sha,
+            plan.steps,
+            updateRefs: plan.updateRefs,
+            aiSquash: plan.aiSquash,
+          );
         }),
         item(l.menuCreateFixup, () => actions.prepareFixup(commit.message)),
         item(l.menuResetMixed, () async {
