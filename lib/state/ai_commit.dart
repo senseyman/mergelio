@@ -166,7 +166,15 @@ Future<CommitPromptInput> commitAiInput(
   return CommitPromptInput(
     kind: kind,
     notes: (await out(['log', '-1', '--format=%B', sha])).trim(),
-    diff: await out(['show', '--format=', ..._diffArgs, sha]),
+    // A merge commit is shown as what it brought into the first parent:
+    // the plain diff its message describes, not git's combined one.
+    diff: await out([
+      'show',
+      '--format=',
+      '--diff-merges=first-parent',
+      ..._diffArgs,
+      sha,
+    ]),
     conventional: conventional,
   );
 }

@@ -106,6 +106,29 @@ void main() {
       expect(input.diff, contains('t.txt'));
     });
 
+    test('a merge commit sends what it brought in, as a plain diff', () async {
+      await commit('a.txt', 'a\n', 'first');
+      await g(['checkout', '-q', '-b', 'topic']);
+      await commit('t.txt', 't\n', 'topic work');
+      await g(['checkout', '-q', 'main']);
+      await commit('m.txt', 'm\n', 'main work');
+      await g(['merge', '--no-ff', '-q', '-m', 'Merge topic', 'topic']);
+      final sha = (await git.run([
+        'rev-parse',
+        'HEAD',
+      ], repoPath: dir.path)).out;
+
+      final input = await commitAiInput(
+        git,
+        dir.path,
+        sha,
+        CommitContextKind.reword,
+      );
+      expect(input.diff, contains('t.txt'));
+      expect(input.diff, isNot(contains('m.txt')));
+      expect(input.diff, isNot(contains('@@@')));
+    });
+
     test('an existing commit sends its message and its own diff', () async {
       await commit('a.txt', 'a\n', 'first');
       final sha = await commit('b.txt', 'b\n', 'add b');
