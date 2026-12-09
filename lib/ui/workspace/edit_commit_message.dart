@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/ai/commit_prompt.dart';
 import '../../domain/git/models.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../state/ai_commit.dart';
 import '../../state/repo_actions.dart';
+import '../common/ai_message_dialog.dart';
 import '../common/confirm.dart';
 import '../common/dialogs.dart';
 import 'hooks_panel.dart';
@@ -34,6 +37,15 @@ Future<void> editCommitMessage(
     title: l.rewordTitle,
     initialSummary: summary,
     initialDescription: description,
+    onAi: ref.read(aiCommitReadyProvider)
+        ? () => aiMessageForCommit(
+            context,
+            ref,
+            repoPath,
+            commit.sha,
+            CommitContextKind.reword,
+          )
+        : null,
   );
   if (edited == null) return;
   if (edited.summary == summary && edited.description == description) {

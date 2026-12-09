@@ -192,12 +192,16 @@ class _InputDialogBodyState extends State<_InputDialogBody> {
 /// Commit message editor: a one-line summary over a multi-line description,
 /// mirroring how the commit composer splits them. Returns the edited parts, or
 /// null on cancel. An empty summary cannot be saved — a commit needs a subject.
+///
+/// [onAi], when given, puts a button by the summary that asks for a whole new
+/// message and fills both fields with it; null from it leaves them as they are.
 Future<CommitMessageParts?> showCommitMessageDialog(
   BuildContext context, {
   String? title,
   String initialSummary = '',
   String initialDescription = '',
   String? confirmLabel,
+  Future<String?> Function()? onAi,
 }) => showAppModal<CommitMessageParts>(
   context: context,
   title: title ?? AppLocalizations.of(context).dlgEditCommitMessage,
@@ -207,6 +211,7 @@ Future<CommitMessageParts?> showCommitMessageDialog(
     initialSummary: initialSummary,
     initialDescription: initialDescription,
     confirmLabel: confirmLabel ?? AppLocalizations.of(context).save,
+    onAi: onAi,
   ),
 );
 
@@ -214,10 +219,12 @@ class _CommitMessageBody extends StatefulWidget {
   final String initialSummary;
   final String initialDescription;
   final String confirmLabel;
+  final Future<String?> Function()? onAi;
   const _CommitMessageBody({
     required this.initialSummary,
     required this.initialDescription,
     required this.confirmLabel,
+    this.onAi,
   });
 
   @override
@@ -239,6 +246,16 @@ class _CommitMessageBodyState extends State<_CommitMessageBody> {
     _summary.dispose();
     _description.dispose();
     super.dispose();
+  }
+
+  Future<void> _ai() async {
+    final message = await widget.onAi!();
+    if (message == null || !mounted) return;
+    final (:summary, :description) = splitCommitMessage(message);
+    setState(() {
+      _summary.text = summary;
+      _description.text = description;
+    });
   }
 
   void _submit() {
@@ -266,6 +283,14 @@ class _CommitMessageBodyState extends State<_CommitMessageBody> {
             labelText: l.wtpSummary,
             isDense: true,
             border: const OutlineInputBorder(),
+            suffixIcon: widget.onAi == null
+                ? null
+                : IconButton(
+                    key: const ValueKey('edit-message-ai'),
+                    tooltip: l.aiGenButton,
+                    icon: const Icon(Icons.auto_awesome, size: 16),
+                    onPressed: _ai,
+                  ),
           ),
         ),
         const SizedBox(height: 12),
