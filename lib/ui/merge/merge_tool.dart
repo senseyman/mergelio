@@ -450,11 +450,19 @@ class _ConflictViewState extends State<_ConflictView> {
     final git = widget.git;
     if (generator == null || git == null) return false;
     final file = widget.file;
-    final source = _source ??= conflictAiSource(git, widget.repoPath, file);
+    ConflictAiSource source;
+    try {
+      source = await (_source ??= conflictAiSource(git, widget.repoPath, file));
+    } on Object {
+      // No base or intents is a weaker request, not a reason to give up;
+      // and the failure is not kept, so the next request tries git again.
+      _source = null;
+      source = const ConflictAiSource();
+    }
     final input = conflictAiInput(
       file,
       index,
-      await source,
+      source,
       oursLabel: widget.oursLabel,
       theirsLabel: widget.theirsLabel,
     );

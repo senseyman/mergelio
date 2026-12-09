@@ -18,7 +18,7 @@ void main() {
   Future<AppLocalizations> open(
     WidgetTester tester, {
     String? aiModel,
-    Future<String?> Function(RebaseStep)? onAiReword,
+    Future<String?> Function(BuildContext, RebaseStep)? onAiReword,
   }) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
@@ -111,8 +111,10 @@ void main() {
     final l = await open(
       tester,
       aiModel: 'm',
-      onAiReword: (s) async {
+      onAiReword: (ctx, s) async {
         asked = s;
+        // The editor's own context: the graph that opened it may be gone.
+        expect(ModalRoute.of(ctx), isA<DialogRoute<dynamic>>());
         return 'Better subject\n\nWith a body';
       },
     );
@@ -148,7 +150,11 @@ void main() {
   testWidgets('nothing is drawn over the reword AI button', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     try {
-      final l = await open(tester, aiModel: 'm', onAiReword: (_) async => null);
+      final l = await open(
+        tester,
+        aiModel: 'm',
+        onAiReword: (_, _) async => null,
+      );
       await tester.tap(find.text(l.rbCustomize));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButton<RebaseAction>).at(1));

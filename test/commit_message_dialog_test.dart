@@ -30,7 +30,7 @@ void main() {
                 context,
                 initialSummary: summary,
                 initialDescription: description,
-                onAi: onAi,
+                onAi: onAi == null ? null : (_) => onAi(),
               );
               called = true;
             },

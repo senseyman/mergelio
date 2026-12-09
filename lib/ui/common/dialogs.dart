@@ -195,13 +195,15 @@ class _InputDialogBodyState extends State<_InputDialogBody> {
 ///
 /// [onAi], when given, puts a button by the summary that asks for a whole new
 /// message and fills both fields with it; null from it leaves them as they are.
+/// It is handed the dialog's own context: whatever opened the dialog may be
+/// gone by the time the button is pressed.
 Future<CommitMessageParts?> showCommitMessageDialog(
   BuildContext context, {
   String? title,
   String initialSummary = '',
   String initialDescription = '',
   String? confirmLabel,
-  Future<String?> Function()? onAi,
+  Future<String?> Function(BuildContext context)? onAi,
 }) => showAppModal<CommitMessageParts>(
   context: context,
   title: title ?? AppLocalizations.of(context).dlgEditCommitMessage,
@@ -219,7 +221,7 @@ class _CommitMessageBody extends StatefulWidget {
   final String initialSummary;
   final String initialDescription;
   final String confirmLabel;
-  final Future<String?> Function()? onAi;
+  final Future<String?> Function(BuildContext context)? onAi;
   const _CommitMessageBody({
     required this.initialSummary,
     required this.initialDescription,
@@ -249,7 +251,7 @@ class _CommitMessageBodyState extends State<_CommitMessageBody> {
   }
 
   Future<void> _ai() async {
-    final message = await widget.onAi!();
+    final message = await widget.onAi!(context);
     if (message == null || !mounted) return;
     final (:summary, :description) = splitCommitMessage(message);
     setState(() {

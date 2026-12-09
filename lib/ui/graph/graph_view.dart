@@ -11,8 +11,10 @@ import '../../domain/git/commit_message.dart';
 import '../../domain/git/models.dart';
 import '../../domain/search.dart';
 import '../../domain/ai/commit_prompt.dart';
+import '../../domain/git/git_providers.dart';
 import '../../state/ai_commit.dart';
 import '../../state/bisect.dart';
+import '../../state/commit_composer.dart';
 import '../../state/content_search.dart';
 import '../../state/feedback.dart';
 import '../../state/history_filter.dart';
@@ -1712,22 +1714,32 @@ class _CommitContextMenu extends ConsumerWidget {
           }
           final stacked = await actions.rebaseStackedBranches(sha);
           if (!context.mounted) return;
-          final aiReady = ref.read(aiCommitReadyProvider);
+          // Read now: the editor stays open while the graph below it is
+          // rebuilt, so nothing of this widget may be used from inside it.
+          final generator = ref.read(aiCommitGeneratorProvider);
+          final git = ref.read(gitServiceProvider);
+          final conventional = ref
+              .read(composerPrefsProvider(path))
+              .conventional;
           final plan = await showRebaseEditor(
             context,
             steps: steps,
             onto: commit.shortSha,
             stackedBranches: [for (final b in stacked.values) ...b],
-            aiModel: aiReady ? ref.read(settingsProvider).ollamaModel : null,
-            onAiReword: aiReady
-                ? (step) => aiMessageForCommit(
-                    context,
-                    ref,
-                    path,
-                    step.sha,
-                    CommitContextKind.reword,
-                  )
-                : null,
+            aiModel: generator?.model,
+            onAiReword: generator == null
+                ? null
+                : (editorContext, step) => showAiMessageDialog(
+                    editorContext,
+                    generator: generator,
+                    input: () => commitAiInput(
+                      git,
+                      path,
+                      step.sha,
+                      CommitContextKind.reword,
+                      conventional: conventional,
+                    ),
+                  ),
           );
           if (plan == null) return;
           // Unchanged picks onto an ancestor replay to the same shas, so a

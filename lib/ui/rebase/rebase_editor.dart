@@ -15,14 +15,16 @@ import '../../l10n/gen/app_localizations.dart';
 ///
 /// [aiModel] names the local model when one is ready to write messages: the
 /// plan can then ask for squashed commits' messages to be written once the
-/// rebase is done, and [onAiReword] writes a reword row's new message.
+/// rebase is done, and [onAiReword] writes a reword row's new message. It is
+/// handed the editor's own context: whatever opened the editor may be gone
+/// by the time the button is pressed.
 Future<RebasePlan?> showRebaseEditor(
   BuildContext context, {
   required List<RebaseStep> steps,
   String? onto,
   List<String> stackedBranches = const [],
   String? aiModel,
-  Future<String?> Function(RebaseStep step)? onAiReword,
+  Future<String?> Function(BuildContext context, RebaseStep step)? onAiReword,
 }) {
   return showDialog<RebasePlan>(
     context: context,
@@ -71,7 +73,8 @@ class _RebaseEditor extends StatefulWidget {
   final String? onto;
   final List<String> stackedBranches;
   final String? aiModel;
-  final Future<String?> Function(RebaseStep step)? onAiReword;
+  final Future<String?> Function(BuildContext context, RebaseStep step)?
+  onAiReword;
   const _RebaseEditor({
     required this.initial,
     this.onto,
@@ -119,7 +122,7 @@ class _RebaseEditorState extends State<_RebaseEditor> {
 
   Future<void> _aiReword(String id) async {
     final step = _steps.firstWhere((s) => s.id == id);
-    final message = await widget.onAiReword!(step);
+    final message = await widget.onAiReword!(context, step);
     if (message == null || !mounted) return;
     final i = _steps.indexWhere((s) => s.id == id);
     if (i < 0) return;

@@ -15,6 +15,14 @@ import 'package:mergelio/state/merge_session.dart';
 import 'package:mergelio/ui/merge/merge_tool.dart';
 
 class _FakeGit implements GitService {
+  _FakeGit({this.broken = false});
+
+  /// Every command fails the way a missing temp folder or a dead git would.
+  final bool broken;
+
+  /// Commands run so far.
+  var calls = 0;
+
   @override
   Future<GitResult> run(
     List<String> a, {
@@ -23,7 +31,12 @@ class _FakeGit implements GitService {
     Map<String, String>? environment,
     GitCancel? cancel,
     String? stdin,
-  }) async => const GitResult(0, '', '');
+  }) async {
+    calls++;
+    if (broken) throw StateError('git is gone');
+    return const GitResult(0, '', '');
+  }
+
   @override
   Future<String> version() async => 'git version 2';
   @override
@@ -66,13 +79,14 @@ Future<(ProviderContainer, AppLocalizations)> _pump(
   WidgetTester tester, {
   AiCommitGenerator? gen,
   ConflictFile? file,
+  _FakeGit? git,
 }) async {
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   final c = ProviderContainer(
     overrides: [
-      gitServiceProvider.overrideWithValue(_FakeGit()),
+      gitServiceProvider.overrideWithValue(git ?? _FakeGit()),
       aiCommitGeneratorProvider.overrideWithValue(gen),
     ],
   );
@@ -203,4 +217,26 @@ void main() {
     expect(find.text(l.aiMergeSuggestion), findsNothing);
     expect(_session(c).resolutions, isEmpty);
   });
+
+  testWidgets(
+    'git failing to give the base still asks the model, and retries',
+    (tester) async {
+      final gen = _Gen(['    x = 3', '    x = 4']);
+      final git = _FakeGit(broken: true);
+      await _pump(tester, gen: gen, git: git);
+      await tester.tap(find.byKey(const ValueKey('merge-ai-1')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(gen.asked, hasLength(1));
+      expect(gen.asked.single, contains('(not available)'));
+      expect(_editorText(tester), '    x = 3');
+      // A failed lookup is not kept: the next request tries git again.
+      final before = git.calls;
+      await tester.tap(find.byKey(const ValueKey('merge-ai-1')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(gen.asked, hasLength(2));
+      expect(git.calls, greaterThan(before));
+    },
+  );
 }
