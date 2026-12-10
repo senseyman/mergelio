@@ -393,11 +393,34 @@ void main() {
       expect(container.read(lfsGenerationProvider('/r/1')), 0);
     });
 
-    test('holds the repository lane, not the fetch lane', () async {
+    // A pull fetches, so it holds the fetch lane as well: an auto-fetch tick
+    // landing mid-batch would write the same remote-tracking refs.
+    test('holds the repository lane and the fetch lane', () async {
       git.status['/r/0'] = _status(behind: 1);
       await batch.pullAll(repos(1), label: 'Pull');
-      expect(git.lanes, [(true, false)]);
+      expect(git.lanes, [(true, true)]);
       expect(container.read(busyProvider), isNull);
+      expect(container.read(fetchBusyProvider), isNull);
+    });
+
+    test('waits for an in-flight fetch, then pulls', () async {
+      git.status['/r/0'] = _status(behind: 1);
+      container.read(fetchBusyProvider.notifier).state =
+          const BusyState.network('Fetch');
+
+      var done = false;
+      final run = batch
+          .pullAll(repos(1), label: 'Pull')
+          .whenComplete(() => done = true);
+      await pumpEventQueue();
+      expect(done, isFalse);
+      expect(git.calls.where((c) => c.$2.startsWith('pull')), isEmpty);
+
+      container.read(fetchBusyProvider.notifier).state = null;
+      final out = await run;
+
+      expect(out!.rows['/r/0']!.state, RowRunState.done);
+      expect(git.calls.where((c) => c.$2.startsWith('pull')), isNotEmpty);
     });
 
     test('refuses while another repository operation runs', () async {
@@ -405,6 +428,8 @@ void main() {
       container.read(busyProvider.notifier).state = const BusyState('Commit');
       expect(await batch.pullAll(repos(1), label: 'Pull'), isNull);
       expect(git.calls.where((c) => c.$2.startsWith('pull')), isEmpty);
+      expect(container.read(busyProvider)?.label, 'Commit');
+      expect(container.read(fetchBusyProvider), isNull);
     });
 
     test('a pull failure is reported with git stderr', () async {

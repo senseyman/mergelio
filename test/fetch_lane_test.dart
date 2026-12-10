@@ -1,7 +1,8 @@
-// Fetching only ever contends with another fetch. It moves objects and
-// remote-tracking refs, so a branch rename, a push or a commit has no reason to
-// wait out the minutes one can take — and an auto-fetch tick must never be the
-// thing that turns the user's own action away.
+// Fetching contends only with another fetch and with a pull, which fetches
+// too. It moves objects and remote-tracking refs, so a branch rename, a push or
+// a commit has no reason to wait out the minutes one can take — and an
+// auto-fetch tick must never be the thing that turns the user's own action
+// away.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,9 @@ import 'package:mergelio/state/settings_controller.dart';
 class _FakeGit implements GitService {
   final List<List<String>> calls = [];
   final Map<String, Completer<void>> _gates = {};
+
+  /// A command that exits non-zero, to drive an op's failure path.
+  String? failing;
 
   /// Makes later calls to [command] hang until the returned completer is
   /// completed, so a test can look at the app while an op is still in flight.
@@ -37,6 +41,7 @@ class _FakeGit implements GitService {
     calls.add(args);
     final gate = _gates[args.first];
     if (gate != null) await gate.future;
+    if (args.first == failing) return const GitResult(1, '', 'boom');
     return const GitResult(0, '', '');
   }
 
@@ -160,5 +165,135 @@ void main() {
     await finish();
 
     expect(container.read(fetchBusyProvider), isNull);
+  });
+
+  // A pull is the one repository-lane operation that fetches: it writes the
+  // same remote-tracking refs a fetch does, so the two must not overlap. The
+  // pull is the user's own click and a fetch takes seconds, so it waits the
+  // fetch out rather than being turned away.
+  group('pull and fetch', () {
+    /// Starts a pull that stays in flight until the returned callback runs.
+    Future<Future<void> Function()> startPull() async {
+      final gate = git.hold('pull');
+      final running = actions.pull();
+      await pumpEventQueue();
+      return () async {
+        gate.complete();
+        await running;
+      };
+    }
+
+    test('a pull waits for an in-flight fetch, then runs', () async {
+      final finish = await startFetch();
+
+      final pulling = actions.pull();
+      await pumpEventQueue();
+      expect(git.callsTo('pull'), isEmpty);
+
+      await finish();
+      await pulling;
+
+      expect(git.callsTo('pull'), isNotEmpty);
+      expect(
+        container.read(toastProvider).any((t) => t.kind == ToastKind.warning),
+        isFalse,
+      );
+    });
+
+    test('a pull holds the fetch lane while it runs', () async {
+      final finish = await startPull();
+
+      expect(container.read(busyProvider)?.label, 'Pull');
+      expect(container.read(fetchBusyProvider)?.label, 'Pull');
+
+      await finish();
+    });
+
+    test('an auto-fetch tick skips quietly while a pull runs', () async {
+      final finish = await startPull();
+
+      await actions.fetch(silent: true);
+
+      expect(git.callsTo('fetch'), isEmpty);
+      expect(container.read(toastProvider), isEmpty);
+      await finish();
+    });
+
+    test('a manual fetch is refused while a pull runs', () async {
+      final finish = await startPull();
+
+      await actions.fetch();
+
+      expect(git.callsTo('fetch'), isEmpty);
+      expect(
+        container.read(toastProvider).any((t) => t.kind == ToastKind.warning),
+        isTrue,
+      );
+      await finish();
+    });
+
+    test('both lanes clear once the pull finishes', () async {
+      final finish = await startPull();
+      await finish();
+
+      expect(container.read(busyProvider), isNull);
+      expect(container.read(fetchBusyProvider), isNull);
+    });
+
+    test('a failed pull clears both lanes', () async {
+      git.failing = 'pull';
+
+      await actions.pull();
+
+      expect(container.read(busyProvider), isNull);
+      expect(container.read(fetchBusyProvider), isNull);
+    });
+
+    test(
+      'a pull refused for a busy repository lane leaves the fetch lane alone',
+      () async {
+        container.read(busyProvider.notifier).state = const BusyState('Merge');
+
+        await actions.pull();
+
+        expect(git.callsTo('pull'), isEmpty);
+        expect(container.read(busyProvider)?.label, 'Merge');
+        expect(container.read(fetchBusyProvider), isNull);
+      },
+    );
+
+    test('a pull is refused at once when the repository lane is taken, even '
+        'behind a fetch', () async {
+      final finish = await startFetch();
+      container.read(busyProvider.notifier).state = const BusyState('Merge');
+
+      var done = false;
+      final pulling = actions.pull().whenComplete(() => done = true);
+      await pumpEventQueue();
+
+      expect(done, isTrue);
+      expect(
+        container.read(toastProvider).any((t) => t.kind == ToastKind.warning),
+        isTrue,
+      );
+      await pulling;
+      await finish();
+      expect(git.callsTo('pull'), isEmpty);
+    });
+
+    test('a pull that waited out a fetch is refused if the repository lane was '
+        'taken meanwhile', () async {
+      final finish = await startFetch();
+      final pulling = actions.pull();
+      await pumpEventQueue();
+
+      container.read(busyProvider.notifier).state = const BusyState('Merge');
+      await finish();
+      await pulling;
+
+      expect(git.callsTo('pull'), isEmpty);
+      expect(container.read(busyProvider)?.label, 'Merge');
+      expect(container.read(fetchBusyProvider), isNull);
+    });
   });
 }

@@ -46,7 +46,8 @@ class AppBottomBar extends ConsumerWidget {
                 .valueOrNull ??
             false);
     final busy = ref.watch(busyProvider) != null;
-    // Fetching has its own lane, so only another fetch stands in its way.
+    // Fetching has its own lane, so only another fetch, or a pull, which fetches
+    // too, stands in its way.
     final fetching = ref.watch(fetchBusyProvider) != null;
     final actions = path == null ? null : ref.read(repoActionsProvider(path));
     // Pull strategy and autostash are preferences, not menu entries: the plain

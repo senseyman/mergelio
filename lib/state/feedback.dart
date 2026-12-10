@@ -105,5 +105,23 @@ final busyProvider = StateProvider<BusyState?>((ref) => null);
 /// The running fetch, tracked apart from [busyProvider]. A fetch moves objects
 /// and remote-tracking refs and can run for minutes; making a commit, a branch
 /// create or a push wait that out — for an auto-fetch tick nobody asked for —
-/// is the whole reason it gets a lane of its own.
+/// is the whole reason it gets a lane of its own. A pull holds it too, beside
+/// [busyProvider], since it writes the same remote-tracking refs a fetch does.
 final fetchBusyProvider = StateProvider<BusyState?>((ref) => null);
+
+/// Completes once nothing holds the fetch lane. A pull fetches too and would
+/// write the same remote-tracking refs, so it waits on this before it starts.
+Future<void> whenFetchLaneIdle(Ref ref) {
+  final idle = Completer<void>();
+  late final ProviderSubscription<BusyState?> sub;
+  sub = ref.listen<BusyState?>(fetchBusyProvider, (_, next) {
+    if (next != null || idle.isCompleted) return;
+    sub.close();
+    idle.complete();
+  });
+  if (ref.read(fetchBusyProvider) == null) {
+    sub.close();
+    idle.complete();
+  }
+  return idle.future;
+}
