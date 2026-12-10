@@ -183,6 +183,16 @@ class DashboardBatchController extends StateNotifier<DashboardBatch?> {
     required Future<RowRun> Function(GitService git, String path, GitCancel c)
     each,
   }) async {
+    // A pull fetches as well, so it waits out a running fetch and then keeps
+    // the fetch lane too: both would write the same remote-tracking refs.
+    final holdsFetchLane = kind == DashboardBatchKind.pull;
+    while (holdsFetchLane &&
+        !(state?.running ?? false) &&
+        _ref.read(slot) == null &&
+        _ref.read(fetchBusyProvider) != null) {
+      await whenFetchLaneIdle(_ref);
+      if (!mounted) return null;
+    }
     // Refused without a word: the caller tells the user, in their language.
     if ((state?.running ?? false) || _ref.read(slot) != null) return null;
     final cancel = _cancel = GitCancel();
@@ -192,6 +202,7 @@ class DashboardBatchController extends StateNotifier<DashboardBatch?> {
     });
     final initial = busy(cancel.cancel);
     _ref.read(slot.notifier).state = initial;
+    if (holdsFetchLane) _ref.read(fetchBusyProvider.notifier).state = initial;
 
     void progress() {
       final b = state;
@@ -268,7 +279,10 @@ class DashboardBatchController extends StateNotifier<DashboardBatch?> {
       ]);
     } finally {
       // Torn down mid-batch, the lane went with the container.
-      if (mounted) _ref.read(slot.notifier).state = null;
+      if (mounted) {
+        _ref.read(slot.notifier).state = null;
+        if (holdsFetchLane) _ref.read(fetchBusyProvider.notifier).state = null;
+      }
       if (identical(_cancel, cancel)) _cancel = null;
     }
     return mounted ? state : null;

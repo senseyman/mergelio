@@ -54,8 +54,17 @@ import 'worktrees.dart';
 /// Which shared slot an operation claims while it runs. Fetching gets its own
 /// so that the minutes it can take never turn away a commit or a branch
 /// create; everything else queues behind the repository slot to stay off git's
-/// index and ref locks.
-enum _Lane { repo, fetch }
+/// index and ref locks. A pull claims both, as it fetches as well.
+enum _Lane {
+  repo,
+  fetch,
+
+  /// The repository lane and the fetch lane together, for an op that writes
+  /// the working tree and fetches too, as a pull does. It waits out a fetch
+  /// already running, since both would write the same remote-tracking refs,
+  /// and keeps fetches off while it runs.
+  repoAndFetch,
+}
 
 /// How long operations have to stop arriving before the graph reloads.
 ///
@@ -177,6 +186,16 @@ class RepoActions {
   }) async {
     final toasts = _ref.read(toastProvider.notifier);
     final slot = lane == _Lane.fetch ? fetchBusyProvider : busyProvider;
+    final holdsFetchLane = lane == _Lane.repoAndFetch;
+    // A fetch ends within seconds, so this op waits for it rather than turning
+    // the user away. A taken repository lane is refused below straight away:
+    // waiting out the fetch first would only delay the same warning. Checked
+    // again after each wait, as another fetch may have claimed the lane.
+    while (holdsFetchLane &&
+        _ref.read(busyProvider) == null &&
+        _ref.read(fetchBusyProvider) != null) {
+      await whenFetchLaneIdle(_ref);
+    }
     // One op per lane: two ops sharing a lane would race on the busy state
     // (the loser's `finally` clears it mid-flight) and on git's own locks.
     // Background (silent) ops skip quietly instead of warning.
@@ -189,9 +208,11 @@ class RepoActions {
     // Handed to the UI so a stalled remote can be given up on rather than
     // holding the lane until the network timeout expires.
     final cancel = GitCancel();
-    _ref.read(slot.notifier).state = writesWorkingTree
+    final busy = writesWorkingTree
         ? BusyState(label, onCancel: cancel.cancel)
         : BusyState.network(label, onCancel: cancel.cancel);
+    _ref.read(slot.notifier).state = busy;
+    if (holdsFetchLane) _ref.read(fetchBusyProvider.notifier).state = busy;
     final opId = await _journalBegin(label);
     final clock = _ref.read(opClockProvider);
     final startedAt = clock();
@@ -258,6 +279,7 @@ class RepoActions {
       // mid-operation (conflicts, MERGING) that the UI must show.
       _refresh();
       _ref.read(slot.notifier).state = null;
+      if (holdsFetchLane) _ref.read(fetchBusyProvider.notifier).state = null;
     }
   }
 
@@ -726,6 +748,7 @@ class RepoActions {
         autostash: autostash,
         cancel: cancel,
       ),
+      lane: _Lane.repoAndFetch,
       notifyWhenLong: true,
       onSuccess: () {
         _ref.read(forgeRefreshProvider).refreshAfterGitOp(path);
