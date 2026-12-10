@@ -11017,6 +11017,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When the rebase is done, {model} writes a new message for each commit made with squash. You can cancel it and write your own.'**
   String rbAiSquashHint(String model);
+
+  /// No description provided for @aiMergeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a merge with AI'**
+  String get aiMergeButton;
+
+  /// No description provided for @aiMergeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest all with AI'**
+  String get aiMergeAll;
+
+  /// No description provided for @aiMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging the conflict'**
+  String get aiMergeTitle;
+
+  /// No description provided for @aiMergeWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'{model} is merging the conflict…'**
+  String aiMergeWorking(String model);
+
+  /// No description provided for @aiMergeSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'AI suggestion — check it, then use it or change it. Nothing is resolved until you do.'**
+  String get aiMergeSuggestion;
+
+  /// No description provided for @aiMergeProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict {index} of {count} in {path}'**
+  String aiMergeProgress(int index, int count, String path);
+
+  /// No description provided for @mergeLineByLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Each line was changed on one side only, so this is merged line by line from the base. Check it, then use it.'**
+  String get mergeLineByLine;
+
+  /// No description provided for @aiMergeReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace your edit?'**
+  String get aiMergeReplaceTitle;
+
+  /// No description provided for @aiMergeReplaceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The result for this conflict has changes of yours. A new suggestion replaces them.'**
+  String get aiMergeReplaceBody;
+
+  /// No description provided for @aiMergeReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get aiMergeReplace;
 }
 
 class _AppLocalizationsDelegate

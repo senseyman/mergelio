@@ -6899,4 +6899,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String rbAiSquashHint(String model) {
     return 'When the rebase is done, $model writes a new message for each commit made with squash. You can cancel it and write your own.';
   }
+
+  @override
+  String get aiMergeButton => 'Suggest a merge with AI';
+
+  @override
+  String get aiMergeAll => 'Suggest all with AI';
+
+  @override
+  String get aiMergeTitle => 'Merging the conflict';
+
+  @override
+  String aiMergeWorking(String model) {
+    return '$model is merging the conflict…';
+  }
+
+  @override
+  String get aiMergeSuggestion =>
+      'AI suggestion — check it, then use it or change it. Nothing is resolved until you do.';
+
+  @override
+  String aiMergeProgress(int index, int count, String path) {
+    return 'Conflict $index of $count in $path';
+  }
+
+  @override
+  String get mergeLineByLine =>
+      'Each line was changed on one side only, so this is merged line by line from the base. Check it, then use it.';
+
+  @override
+  String get aiMergeReplaceTitle => 'Replace your edit?';
+
+  @override
+  String get aiMergeReplaceBody =>
+      'The result for this conflict has changes of yours. A new suggestion replaces them.';
+
+  @override
+  String get aiMergeReplace => 'Replace';
 }

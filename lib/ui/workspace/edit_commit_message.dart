@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/ai/commit_prompt.dart';
+import '../../domain/git/git_providers.dart';
 import '../../domain/git/models.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../state/ai_commit.dart';
+import '../../state/commit_composer.dart';
 import '../../state/repo_actions.dart';
+import '../common/ai_message_dialog.dart';
 import '../common/confirm.dart';
 import '../common/dialogs.dart';
 import 'hooks_panel.dart';
@@ -29,11 +34,28 @@ Future<void> editCommitMessage(
   // just to strip whitespace.
   final summary = commit.message.trim();
   final description = commit.body.trim();
+  // Read now for the same reason: the AI button can be pressed long after.
+  final generator = ref.read(aiCommitGeneratorProvider);
+  final git = ref.read(gitServiceProvider);
+  final conventional = ref.read(composerPrefsProvider(repoPath)).conventional;
   final edited = await showCommitMessageDialog(
     context,
     title: l.rewordTitle,
     initialSummary: summary,
     initialDescription: description,
+    onAi: generator == null
+        ? null
+        : (dialogContext) => showAiMessageDialog(
+            dialogContext,
+            generator: generator,
+            input: () => commitAiInput(
+              git,
+              repoPath,
+              commit.sha,
+              CommitContextKind.reword,
+              conventional: conventional,
+            ),
+          ),
   );
   if (edited == null) return;
   if (edited.summary == summary && edited.description == description) {

@@ -560,7 +560,15 @@ change never needs a second window.*
   when the composer uses it. Reword rows in the interactive rebase editor
   have the same button. A rebase that squashes commits can have the model
   write each squashed commit's message once it is done; cancel it to write
-  your own or keep git's. Mergelio only writes the text: you commit.
+  your own or keep git's. **Edit message…** on a commit has the same button.
+  Mergelio only writes the text: you commit.
+- **Conflict merges suggested by the model**: in the merge tool each
+  conflict has an AI button, and "Suggest all with AI" covers every conflict
+  still open in the file. The model sees the common base, both sides, the
+  code around the conflict and both commits' subjects; a conflict where each
+  side changed different lines is merged line by line without it. The
+  suggestion opens in the conflict's editor and nothing is resolved until you
+  use it; resolving still stops at staged.
 
 ### Safety net
 
@@ -962,8 +970,9 @@ Mergelio has no accounts and phones home to nothing by default.
   asks the forge once per repository what that token is allowed to do.
 - **Local AI is opt-in.** With it on, Mergelio talks only to the Ollama
   server at the address you set — by default the one on your own machine —
-  and only when you ask for a message: then the changes and messages of
-  that commit are sent to it. When the server is not this machine, the
+  and only when you ask for a message or a merge: then the changes and
+  messages of that commit, or the conflicting file's versions, are sent to
+  it. When the server is not this machine, the
   message dialog says where they go. Nothing is sent anywhere while it is
   off, which is the default.
 - Credentials are handled by your existing git credential helper and

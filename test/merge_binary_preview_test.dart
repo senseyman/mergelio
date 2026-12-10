@@ -11,6 +11,7 @@ import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
 import 'package:mergelio/state/binary_diff.dart';
+import 'package:mergelio/state/ai_commit.dart';
 import 'package:mergelio/state/merge_session.dart';
 import 'package:mergelio/ui/diff/image_diff.dart';
 import 'package:mergelio/ui/merge/merge_tool.dart';
@@ -44,6 +45,8 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         gitServiceProvider.overrideWithValue(_FakeGit()),
+        // AI is off: these tests are about the merge tool itself.
+        aiCommitGeneratorProvider.overrideWithValue(null),
         blobProvider.overrideWith((ref, req) async {
           asked.add(req.ref);
           return BlobLoad(size: _png.length, bytes: Uint8List.fromList(_png));

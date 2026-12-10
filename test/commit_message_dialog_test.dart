@@ -13,7 +13,11 @@ void main() {
     called = false;
   });
 
-  Widget harness({String summary = '', String description = ''}) => MaterialApp(
+  Widget harness({
+    String summary = '',
+    String description = '',
+    Future<String?> Function()? onAi,
+  }) => MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     theme: ThemeData(extensions: [AppTokens.dark()]),
@@ -26,6 +30,7 @@ void main() {
                 context,
                 initialSummary: summary,
                 initialDescription: description,
+                onAi: onAi == null ? null : (_) => onAi(),
               );
               called = true;
             },
@@ -106,5 +111,43 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(result?.description, 'line one\nline two');
+  });
+
+  testWidgets('no AI button unless the caller offers one', (tester) async {
+    await tester.pumpWidget(harness(summary: 's'));
+    await open(tester);
+    expect(find.byKey(const ValueKey('edit-message-ai')), findsNothing);
+  });
+
+  testWidgets('the AI button fills summary and description', (tester) async {
+    await tester.pumpWidget(
+      harness(
+        summary: 'old',
+        description: 'old body',
+        onAi: () async => 'New subject\n\n- New body',
+      ),
+    );
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('edit-message-ai')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(result!.summary, 'New subject');
+    expect(result!.description, '- New body');
+  });
+
+  testWidgets('an AI that writes nothing leaves the fields alone', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      harness(summary: 'old', description: 'body', onAi: () async => null),
+    );
+    await open(tester);
+    await tester.tap(find.byKey(const ValueKey('edit-message-ai')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(result!.summary, 'old');
+    expect(result!.description, 'body');
   });
 }

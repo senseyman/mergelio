@@ -7035,4 +7035,41 @@ class AppLocalizationsUk extends AppLocalizations {
   String rbAiSquashHint(String model) {
     return 'Коли ребейз завершиться, $model напише нове повідомлення для кожного коміту, зробленого через squash. Можна скасувати й написати своє.';
   }
+
+  @override
+  String get aiMergeButton => 'Запропонувати злиття за допомогою ШІ';
+
+  @override
+  String get aiMergeAll => 'Запропонувати всі за допомогою ШІ';
+
+  @override
+  String get aiMergeTitle => 'Злиття конфлікту';
+
+  @override
+  String aiMergeWorking(String model) {
+    return '$model зливає конфлікт…';
+  }
+
+  @override
+  String get aiMergeSuggestion =>
+      'Пропозиція ШІ — перевірте її, потім використайте або змініть. Доки ви цього не зробите, нічого не розв\'язано.';
+
+  @override
+  String aiMergeProgress(int index, int count, String path) {
+    return 'Конфлікт $index з $count у $path';
+  }
+
+  @override
+  String get mergeLineByLine =>
+      'Кожен рядок змінено лише з одного боку, тож тут злито рядок за рядком від спільної основи. Перевірте, потім використайте.';
+
+  @override
+  String get aiMergeReplaceTitle => 'Замінити ваші зміни?';
+
+  @override
+  String get aiMergeReplaceBody =>
+      'Результат цього конфлікту містить ваші правки. Нова пропозиція їх замінить.';
+
+  @override
+  String get aiMergeReplace => 'Замінити';
 }

@@ -7,6 +7,7 @@ import 'package:mergelio/domain/git/git_providers.dart';
 import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/ai_commit.dart';
 import 'package:mergelio/state/merge_session.dart';
 import 'package:mergelio/ui/merge/merge_tool.dart';
 
@@ -49,7 +50,11 @@ void main() {
     addTearDown(tester.view.reset);
     final git = _FakeGit();
     final container = ProviderContainer(
-      overrides: [gitServiceProvider.overrideWithValue(git)],
+      overrides: [
+        gitServiceProvider.overrideWithValue(git),
+        // AI is off: these tests are about the merge tool itself.
+        aiCommitGeneratorProvider.overrideWithValue(null),
+      ],
     );
     addTearDown(container.dispose);
     container.read(mergeSessionProvider('/r').notifier).state = MergeSession(
