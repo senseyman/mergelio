@@ -6,7 +6,7 @@
 
 **A free, cross-platform visual Git client for the desktop.**
 
-[mergelio.com](https://mergelio.com/) · [Download](https://github.com/senseyman/mergelio/releases/latest)
+[Download](https://github.com/senseyman/mergelio/releases/latest)
 
 Created and maintained by **Serhii Kotenko** ([@senseyman](https://github.com/senseyman)).
 
@@ -623,8 +623,7 @@ The full list lives in **Preferences → Shortcuts**.
 ### Downloads
 
 Builds for every platform are attached to each entry on the
-[Releases page](https://github.com/senseyman/mergelio/releases), and the latest
-ones are linked from [mergelio.com](https://mergelio.com/). Once installed, the
+[Releases page](https://github.com/senseyman/mergelio/releases). Once installed, the
 app can tell you about new releases if you let it — see
 [Staying up to date](#staying-up-to-date).
 
