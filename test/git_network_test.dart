@@ -145,6 +145,34 @@ void main() {
       expect(await upstreamOf(local), 'origin/main');
     });
 
+    test('a configured push remote is respected', () async {
+      // Fetch from origin, push to a fork: git already sends this by name to
+      // the push remote. Redirecting to origin would publish in the wrong
+      // place.
+      await run(local, ['config', 'remote.pushDefault', 'mirror']);
+
+      await writer().push();
+
+      expect(await remoteLog(mirror, 'feature'), contains('feature work'));
+      final r = await svc.run([
+        'rev-parse',
+        '--verify',
+        '-q',
+        'refs/heads/feature',
+      ], repoPath: bare.path);
+      expect(r.ok, isFalse, reason: 'nothing published to origin');
+      expect(await upstreamOf(local), 'origin/main');
+    });
+
+    test('a per-branch push remote is respected', () async {
+      await run(local, ['config', 'branch.feature.pushRemote', 'mirror']);
+
+      await writer().push();
+
+      expect(await remoteLog(mirror, 'feature'), contains('feature work'));
+      expect(await upstreamOf(local), 'origin/main');
+    });
+
     test('push.default=current pushes by name and keeps tracking', () async {
       // git already pushes this by name; the tracking config is the person's
       // and a push must not rewrite it.

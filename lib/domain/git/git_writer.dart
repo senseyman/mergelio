@@ -596,16 +596,23 @@ class GitWriter {
   /// origin/main tracks origin/main, and push.default=simple (git's default)
   /// will not push it there or anywhere else. Pushing it under its own name
   /// and tracking that is what such a branch is almost always for. Returns
-  /// null when a bare push is fine: names match, or push.default names a
-  /// policy the person chose (`upstream` pushing to the tracked branch is
-  /// deliberate).
+  /// null when a bare push is fine: names match, push.default names a policy
+  /// the person chose (`upstream` pushing to the tracked branch is
+  /// deliberate), or a push remote other than the upstream's is configured
+  /// (simple then pushes by name to that remote, which already works).
   Future<String?> _mismatchedUpstreamRemote(String branch) async {
-    final merge = (await _run(['config', '--get', 'branch.$branch.merge'])).out;
+    Future<String> get(String key) async =>
+        (await _run(['config', '--get', key])).out;
+    final merge = await get('branch.$branch.merge');
     if (merge.isEmpty || merge == 'refs/heads/$branch') return null;
-    final policy = (await _run(['config', '--get', 'push.default'])).out;
+    final policy = await get('push.default');
     if (policy.isNotEmpty && policy != 'simple') return null;
-    final remote = (await _run(['config', '--get', 'branch.$branch.remote']))
-        .out;
+    final remote = await get('branch.$branch.remote');
+    final branchPush = await get('branch.$branch.pushRemote');
+    final pushRemote = branchPush.isNotEmpty
+        ? branchPush
+        : await get('remote.pushDefault');
+    if (pushRemote.isNotEmpty && pushRemote != remote) return null;
     // `.` means the upstream is a local branch; there is no remote to reuse.
     if (remote.isEmpty || remote == '.') return _defaultRemote();
     return remote;
