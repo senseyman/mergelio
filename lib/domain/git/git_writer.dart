@@ -514,10 +514,11 @@ class GitWriter {
   /// `--set-upstream` to origin (or the only/first remote), so a first push
   /// works instead of failing. A branch whose upstream has a different name
   /// (made off origin/main, say) is published under its own name and
-  /// re-pointed at it, unless push.default says otherwise. [force] uses `--force-with-lease`, which refuses
-  /// to overwrite remote work the local ref has not seen. [remote] sends the
-  /// branch to that remote rather than its upstream, and leaves the tracking
-  /// configuration as it was. [tags] publishes tags alongside the branch.
+  /// re-pointed at it, unless push.default or a push remote says otherwise.
+  /// [force] uses `--force-with-lease`, which refuses to overwrite remote
+  /// work the local ref has not seen. [remote] sends the branch to that
+  /// remote rather than its upstream, and leaves the tracking configuration
+  /// as it was. [tags] publishes tags alongside the branch.
   Future<void> push({
     bool force = false,
     String? remote,
@@ -832,11 +833,21 @@ class GitWriter {
   // --- Branch ops -----------------------------------------------------------
 
   /// Creates branch [name], optionally pointing at [at] (a commit/ref).
-  /// `--no-track`: branching off origin/main must not make the new branch
-  /// track origin/main, or its first push is refused for the name mismatch.
-  /// The first push publishes it and sets the upstream instead.
-  Future<void> createBranch(String name, {String? at}) =>
-      _ok(['branch', '--no-track', name, ?at], 'git branch');
+  /// Branching off origin/main must not make the new branch track
+  /// origin/main, or its first push is refused for the name mismatch, so
+  /// that gets `--no-track` and the first push sets the upstream instead.
+  /// Branching off a remote branch of the same name (origin/topic → topic)
+  /// is left to git's tracking config, so pull works before any push.
+  Future<void> createBranch(String name, {String? at}) async {
+    final sameName = at != null && await _isRemoteBranchNamed(at, name);
+    await _ok(['branch', if (!sameName) '--no-track', name, ?at], 'git branch');
+  }
+
+  /// Whether [ref] is a remote-tracking branch whose branch part is [name].
+  Future<bool> _isRemoteBranchNamed(String ref, String name) async {
+    final full = (await _run(['rev-parse', '--symbolic-full-name', ref])).out;
+    return full.startsWith('refs/remotes/') && full.endsWith('/$name');
+  }
 
   /// Points the existing branch [name] at [at] without checking it out. git
   /// refuses this for a branch checked out here or in another worktree; the

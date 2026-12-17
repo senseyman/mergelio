@@ -155,7 +155,9 @@ void main() {
       // Undo only restores what was actually deleted.
       git.calls.clear();
       await container.read(undoProvider('/r').notifier).undo();
-      expect(git.ran, ['branch --no-track b sha-b']);
+      expect(git.ran.where((c) => c.startsWith('branch ')), [
+        'branch --no-track b sha-b',
+      ]);
     });
 
     test(
@@ -181,7 +183,7 @@ void main() {
             'branch --no-track b sha-b',
           ]),
         );
-        expect(git.ran, hasLength(2));
+        expect(git.ran.where((c) => c.startsWith('branch ')), hasLength(2));
       },
     );
 
