@@ -5,13 +5,17 @@ import 'package:mergelio/domain/git/git_reader.dart';
 import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/domain/git/git_writer.dart';
 
+import 'support/hermetic_git.dart';
+
 /// End-to-end network ops against a local bare "remote".
 void main() {
   late Directory bare;
   late Directory mirror;
   late Directory local;
   late Directory other;
-  const svc = SystemGitService();
+  // Host git config (push.default, remote.pushDefault) would change what push
+  // does, so these tests see only the repo's own config.
+  const svc = HermeticGit();
 
   Future<void> run(Directory d, List<String> args) async {
     final r = await svc.run(args, repoPath: d.path);
@@ -62,6 +66,13 @@ void main() {
   GitReader reader() => GitReader(svc, local.path);
   GitWriter writer() => GitWriter(svc, local.path);
 
+  Future<String> upstreamOf(Directory d) async => (await svc.run([
+    'rev-parse',
+    '--abbrev-ref',
+    '--symbolic-full-name',
+    '@{u}',
+  ], repoPath: d.path)).out;
+
   test('push sends local commits and clears ahead', () async {
     await writeCommit(local, 'b.txt', 'second');
     expect(reader().branches().then((b) => b.single.ahead), completion(1));
@@ -85,17 +96,166 @@ void main() {
     // No upstream yet — push must set one instead of failing.
     await writer().push();
 
-    final upstream = await svc.run([
-      'rev-parse',
-      '--abbrev-ref',
-      '--symbolic-full-name',
-      '@{u}',
-    ], repoPath: local.path);
-    expect(upstream.out, 'origin/feature');
+    expect(await upstreamOf(local), 'origin/feature');
     final remoteBranches = (await svc.run([
       'branch',
     ], repoPath: bare.path)).stdout;
     expect(remoteBranches, contains('feature'));
+  });
+
+  Future<String> remoteLog(Directory d, String ref) async =>
+      (await svc.run(['log', '--oneline', ref], repoPath: d.path)).stdout;
+
+  group('a branch that tracks a differently named remote branch', () {
+    // Branching off a remote-tracking ref makes git record that ref as the
+    // upstream, so a new feature branch can end up tracking origin/main.
+    // push.default is left unset: git's default is what most people run.
+    setUp(() async {
+      await run(local, ['branch', '--track', 'feature', 'origin/main']);
+      await run(local, ['checkout', '-q', 'feature']);
+      await writeCommit(local, 'f.txt', 'feature work');
+    });
+
+    test('push publishes it under its own name and tracks that', () async {
+      await writer().push();
+
+      expect(await remoteLog(bare, 'feature'), contains('feature work'));
+      expect(await remoteLog(bare, 'main'), isNot(contains('feature work')));
+      expect(await upstreamOf(local), 'origin/feature');
+    });
+
+    test('explicit push.default=simple behaves like the default', () async {
+      await run(local, ['config', 'push.default', 'simple']);
+
+      await writer().push();
+
+      expect(await remoteLog(bare, 'feature'), contains('feature work'));
+      expect(await upstreamOf(local), 'origin/feature');
+    });
+
+    test('an upstream on another remote publishes to that remote', () async {
+      await run(local, ['push', '-q', 'mirror', 'main']);
+      await run(local, ['fetch', '-q', 'mirror']);
+      await run(local, ['branch', '-u', 'mirror/main']);
+
+      await writer().push();
+
+      expect(await remoteLog(mirror, 'feature'), contains('feature work'));
+      expect(await upstreamOf(local), 'mirror/feature');
+    });
+
+    test('force-push publishes it under its own name too', () async {
+      await writer().push(force: true);
+
+      expect(await remoteLog(bare, 'feature'), contains('feature work'));
+      expect(await remoteLog(bare, 'main'), isNot(contains('feature work')));
+      expect(await upstreamOf(local), 'origin/feature');
+    });
+
+    test('push.default=upstream still pushes to the tracked branch', () async {
+      // Someone who set this on purpose wants local `feature` to update
+      // origin/main; that choice is theirs and must keep working.
+      await run(local, ['config', 'push.default', 'upstream']);
+
+      await writer().push();
+
+      expect(await remoteLog(bare, 'main'), contains('feature work'));
+      expect(await upstreamOf(local), 'origin/main');
+    });
+
+    test('a configured push remote is respected', () async {
+      // Fetch from origin, push to a fork: git already sends this by name to
+      // the push remote. Redirecting to origin would publish in the wrong
+      // place.
+      await run(local, ['config', 'remote.pushDefault', 'mirror']);
+
+      await writer().push();
+
+      expect(await remoteLog(mirror, 'feature'), contains('feature work'));
+      final r = await svc.run([
+        'rev-parse',
+        '--verify',
+        '-q',
+        'refs/heads/feature',
+      ], repoPath: bare.path);
+      expect(r.ok, isFalse, reason: 'nothing published to origin');
+      expect(await upstreamOf(local), 'origin/main');
+    });
+
+    test('a per-branch push remote is respected', () async {
+      await run(local, ['config', 'branch.feature.pushRemote', 'mirror']);
+
+      await writer().push();
+
+      expect(await remoteLog(mirror, 'feature'), contains('feature work'));
+      expect(await upstreamOf(local), 'origin/main');
+    });
+
+    test('push.default=current pushes by name and keeps tracking', () async {
+      // git already pushes this by name; the tracking config is the person's
+      // and a push must not rewrite it.
+      await run(local, ['config', 'push.default', 'current']);
+
+      await writer().push();
+
+      expect(await remoteLog(bare, 'feature'), contains('feature work'));
+      expect(await upstreamOf(local), 'origin/main');
+    });
+  });
+
+  group('createBranch off a remote branch of the same name', () {
+    // Checking out someone's branch locally: tracking it is what makes pull
+    // work before the first push.
+    setUp(() async {
+      await run(local, ['push', '-q', 'origin', 'main:topic']);
+      await run(local, ['fetch', '-q', 'origin']);
+    });
+
+    for (final at in ['origin/topic', 'refs/remotes/origin/topic']) {
+      test('tracks it ($at)', () async {
+        await writer().createBranch('topic', at: at);
+
+        final r = await svc.run([
+          'rev-parse',
+          '--abbrev-ref',
+          '--symbolic-full-name',
+          'topic@{u}',
+        ], repoPath: local.path);
+        expect(r.out, 'origin/topic');
+      });
+    }
+  });
+
+  test(
+    'createBranch off a local branch ending in the name sets no upstream',
+    () async {
+      // autoSetupMerge=always tracks local starting points too; only a remote
+      // branch of the same name should be tracked.
+      await run(local, ['config', 'branch.autoSetupMerge', 'always']);
+      await run(local, ['branch', 'feature/topic']);
+
+      await writer().createBranch('topic', at: 'feature/topic');
+
+      final r = await svc.run([
+        'rev-parse',
+        '--abbrev-ref',
+        '--symbolic-full-name',
+        'topic@{u}',
+      ], repoPath: local.path);
+      expect(r.ok, isFalse);
+    },
+  );
+
+  test('createBranch off a remote branch sets no upstream', () async {
+    await writer().createBranch('feature', at: 'origin/main');
+
+    final r = await svc.run([
+      'rev-parse',
+      '--abbrev-ref',
+      '--symbolic-full-name',
+      'feature@{u}',
+    ], repoPath: local.path);
+    expect(r.ok, isFalse);
   });
 
   test('reads a remote URL and prunes without error', () async {

@@ -512,10 +512,13 @@ class GitWriter {
 
   /// Pushes the current branch. A branch with no upstream is published with
   /// `--set-upstream` to origin (or the only/first remote), so a first push
-  /// works instead of failing. [force] uses `--force-with-lease`, which refuses
-  /// to overwrite remote work the local ref has not seen. [remote] sends the
-  /// branch to that remote rather than its upstream, and leaves the tracking
-  /// configuration as it was. [tags] publishes tags alongside the branch.
+  /// works instead of failing. A branch whose upstream has a different name
+  /// (made off origin/main, say) is published under its own name and
+  /// re-pointed at it, unless push.default or a push remote says otherwise.
+  /// [force] uses `--force-with-lease`, which refuses to overwrite remote
+  /// work the local ref has not seen. [remote] sends the branch to that
+  /// remote rather than its upstream, and leaves the tracking configuration
+  /// as it was. [tags] publishes tags alongside the branch.
   Future<void> push({
     bool force = false,
     String? remote,
@@ -537,15 +540,13 @@ class GitWriter {
       args.addAll([remote, branch]);
     } else if (!hasUpstream) {
       final branch = await _branchToPush();
-      final remotes = const LineSplitter()
-          .convert((await _run(['remote'])).stdout)
-          .where((s) => s.isNotEmpty)
-          .toList();
-      if (remotes.isEmpty) {
-        throw GitException('no remote configured to push to');
+      args.addAll(['--set-upstream', await _defaultRemote(), branch]);
+    } else {
+      final branch = await _branchToPush();
+      final mismatched = await _mismatchedUpstreamRemote(branch);
+      if (mismatched != null) {
+        args.addAll(['--set-upstream', mismatched, branch]);
       }
-      final auto = remotes.contains('origin') ? 'origin' : remotes.first;
-      args.addAll(['--set-upstream', auto, branch]);
     }
     if (tags) args.add('--tags');
     await _net(args, 'git push', cancel: cancel);
@@ -577,6 +578,45 @@ class GitWriter {
       'git push',
       cancel: cancel,
     );
+  }
+
+  /// origin, or the only/first remote when there is no origin.
+  Future<String> _defaultRemote() async {
+    final remotes = const LineSplitter()
+        .convert((await _run(['remote'])).stdout)
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (remotes.isEmpty) {
+      throw GitException('no remote configured to push to');
+    }
+    return remotes.contains('origin') ? 'origin' : remotes.first;
+  }
+
+  /// The remote to publish [branch] to when its upstream has a different name
+  /// and a bare `git push` would be refused for it. A branch made off
+  /// origin/main tracks origin/main, and push.default=simple (git's default)
+  /// will not push it there or anywhere else. Pushing it under its own name
+  /// and tracking that is what such a branch is almost always for. Returns
+  /// null when a bare push is fine: names match, push.default names a policy
+  /// the person chose (`upstream` pushing to the tracked branch is
+  /// deliberate), or a push remote other than the upstream's is configured
+  /// (simple then pushes by name to that remote, which already works).
+  Future<String?> _mismatchedUpstreamRemote(String branch) async {
+    Future<String> get(String key) async =>
+        (await _run(['config', '--get', key])).out;
+    final merge = await get('branch.$branch.merge');
+    if (merge.isEmpty || merge == 'refs/heads/$branch') return null;
+    final policy = await get('push.default');
+    if (policy.isNotEmpty && policy != 'simple') return null;
+    final remote = await get('branch.$branch.remote');
+    final branchPush = await get('branch.$branch.pushRemote');
+    final pushRemote = branchPush.isNotEmpty
+        ? branchPush
+        : await get('remote.pushDefault');
+    if (pushRemote.isNotEmpty && pushRemote != remote) return null;
+    // `.` means the upstream is a local branch; there is no remote to reuse.
+    if (remote.isEmpty || remote == '.') return _defaultRemote();
+    return remote;
   }
 
   /// The current branch name, for a push that has to spell out its refspec.
@@ -793,8 +833,21 @@ class GitWriter {
   // --- Branch ops -----------------------------------------------------------
 
   /// Creates branch [name], optionally pointing at [at] (a commit/ref).
-  Future<void> createBranch(String name, {String? at}) =>
-      _ok(['branch', name, ?at], 'git branch');
+  /// Branching off origin/main must not make the new branch track
+  /// origin/main, or its first push is refused for the name mismatch, so
+  /// that gets `--no-track` and the first push sets the upstream instead.
+  /// Branching off a remote branch of the same name (origin/topic → topic)
+  /// is left to git's tracking config, so pull works before any push.
+  Future<void> createBranch(String name, {String? at}) async {
+    final sameName = at != null && await _isRemoteBranchNamed(at, name);
+    await _ok(['branch', if (!sameName) '--no-track', name, ?at], 'git branch');
+  }
+
+  /// Whether [ref] is a remote-tracking branch whose branch part is [name].
+  Future<bool> _isRemoteBranchNamed(String ref, String name) async {
+    final full = (await _run(['rev-parse', '--symbolic-full-name', ref])).out;
+    return full.startsWith('refs/remotes/') && full.endsWith('/$name');
+  }
 
   /// Points the existing branch [name] at [at] without checking it out. git
   /// refuses this for a branch checked out here or in another worktree; the

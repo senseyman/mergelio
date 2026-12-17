@@ -134,7 +134,10 @@ void main() {
       expect(container.read(undoProvider('/r')).past, hasLength(1));
       git.calls.clear();
       await undo.undo();
-      expect(git.ran, containsAll(['branch a sha-a', 'branch b sha-b']));
+      expect(
+        git.ran,
+        containsAll(['branch --no-track a sha-a', 'branch --no-track b sha-b']),
+      );
     });
 
     test('a branch git refuses is reported; the rest still go', () async {
@@ -152,7 +155,9 @@ void main() {
       // Undo only restores what was actually deleted.
       git.calls.clear();
       await container.read(undoProvider('/r').notifier).undo();
-      expect(git.ran, ['branch b sha-b']);
+      expect(git.ran.where((c) => c.startsWith('branch ')), [
+        'branch --no-track b sha-b',
+      ]);
     });
 
     test(
@@ -171,8 +176,14 @@ void main() {
         expect(warning.description, contains('vanished'));
         git.calls.clear();
         await container.read(undoProvider('/r').notifier).undo();
-        expect(git.ran, containsAll(['branch a sha-a', 'branch b sha-b']));
-        expect(git.ran, hasLength(2));
+        expect(
+          git.ran,
+          containsAll([
+            'branch --no-track a sha-a',
+            'branch --no-track b sha-b',
+          ]),
+        );
+        expect(git.ran.where((c) => c.startsWith('branch ')), hasLength(2));
       },
     );
 

@@ -105,7 +105,7 @@ void main() {
     expect(find.text('Create branch'), findsOneWidget);
     await _answer(tester, 'fix');
 
-    expect(_ran(git, ['branch', 'fix', 'c0ffee']), isTrue);
+    expect(_ran(git, ['branch', '--no-track', 'fix', 'c0ffee']), isTrue);
     // Branching is all it does: nothing is checked out.
     expect(git.calls.where((c) => c.first == 'checkout'), isEmpty);
   });
