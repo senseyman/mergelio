@@ -512,7 +512,9 @@ class GitWriter {
 
   /// Pushes the current branch. A branch with no upstream is published with
   /// `--set-upstream` to origin (or the only/first remote), so a first push
-  /// works instead of failing. [force] uses `--force-with-lease`, which refuses
+  /// works instead of failing. A branch whose upstream has a different name
+  /// (made off origin/main, say) is published under its own name and
+  /// re-pointed at it, unless push.default says otherwise. [force] uses `--force-with-lease`, which refuses
   /// to overwrite remote work the local ref has not seen. [remote] sends the
   /// branch to that remote rather than its upstream, and leaves the tracking
   /// configuration as it was. [tags] publishes tags alongside the branch.
@@ -537,15 +539,13 @@ class GitWriter {
       args.addAll([remote, branch]);
     } else if (!hasUpstream) {
       final branch = await _branchToPush();
-      final remotes = const LineSplitter()
-          .convert((await _run(['remote'])).stdout)
-          .where((s) => s.isNotEmpty)
-          .toList();
-      if (remotes.isEmpty) {
-        throw GitException('no remote configured to push to');
+      args.addAll(['--set-upstream', await _defaultRemote(), branch]);
+    } else {
+      final branch = await _branchToPush();
+      final mismatched = await _mismatchedUpstreamRemote(branch);
+      if (mismatched != null) {
+        args.addAll(['--set-upstream', mismatched, branch]);
       }
-      final auto = remotes.contains('origin') ? 'origin' : remotes.first;
-      args.addAll(['--set-upstream', auto, branch]);
     }
     if (tags) args.add('--tags');
     await _net(args, 'git push', cancel: cancel);
@@ -577,6 +577,38 @@ class GitWriter {
       'git push',
       cancel: cancel,
     );
+  }
+
+  /// origin, or the only/first remote when there is no origin.
+  Future<String> _defaultRemote() async {
+    final remotes = const LineSplitter()
+        .convert((await _run(['remote'])).stdout)
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (remotes.isEmpty) {
+      throw GitException('no remote configured to push to');
+    }
+    return remotes.contains('origin') ? 'origin' : remotes.first;
+  }
+
+  /// The remote to publish [branch] to when its upstream has a different name
+  /// and a bare `git push` would be refused for it. A branch made off
+  /// origin/main tracks origin/main, and push.default=simple (git's default)
+  /// will not push it there or anywhere else. Pushing it under its own name
+  /// and tracking that is what such a branch is almost always for. Returns
+  /// null when a bare push is fine: names match, or push.default names a
+  /// policy the person chose (`upstream` pushing to the tracked branch is
+  /// deliberate).
+  Future<String?> _mismatchedUpstreamRemote(String branch) async {
+    final merge = (await _run(['config', '--get', 'branch.$branch.merge'])).out;
+    if (merge.isEmpty || merge == 'refs/heads/$branch') return null;
+    final policy = (await _run(['config', '--get', 'push.default'])).out;
+    if (policy.isNotEmpty && policy != 'simple') return null;
+    final remote = (await _run(['config', '--get', 'branch.$branch.remote']))
+        .out;
+    // `.` means the upstream is a local branch; there is no remote to reuse.
+    if (remote.isEmpty || remote == '.') return _defaultRemote();
+    return remote;
   }
 
   /// The current branch name, for a push that has to spell out its refspec.
@@ -793,8 +825,11 @@ class GitWriter {
   // --- Branch ops -----------------------------------------------------------
 
   /// Creates branch [name], optionally pointing at [at] (a commit/ref).
+  /// `--no-track`: branching off origin/main must not make the new branch
+  /// track origin/main, or its first push is refused for the name mismatch.
+  /// The first push publishes it and sets the upstream instead.
   Future<void> createBranch(String name, {String? at}) =>
-      _ok(['branch', name, ?at], 'git branch');
+      _ok(['branch', '--no-track', name, ?at], 'git branch');
 
   /// Points the existing branch [name] at [at] without checking it out. git
   /// refuses this for a branch checked out here or in another worktree; the

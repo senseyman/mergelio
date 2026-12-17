@@ -98,6 +98,77 @@ void main() {
     expect(remoteBranches, contains('feature'));
   });
 
+  Future<String> upstreamOf(Directory d) async => (await svc.run([
+    'rev-parse',
+    '--abbrev-ref',
+    '--symbolic-full-name',
+    '@{u}',
+  ], repoPath: d.path)).out;
+
+  Future<String> remoteLog(Directory d, String ref) async =>
+      (await svc.run(['log', '--oneline', ref], repoPath: d.path)).stdout;
+
+  group('a branch that tracks a differently named remote branch', () {
+    // Branching off a remote-tracking ref makes git record that ref as the
+    // upstream, so a new feature branch can end up tracking origin/main.
+    setUp(() async {
+      await run(local, ['config', 'push.default', 'simple']);
+      await run(local, ['branch', '--track', 'feature', 'origin/main']);
+      await run(local, ['checkout', '-q', 'feature']);
+      await writeCommit(local, 'f.txt', 'feature work');
+    });
+
+    test('push publishes it under its own name and tracks that', () async {
+      await writer().push();
+
+      expect(await remoteLog(bare, 'feature'), contains('feature work'));
+      expect(await remoteLog(bare, 'main'), isNot(contains('feature work')));
+      expect(await upstreamOf(local), 'origin/feature');
+    });
+
+    test('force-push publishes it under its own name too', () async {
+      await writer().push(force: true);
+
+      expect(await remoteLog(bare, 'feature'), contains('feature work'));
+      expect(await remoteLog(bare, 'main'), isNot(contains('feature work')));
+      expect(await upstreamOf(local), 'origin/feature');
+    });
+
+    test('push.default=upstream still pushes to the tracked branch', () async {
+      // Someone who set this on purpose wants local `feature` to update
+      // origin/main; that choice is theirs and must keep working.
+      await run(local, ['config', 'push.default', 'upstream']);
+
+      await writer().push();
+
+      expect(await remoteLog(bare, 'main'), contains('feature work'));
+      expect(await upstreamOf(local), 'origin/main');
+    });
+
+    test('push.default=current pushes by name and keeps tracking', () async {
+      // git already pushes this by name; the tracking config is the person's
+      // and a push must not rewrite it.
+      await run(local, ['config', 'push.default', 'current']);
+
+      await writer().push();
+
+      expect(await remoteLog(bare, 'feature'), contains('feature work'));
+      expect(await upstreamOf(local), 'origin/main');
+    });
+  });
+
+  test('createBranch off a remote branch sets no upstream', () async {
+    await writer().createBranch('feature', at: 'origin/main');
+
+    final r = await svc.run([
+      'rev-parse',
+      '--abbrev-ref',
+      '--symbolic-full-name',
+      'feature@{u}',
+    ], repoPath: local.path);
+    expect(r.ok, isFalse);
+  });
+
   test('reads a remote URL and prunes without error', () async {
     final r = GitReader(svc, local.path);
     expect(await r.remoteUrl('origin'), bare.path);
