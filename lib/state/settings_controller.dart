@@ -97,7 +97,7 @@ class SettingsController extends StateNotifier<AppSettings> {
   void setDateFormat(String s) => _update(state.copyWith(dateFormat: s));
   void setClockFormat(String s) => _update(state.copyWith(clockFormat: s));
 
-  /// UI language: '' (system), 'en' or 'uk'.
+  /// UI language: '' (system) or a shipped language code.
   void setLocaleCode(String code) => _update(state.copyWith(localeCode: code));
 
   void setUpdateConsent(String value) =>

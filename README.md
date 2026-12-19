@@ -941,10 +941,14 @@ reviewed by eye.
 
 ## Localization
 
-The interface ships in **English** and **Ukrainian**. It follows the system
+The interface ships in **English**, **Ukrainian**, **German**, **French**,
+**Spanish**, **Italian**, **Portuguese** (Brazilian), **Polish**, **Chinese**
+(Simplified), **Japanese**, **Korean** and **Hindi**. It follows the system
 language by default; choose one in **Preferences → General → Language**.
-Strings live in `lib/l10n/app_en.arb` and `app_uk.arb`; adding a key or a whole
-new language is described in [CONTRIBUTING.md](CONTRIBUTING.md#localization).
+Strings live in `lib/l10n/app_<code>.arb` with English as the template; adding
+a key or a whole new language is described in
+[CONTRIBUTING.md](CONTRIBUTING.md#localization). Translations other than
+English were machine-assisted — corrections from native speakers are welcome.
 
 ## Privacy
 

@@ -54,7 +54,7 @@ void main() {
     test('no choice follows the first supported system language', () {
       expect(
         appLocalizationsFor('', const [
-          Locale('fr'),
+          Locale('nl'),
           Locale('uk', 'UA'),
           Locale('en'),
         ]).localeName,
@@ -63,7 +63,7 @@ void main() {
     });
 
     test('nothing supported falls back to English', () {
-      expect(appLocalizationsFor('', const [Locale('fr')]).localeName, 'en');
+      expect(appLocalizationsFor('', const [Locale('nl')]).localeName, 'en');
       expect(appLocalizationsFor('xx', const []).localeName, 'en');
     });
   });

@@ -95,7 +95,7 @@ void main() {
       return tester.widget<Text>(find.byType(Text)).data!;
     }
 
-    for (final locale in [const Locale('en'), const Locale('uk')]) {
+    for (final locale in AppLocalizations.supportedLocales) {
       testWidgets('untracked-file count in ${locale.languageCode}', (
         tester,
       ) async {
