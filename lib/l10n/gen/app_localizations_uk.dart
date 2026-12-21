@@ -7107,6 +7107,12 @@ class AppLocalizationsUk extends AppLocalizations {
   String get insPerMonth => 'за місяць';
 
   @override
+  String get insPerYear => 'за рік';
+
+  @override
+  String get insLoadFailed => 'Не вдалося прочитати історію.';
+
+  @override
   String insWeekOf(String date) {
     return 'Тиждень від $date';
   }

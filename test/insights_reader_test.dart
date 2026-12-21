@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/domain/git/git_service.dart';
@@ -33,6 +34,21 @@ class _FakeGit implements GitService {
   Future<String> version() async => 'git version 2.55.0';
   @override
   Future<bool> isRepository(String path) async => true;
+}
+
+/// A git service that cannot be sent to another isolate.
+class _Unsendable extends _FakeGit {
+  final port = ReceivePort();
+
+  @override
+  Future<GitResult> run(
+    List<String> args, {
+    String? repoPath,
+    Duration? timeout,
+    Map<String, String>? environment,
+    GitCancel? cancel,
+    String? stdin,
+  }) async => GitResult(0, _record('ann', 1), '');
 }
 
 String _logKey(int limit, String head) => [
@@ -105,6 +121,15 @@ void main() {
       git.responses[_logKey(2, head)] = const GitResult(128, '', 'fatal: x');
       expect(() => reader.load(head, limit: 2), throwsA(isA<GitException>()));
     });
+  });
+
+  test('parsing off-isolate does not drag the git service along', () async {
+    // The app's git service holds a provider ref, which cannot cross an
+    // isolate; a parse closure that captured the reader would fail only there.
+    final git = _Unsendable();
+    addTearDown(git.port.close);
+    final log = await InsightsReader(git, '/r').load('h', cancel: GitCancel());
+    expect(log.commits.single.name, 'ann');
   });
 
   group('InsightsReader against real git', () {

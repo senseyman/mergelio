@@ -169,6 +169,49 @@ void main() {
     expect(find.text('Commit activity'), findsNothing);
   });
 
+  testWidgets('a failure after a good load is shown, not the old numbers', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      summary: (key) => key.period == InsightPeriod.month
+          ? throw StateError('walk failed')
+          : _summary(),
+    );
+    expect(find.text('lib/hot.dart'), findsOneWidget);
+    await tester.tap(find.text('Last 30 days'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not read the history.'), findsOneWidget);
+    expect(find.textContaining('walk failed'), findsOneWidget);
+    expect(find.text('lib/hot.dart'), findsNothing);
+    // The choices stay, so another period can still be picked.
+    await tester.tap(find.text('All time'));
+    await tester.pumpAndSettle();
+    expect(find.text('lib/hot.dart'), findsOneWidget);
+  });
+
+  testWidgets('the picked author keeps their name in a period without them', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      summary: (key) => key.period == InsightPeriod.month
+          ? _summary(
+              commits: 0,
+              contributors: const [],
+              files: const [],
+              activity: const [],
+            )
+          : _summary(),
+    );
+    await tester.tap(find.text('Bo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Last 30 days'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(InputChip, 'Bo'), findsOneWidget);
+    expect(find.text('bo@x.io'), findsNothing);
+  });
+
   testWidgets('a cut-off history says how much was counted', (tester) async {
     await pump(
       tester,

@@ -38,6 +38,10 @@ class RepoInsightsPanel extends ConsumerStatefulWidget {
 class _RepoInsightsPanelState extends ConsumerState<RepoInsightsPanel> {
   var _period = InsightPeriod.all;
   String? _author;
+
+  /// The picked author's name as it was when picked, for the filter chip in a
+  /// period where they made no commits and so are not in the list.
+  String? _authorName;
   var _allPeople = false;
   var _allFiles = false;
 
@@ -45,8 +49,10 @@ class _RepoInsightsPanelState extends ConsumerState<RepoInsightsPanel> {
   /// being folded so the panel does not blank between choices.
   InsightSummary? _last;
 
-  void _pickAuthor(String? key) => setState(() {
-    _author = key == _author ? null : key;
+  void _pickAuthor(String? key, [String? name]) => setState(() {
+    final clear = key == null || key == _author;
+    _author = clear ? null : key;
+    _authorName = clear ? null : name;
   });
 
   @override
@@ -58,15 +64,63 @@ class _RepoInsightsPanelState extends ConsumerState<RepoInsightsPanel> {
     final truncated =
         ref.watch(insightLogProvider(widget.repoPath)).valueOrNull?.truncated ??
         false;
-    final fresh = async.valueOrNull;
+    // A failure wins over what was shown before: the old numbers belong to a
+    // different period or author than the chips now say.
+    final fresh = async.hasError ? null : async.valueOrNull;
     if (fresh != null) _last = fresh;
-    final summary = fresh ?? _last;
+    final summary = async.hasError ? null : fresh ?? _last;
+
+    var authorName = _authorName;
+    for (final c in summary?.contributors ?? const <ContributorStat>[]) {
+      if (c.key == _author) authorName = c.name;
+    }
+    final controls = Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final p in InsightPeriod.values)
+          ChoiceChip(
+            label: Text(
+              _periodLabel(l, p),
+              style: const TextStyle(fontSize: 12),
+            ),
+            selected: _period == p,
+            onSelected: (_) => setState(() => _period = p),
+          ),
+        if (_author != null)
+          InputChip(
+            avatar: Icon(Icons.person_outline, size: 14, color: t.accent),
+            label: Text(
+              authorName ?? _author!,
+              style: const TextStyle(fontSize: 12),
+            ),
+            deleteIcon: const Icon(Icons.close, size: 14),
+            deleteButtonTooltipMessage: l.insShowEveryone,
+            onDeleted: () => _pickAuthor(null),
+          ),
+      ],
+    );
 
     if (summary == null) {
       if (async.hasError) {
-        return Text(
-          '${async.error}',
-          style: TextStyle(color: t.danger, fontSize: 12),
+        // The choices stay, so a failed period or author can be left.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            controls,
+            const SizedBox(height: 14),
+            Text(
+              l.insLoadFailed,
+              style: TextStyle(color: t.danger, fontSize: 12.5),
+            ),
+            const SizedBox(height: 4),
+            SelectableText(
+              '${async.error}',
+              style: TextStyle(color: t.textMuted, fontSize: 11.5),
+            ),
+          ],
         );
       }
       return const Center(
@@ -79,10 +133,6 @@ class _RepoInsightsPanelState extends ConsumerState<RepoInsightsPanel> {
     }
 
     final numbers = NumberFormat.decimalPattern(l.localeName);
-    String? authorName;
-    for (final c in summary.contributors) {
-      if (c.key == _author) authorName = c.name;
-    }
 
     final people = _allPeople
         ? summary.contributors
@@ -104,7 +154,7 @@ class _RepoInsightsPanelState extends ConsumerState<RepoInsightsPanel> {
             deleted: c.deleted,
             numbers: numbers,
             selected: c.key == _author,
-            onTap: () => _pickAuthor(c.key),
+            onTap: () => _pickAuthor(c.key, c.name),
             semanticsHint: l.insOnlyAuthor,
           ),
         if (summary.contributors.length > _folded)
@@ -143,33 +193,7 @@ class _RepoInsightsPanelState extends ConsumerState<RepoInsightsPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (final p in InsightPeriod.values)
-              ChoiceChip(
-                label: Text(
-                  _periodLabel(l, p),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                selected: _period == p,
-                onSelected: (_) => setState(() => _period = p),
-              ),
-            if (_author != null)
-              InputChip(
-                avatar: Icon(Icons.person_outline, size: 14, color: t.accent),
-                label: Text(
-                  authorName ?? _author!,
-                  style: const TextStyle(fontSize: 12),
-                ),
-                deleteIcon: const Icon(Icons.close, size: 14),
-                deleteButtonTooltipMessage: l.insShowEveryone,
-                onDeleted: () => _pickAuthor(null),
-              ),
-          ],
-        ),
+        controls,
         const SizedBox(height: 10),
         // Reserved even when idle, so the content below does not jump.
         SizedBox(
@@ -238,12 +262,11 @@ class _RepoInsightsPanelState extends ConsumerState<RepoInsightsPanel> {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              Text(
-                summary.step == ActivityStep.week
-                    ? l.insPerWeek
-                    : l.insPerMonth,
-                style: TextStyle(color: t.textFaint, fontSize: 12),
-              ),
+              Text(switch (summary.step) {
+                ActivityStep.week => l.insPerWeek,
+                ActivityStep.month => l.insPerMonth,
+                ActivityStep.year => l.insPerYear,
+              }, style: TextStyle(color: t.textFaint, fontSize: 12)),
             ],
           ),
           const SizedBox(height: 8),
@@ -550,6 +573,7 @@ class _ActivityChartState extends State<ActivityChart> {
 
   String _periodName(BuildContext context, DateTime start) {
     final l = AppLocalizations.of(context);
+    if (widget.step == ActivityStep.year) return '${start.year}';
     if (widget.step == ActivityStep.month) {
       try {
         return DateFormat.yMMM(l.localeName).format(start);
@@ -659,9 +683,9 @@ class _ActivityChartState extends State<ActivityChart> {
   }
 
   String _axisName(BuildContext context, DateTime start) =>
-      widget.step == ActivityStep.month
-      ? _periodName(context, start)
-      : _day(context, start);
+      widget.step == ActivityStep.week
+      ? _day(context, start)
+      : _periodName(context, start);
 }
 
 /// The hovered bar's period and count, beside the bar rather than over it —

@@ -40,13 +40,20 @@ class InsightCommit {
 /// does not read as one is skipped.
 List<InsightCommit> parseInsightLog(String raw) {
   final out = <InsightCommit>[];
-  for (final record in raw.split('\x1e')) {
+  // A record starts the output or follows the NUL that ends the one before.
+  // Splitting on the bare marker would also cut a path that contains it.
+  final body = raw.startsWith('\x1e') ? raw.substring(1) : raw;
+  for (final piece in body.split('\x00\x1e')) {
+    // The split took the previous record's closing NUL; put it back.
+    final record = '$piece\x00';
     final headerEnd = record.indexOf('\x00');
     if (headerEnd < 0) continue;
     final header = record.substring(0, headerEnd).split('\x1f');
     if (header.length != 4) continue;
     final secs = int.tryParse(header[3]);
-    if (secs == null) continue;
+    // Past what a DateTime holds: a corrupt or forged date, not worth failing
+    // the whole history over.
+    if (secs == null || secs.abs() > _maxEpochSeconds) continue;
     var rest = record.substring(headerEnd + 1);
     if (rest.startsWith('\n')) rest = rest.substring(1);
     final files = <InsightFile>[];
@@ -74,6 +81,9 @@ List<InsightCommit> parseInsightLog(String raw) {
   }
   return out;
 }
+
+/// The largest magnitude, in seconds, a [DateTime] can stand for.
+const _maxEpochSeconds = 8640000000000;
 
 /// The history the insights were read from: newest first, pinned to [head].
 class InsightLog {
@@ -178,7 +188,7 @@ enum InsightPeriod {
 }
 
 /// How wide each bar of the activity chart is.
-enum ActivityStep { week, month }
+enum ActivityStep { week, month, year }
 
 /// Commits in the week or month starting at [start].
 class ActivityBucket {
@@ -284,7 +294,7 @@ DateTime _weekStart(DateTime t) =>
 /// older commits; [author] — a [ContributorStat.key] — narrows everything
 /// but the contributor list. The activity runs from [since], or the oldest
 /// commit, up to [now], with empty weeks or months kept so quiet stretches
-/// show; spans past a year are drawn by month.
+/// show; spans past a year are drawn by month, past twenty years by year.
 InsightSummary summarizeInsights(
   List<InsightCommit> commits, {
   DateTime? since,
@@ -367,11 +377,16 @@ InsightSummary summarizeInsights(
       });
 
   final start = since ?? first;
-  final step = start != null && now.difference(start).inDays > 366
-      ? ActivityStep.month
-      : ActivityStep.week;
   // A commit dated past [now] (a skewed clock) still gets its bar.
   final end = last != null && last.isAfter(now) ? last : now;
+  // Chosen on the whole drawn span, so one stray date far in the past or
+  // future widens the bars rather than adding thousands of them.
+  final span = start == null ? 0 : end.difference(start).inDays;
+  final step = span > 366 * 20
+      ? ActivityStep.year
+      : span > 366
+      ? ActivityStep.month
+      : ActivityStep.week;
   final activity = start == null || times.isEmpty
       ? const <ActivityBucket>[]
       : _buckets(times, start, end, step);
@@ -401,12 +416,14 @@ List<ActivityBucket> _buckets(
   DateTime floor(DateTime t) => switch (step) {
     ActivityStep.week => _weekStart(t),
     ActivityStep.month => DateTime(t.year, t.month),
+    ActivityStep.year => DateTime(t.year),
   };
   DateTime next(DateTime t) => switch (step) {
     // Calendar arithmetic, not a Duration, so a DST change cannot shift the
     // boundary off midnight.
     ActivityStep.week => DateTime(t.year, t.month, t.day + 7),
     ActivityStep.month => DateTime(t.year, t.month + 1),
+    ActivityStep.year => DateTime(t.year + 1),
   };
   final counts = <DateTime, int>{};
   for (final t in times) {

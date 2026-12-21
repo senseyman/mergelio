@@ -7017,6 +7017,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get insPerMonth => 'al mese';
 
   @override
+  String get insPerYear => 'all\'anno';
+
+  @override
+  String get insLoadFailed => 'Impossibile leggere la cronologia.';
+
+  @override
   String insWeekOf(String date) {
     return 'Settimana del $date';
   }

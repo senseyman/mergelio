@@ -6983,6 +6983,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get insPerMonth => 'प्रति माह';
 
   @override
+  String get insPerYear => 'प्रति वर्ष';
+
+  @override
+  String get insLoadFailed => 'इतिहास पढ़ा नहीं जा सका।';
+
+  @override
   String insWeekOf(String date) {
     return '$date से शुरू सप्ताह';
   }

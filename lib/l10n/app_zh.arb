@@ -1841,6 +1841,8 @@
   "insActivity": "提交活动",
   "insPerWeek": "每周",
   "insPerMonth": "每月",
+  "insPerYear": "每年",
+  "insLoadFailed": "无法读取历史。",
   "insWeekOf": "{date} 起的一周",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, other{{count} 个提交}}",

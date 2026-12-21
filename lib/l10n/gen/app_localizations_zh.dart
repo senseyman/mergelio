@@ -6784,6 +6784,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get insPerMonth => '每月';
 
   @override
+  String get insPerYear => '每年';
+
+  @override
+  String get insLoadFailed => '无法读取历史。';
+
+  @override
   String insWeekOf(String date) {
     return '$date 起的一周';
   }

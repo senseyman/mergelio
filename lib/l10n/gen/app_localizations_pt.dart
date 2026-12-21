@@ -7003,6 +7003,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get insPerMonth => 'por mês';
 
   @override
+  String get insPerYear => 'por ano';
+
+  @override
+  String get insLoadFailed => 'Não foi possível ler o histórico.';
+
+  @override
   String insWeekOf(String date) {
     return 'Semana de $date';
   }

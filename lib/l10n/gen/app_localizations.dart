@@ -11164,6 +11164,18 @@ abstract class AppLocalizations {
   /// **'per month'**
   String get insPerMonth;
 
+  /// No description provided for @insPerYear.
+  ///
+  /// In en, this message translates to:
+  /// **'per year'**
+  String get insPerYear;
+
+  /// No description provided for @insLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the history.'**
+  String get insLoadFailed;
+
   /// No description provided for @insWeekOf.
   ///
   /// In en, this message translates to:

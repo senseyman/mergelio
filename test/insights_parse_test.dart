@@ -82,6 +82,25 @@ void main() {
       expect(commits[1].files.single.path, 'x');
     });
 
+    test('a path holding the record separator keeps its commit', () {
+      final raw =
+          _record('a' * 40, 'Ann', 'ann@x.io', DateTime(2026), [
+            '1\t0\todd\x1ename',
+          ]) +
+          _record('b' * 40, 'Bo', 'bo@x.io', DateTime(2026), ['1\t1\tx']);
+      final commits = parseInsightLog(raw);
+      expect(commits.map((c) => c.name), ['Ann', 'Bo']);
+      expect(commits.first.files.single.path, 'odd\x1ename');
+    });
+
+    test('a timestamp past what a date can hold skips only its commit', () {
+      final good = _record('b' * 40, 'Bo', 'bo@x.io', DateTime(2026), [
+        '1\t1\tx',
+      ]);
+      final raw = '\x1e${'a' * 40}\x1fMal\x1fm@x.io\x1f99999999999999\x00$good';
+      expect(parseInsightLog(raw).map((c) => c.name), ['Bo']);
+    });
+
     test('empty output is no commits', () {
       expect(parseInsightLog(''), isEmpty);
       expect(parseInsightLog('\n'), isEmpty);
@@ -230,6 +249,33 @@ void main() {
       expect(s.activity.first.commits, 1);
       expect(s.activity.last.commits, 1);
     });
+
+    test('a stray ancient date draws years, not thousands of months', () {
+      final s = summarizeInsights([
+        _c('a@x.io', DateTime(2026, 6, 3)),
+        _c('a@x.io', DateTime(1970, 1, 1)),
+      ], now: now);
+      expect(s.step, ActivityStep.year);
+      expect(s.activity.first.start, DateTime(1970));
+      expect(s.activity.last.start, DateTime(2026));
+      expect(s.activity, hasLength(57));
+    });
+
+    test(
+      'a future-dated commit gets a bar without flooding a short window',
+      () {
+        final s = summarizeInsights(
+          [
+            _c('a@x.io', DateTime(2100, 1, 1)),
+            _c('a@x.io', DateTime(2026, 6, 20)),
+          ],
+          since: DateTime(2026, 6, 1),
+          now: now,
+        );
+        expect(s.activity.length, lessThanOrEqualTo(200));
+        expect(s.activity.fold<int>(0, (n, b) => n + b.commits), 2);
+      },
+    );
 
     test('no commits gives an empty summary', () {
       final s = summarizeInsights(const [], now: now);

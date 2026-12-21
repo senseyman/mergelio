@@ -6842,6 +6842,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get insPerMonth => '월별';
 
   @override
+  String get insPerYear => '연별';
+
+  @override
+  String get insLoadFailed => '기록을 읽을 수 없습니다.';
+
+  @override
   String insWeekOf(String date) {
     return '$date 주';
   }

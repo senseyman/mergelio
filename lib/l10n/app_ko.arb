@@ -1841,6 +1841,8 @@
   "insActivity": "커밋 활동",
   "insPerWeek": "주별",
   "insPerMonth": "월별",
+  "insPerYear": "연별",
+  "insLoadFailed": "기록을 읽을 수 없습니다.",
   "insWeekOf": "{date} 주",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, other{커밋 {count}개}}",

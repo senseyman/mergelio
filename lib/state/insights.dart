@@ -11,14 +11,28 @@ import 'op_clock.dart';
 /// on the commit it was read from. Walking the whole history with per-file
 /// stats is the slow part, so reopening the panel should not repeat it.
 class InsightLogCache {
+  /// How many repositories keep their history: each can hold tens of
+  /// thousands of commits with their files.
+  final int capacity;
+  InsightLogCache({this.capacity = 3});
+
+  // Insertion order is recency: a hit or a store moves the entry last.
   final _byRepo = <String, InsightLog>{};
 
   InsightLog? lookup(String repo, String head) {
-    final hit = _byRepo[repo];
-    return hit != null && hit.head == head ? hit : null;
+    final hit = _byRepo.remove(repo);
+    if (hit == null) return null;
+    _byRepo[repo] = hit;
+    return hit.head == head ? hit : null;
   }
 
-  void store(String repo, InsightLog log) => _byRepo[repo] = log;
+  void store(String repo, InsightLog log) {
+    _byRepo.remove(repo);
+    _byRepo[repo] = log;
+    while (_byRepo.length > capacity) {
+      _byRepo.remove(_byRepo.keys.first);
+    }
+  }
 }
 
 final insightLogCacheProvider = Provider<InsightLogCache>(

@@ -1841,6 +1841,8 @@
   "insActivity": "कमिट गतिविधि",
   "insPerWeek": "प्रति सप्ताह",
   "insPerMonth": "प्रति माह",
+  "insPerYear": "प्रति वर्ष",
+  "insLoadFailed": "इतिहास पढ़ा नहीं जा सका।",
   "insWeekOf": "{date} से शुरू सप्ताह",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, one{{count} कमिट} other{{count} कमिट}}",

@@ -1841,6 +1841,8 @@
   "insActivity": "Aktywność commitów",
   "insPerWeek": "na tydzień",
   "insPerMonth": "na miesiąc",
+  "insPerYear": "na rok",
+  "insLoadFailed": "Nie udało się odczytać historii.",
   "insWeekOf": "Tydzień od {date}",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, one{{count} commit} few{{count} commity} many{{count} commitów} other{{count} commita}}",

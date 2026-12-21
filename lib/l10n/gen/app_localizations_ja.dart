@@ -6842,6 +6842,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get insPerMonth => '月ごと';
 
   @override
+  String get insPerYear => '年ごと';
+
+  @override
+  String get insLoadFailed => '履歴を読み込めませんでした。';
+
+  @override
   String insWeekOf(String date) {
     return '$date からの週';
   }

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:isolate';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/domain/git/git_providers.dart';
@@ -9,7 +12,14 @@ import 'package:mergelio/state/insights.dart';
 /// the log walks.
 class _FakeGit implements GitService {
   String? head = 'a' * 40;
+
+  /// Not sendable, so a fold closure that captured this service — or the
+  /// provider ref reaching it — fails here as it would in the app.
+  final port = ReceivePort();
   int walks = 0;
+
+  /// When set, a log walk waits on it.
+  Completer<void>? hold;
   final cancels = <GitCancel?>[];
 
   @override
@@ -29,6 +39,7 @@ class _FakeGit implements GitService {
     if (args.first == 'log') {
       walks++;
       cancels.add(cancel);
+      await hold?.future;
       final secs = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       return GitResult(
         0,
@@ -55,6 +66,7 @@ void main() {
       overrides: [gitServiceProvider.overrideWithValue(git)],
     );
     addTearDown(container.dispose);
+    addTearDown(git.port.close);
   });
 
   Future<InsightLog> read() async {
@@ -91,6 +103,30 @@ void main() {
     await container.read(insightLogProvider('/other').future);
     await read();
     expect(git.walks, 2);
+  });
+
+  test('closing the panel mid-walk kills the walk', () async {
+    git.hold = Completer<void>();
+    final sub = container.listen(insightLogProvider('/repo'), (_, _) {});
+    await pumpEventQueue();
+    expect(git.cancels.single!.isCancelled, isFalse);
+    sub.close();
+    await pumpEventQueue();
+    expect(git.cancels.single!.isCancelled, isTrue);
+    git.hold!.complete();
+  });
+
+  test('only the last few repositories stay cached', () {
+    final cache = InsightLogCache(capacity: 2);
+    InsightLog log(String head) =>
+        InsightLog(head: head, commits: const [], truncated: false);
+    cache.store('/a', log('1'));
+    cache.store('/b', log('1'));
+    expect(cache.lookup('/a', '1'), isNotNull); // now the most recent
+    cache.store('/c', log('1'));
+    expect(cache.lookup('/b', '1'), isNull);
+    expect(cache.lookup('/a', '1'), isNotNull);
+    expect(cache.lookup('/c', '1'), isNotNull);
   });
 
   test('a repository with no commits is the empty log, no walk', () async {

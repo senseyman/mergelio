@@ -2179,6 +2179,8 @@
   "insActivity": "Активність комітів",
   "insPerWeek": "за тиждень",
   "insPerMonth": "за місяць",
+  "insPerYear": "за рік",
+  "insLoadFailed": "Не вдалося прочитати історію.",
   "insWeekOf": "Тиждень від {date}",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, one{{count} коміт} few{{count} коміти} many{{count} комітів} other{{count} коміту}}",
