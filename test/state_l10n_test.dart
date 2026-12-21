@@ -54,7 +54,7 @@ void main() {
     test('no choice follows the first supported system language', () {
       expect(
         appLocalizationsFor('', const [
-          Locale('fr'),
+          Locale('nl'),
           Locale('uk', 'UA'),
           Locale('en'),
         ]).localeName,
@@ -62,8 +62,17 @@ void main() {
       );
     });
 
+    // What Preferences shows for such a code ("System") has to be what the
+    // app does with it.
+    test('a stored language no longer shipped follows the system', () {
+      expect(
+        appLocalizationsFor('xx', const [Locale('uk', 'UA')]).localeName,
+        'uk',
+      );
+    });
+
     test('nothing supported falls back to English', () {
-      expect(appLocalizationsFor('', const [Locale('fr')]).localeName, 'en');
+      expect(appLocalizationsFor('', const [Locale('nl')]).localeName, 'en');
       expect(appLocalizationsFor('xx', const []).localeName, 'en');
     });
   });

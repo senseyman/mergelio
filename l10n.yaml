@@ -4,3 +4,6 @@ output-localization-file: app_localizations.dart
 output-class: AppLocalizations
 output-dir: lib/l10n/gen
 nullable-getter: false
+# English first: MaterialApp falls back to the first supported locale when the
+# system asks for a language the app does not ship.
+preferred-supported-locales: [en]

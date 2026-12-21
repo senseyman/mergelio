@@ -193,12 +193,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageSystem => 'System';
 
   @override
-  String get languageEnglish => 'English';
-
-  @override
-  String get languageUkrainian => 'Українська';
-
-  @override
   String get graphHistory => 'HISTORY';
 
   @override

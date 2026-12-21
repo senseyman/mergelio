@@ -111,7 +111,7 @@ abstract class AppSettings with _$AppSettings {
     // they are always known. No secrets here — tokens live in the git
     // credential helper.
     @Default({}) Map<String, String> forgeServers,
-    // UI language: '' follows the system locale, else 'en' / 'uk'.
+    // UI language: '' follows the system locale, else a language code.
     @Default('') String localeCode,
     // Update checks. '' means the question has not been put to the user yet;
     // 'on' and 'off' are their answer. Checking is a network call out of a Git

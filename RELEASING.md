@@ -22,7 +22,8 @@ built on a host of the matching platform.
 4. **Regenerate icons** if the brand master changed:
    `dart run flutter_launcher_icons` (configured in `pubspec.yaml`).
 5. **Localization** — every key in `lib/l10n/app_en.arb` needs a counterpart in
-   `lib/l10n/app_uk.arb`. After editing either, run `flutter gen-l10n` and
+   every other `lib/l10n/app_*.arb` (`test/l10n_parity_test.dart` enforces it).
+   After editing any of them, run `flutter gen-l10n` and
    commit the result: unlike freezed and drift output, `lib/l10n/gen/` is
    tracked.
 6. **Land the version bump** on `main` — the tag has to point at a commit whose

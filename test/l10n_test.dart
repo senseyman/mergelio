@@ -42,6 +42,28 @@ void main() {
     expect(codes, containsAll(['en', 'uk']));
   });
 
+  // MaterialApp falls back to the first supported locale when none of the
+  // system's languages is shipped, so English has to come first — the same
+  // fallback the context-free strings use, or a Dutch system would get a
+  // German window with English toasts.
+  testWidgets('an unsupported system language falls back to English', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localesTestValue = const [Locale('nl', 'NL')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Text(AppLocalizations.of(context).localeName),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('en'), findsOneWidget);
+  });
+
   testWidgets('English locale renders English strings', (tester) async {
     await tester.pumpWidget(_app(const Locale('en')));
     await tester.pumpAndSettle();
@@ -95,7 +117,7 @@ void main() {
       return tester.widget<Text>(find.byType(Text)).data!;
     }
 
-    for (final locale in [const Locale('en'), const Locale('uk')]) {
+    for (final locale in AppLocalizations.supportedLocales) {
       testWidgets('untracked-file count in ${locale.languageCode}', (
         tester,
       ) async {

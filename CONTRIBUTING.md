@@ -190,15 +190,21 @@ make coverage    # → coverage/lcov.info
 User-visible strings are never literals in widgets. Add them to the ARB files:
 
 1. Add the key and English text to `lib/l10n/app_en.arb` (the template).
-2. Add the same key to `lib/l10n/app_uk.arb`. If you cannot translate it, say so
-   in the PR rather than leaving the key out — a missing key is a runtime hole.
+2. Add the same key to every other `lib/l10n/app_*.arb`. If you cannot
+   translate it into one of them, put the English text there and say so in the
+   PR rather than leaving the key out — `test/l10n_parity_test.dart` fails on a
+   missing key, a dropped `{placeholder}` or a missing language.
 3. Rebuild so `lib/l10n/gen/` is regenerated (`make run`, `make test` or
    `flutter gen-l10n`), and commit the regenerated files — unlike the other
    generated code, `lib/l10n/gen/` is tracked.
 4. Use it as `AppLocalizations.of(context).yourKey`.
 
-New locales are welcome: copy `app_en.arb`, translate, and add the locale
-alongside the existing ones.
+New locales are welcome: copy `app_en.arb` to `app_<code>.arb`, set
+`@@locale`, translate, then add the language's own name to
+`lib/l10n/language_names.dart` and its code to the shipped set in
+`test/l10n_parity_test.dart`. Plurals use your language's CLDR categories
+(`one`, `few`, `many`, `other` …), and where the English shows `{count}`, every
+form must show it too.
 
 ## Reporting bugs
 

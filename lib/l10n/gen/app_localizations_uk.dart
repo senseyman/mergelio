@@ -194,12 +194,6 @@ class AppLocalizationsUk extends AppLocalizations {
   String get languageSystem => 'Системна';
 
   @override
-  String get languageEnglish => 'English';
-
-  @override
-  String get languageUkrainian => 'Українська';
-
-  @override
   String get graphHistory => 'ІСТОРІЯ';
 
   @override

@@ -3,19 +3,17 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/language_names.dart';
 import 'settings_controller.dart';
 
-/// The strings for language [code], or — when no language is chosen — for
-/// the first of the [system] languages the app ships, by the same rule
-/// `MaterialApp` applies to the widgets. Anything unsupported reads English.
+/// The strings for language [code], or — when no shipped language is chosen
+/// — for the first of the [system] languages the app ships, by the same rule
+/// `MaterialApp` applies to the widgets. With neither, English.
 AppLocalizations appLocalizationsFor(String code, List<Locale> system) {
-  bool supported(String c) =>
-      AppLocalizations.supportedLocales.any((l) => l.languageCode == c);
-  if (code.isNotEmpty) {
-    return lookupAppLocalizations(Locale(supported(code) ? code : 'en'));
-  }
+  final chosen = effectiveLocaleCode(code);
+  if (chosen.isNotEmpty) return lookupAppLocalizations(Locale(chosen));
   for (final l in system) {
-    if (supported(l.languageCode)) {
+    if (effectiveLocaleCode(l.languageCode).isNotEmpty) {
       return lookupAppLocalizations(Locale(l.languageCode));
     }
   }

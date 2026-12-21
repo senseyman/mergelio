@@ -25,8 +25,8 @@ For destructive git operations, say what the confirmation and undo paths do now.
 - [ ] New behaviour has a test that fails without this change
 - [ ] No generated files (`*.g.dart`, `*.freezed.dart`), secrets, `.env`, `dist/`
       or `coverage/` in the diff
-- [ ] User-visible strings go through `lib/l10n/app_en.arb` **and**
-      `lib/l10n/app_uk.arb`, with `lib/l10n/gen/` regenerated and committed
+- [ ] User-visible strings go through `lib/l10n/app_en.arb` **and** every
+      translation in `lib/l10n/`, with `lib/l10n/gen/` regenerated and committed
 - [ ] `lib/domain/` stays free of Flutter imports
 - [ ] Destructive git operations are gated behind `confirmDestructive` and
       undoable where the reflog allows it

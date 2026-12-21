@@ -7,6 +7,7 @@ import '../../core/tokens.dart';
 import '../../domain/ssh_keys.dart';
 import '../../domain/theme_io.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../l10n/language_names.dart';
 import '../../state/feedback.dart';
 import '../../state/settings_controller.dart';
 import '../../state/workspace.dart';
@@ -165,17 +166,7 @@ class _GeneralTab extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
-        _ChoiceRow(
-          l.prefsLanguage,
-          const ['', 'en', 'uk'],
-          s.localeCode,
-          c.setLocaleCode,
-          labelFor: (v) => switch (v) {
-            'en' => l.languageEnglish,
-            'uk' => l.languageUkrainian,
-            _ => l.languageSystem,
-          },
-        ),
+        _LanguageRow(value: s.localeCode, onChanged: c.setLocaleCode),
         SwitchRow(l.prefsAutoFetch, s.autoFetch, c.setAutoFetch),
         if (s.autoFetch)
           _ChoiceRow(
@@ -777,6 +768,54 @@ class _ChoiceRow extends StatelessWidget {
                 onSelected: (_) => onChanged(o),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The UI language. A dropdown rather than chips: there are too many
+/// languages for one row, and each is listed under its own name.
+class _LanguageRow extends StatelessWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+  const _LanguageRow({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final l = AppLocalizations.of(context);
+    final choices = languageChoices();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              l.prefsLanguage,
+              style: TextStyle(color: t.textPrimary, fontSize: 13),
+            ),
+          ),
+          const SizedBox(width: 8),
+          DropdownButton<String>(
+            key: const ValueKey('pref-language'),
+            value: effectiveLocaleCode(value),
+            isDense: true,
+            dropdownColor: t.bgElevated,
+            style: TextStyle(color: t.textPrimary, fontSize: 13),
+            items: [
+              for (final code in choices)
+                DropdownMenuItem(
+                  value: code,
+                  child: Text(
+                    code.isEmpty ? l.languageSystem : languageEndonym(code),
+                  ),
+                ),
+            ],
+            onChanged: (v) {
+              if (v != null) onChanged(v);
+            },
+          ),
         ],
       ),
     );
