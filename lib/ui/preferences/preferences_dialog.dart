@@ -799,9 +799,7 @@ class _LanguageRow extends StatelessWidget {
           const SizedBox(width: 8),
           DropdownButton<String>(
             key: const ValueKey('pref-language'),
-            // A stored code for a language no longer shipped reads as
-            // "System", which is also what the app falls back to.
-            value: choices.contains(value) ? value : '',
+            value: effectiveLocaleCode(value),
             isDense: true,
             dropdownColor: t.bgElevated,
             style: TextStyle(color: t.textPrimary, fontSize: 13),

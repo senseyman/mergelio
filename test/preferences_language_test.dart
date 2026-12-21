@@ -18,6 +18,12 @@ void main() {
     expect(languageEndonym('ja'), '日本語');
   });
 
+  test('a stored code the app does not ship counts as System', () {
+    expect(effectiveLocaleCode('de'), 'de');
+    expect(effectiveLocaleCode(''), '');
+    expect(effectiveLocaleCode('xx'), '');
+  });
+
   test('language choices start with System, then every shipped language', () {
     final choices = languageChoices();
     expect(choices.first, '');

@@ -70,7 +70,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get opPushOrigin => 'Push su origin';
 
   @override
-  String get opForcePush => 'Force push (con lease)';
+  String get opForcePush => 'Force push (with lease)';
 
   @override
   String get opPushOptions => 'Push…';
@@ -1350,7 +1350,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get ropPushNotes => 'Invia anche le note';
 
   @override
-  String get ropPushForce => 'Forza (con lease)';
+  String get ropPushForce => 'Forza (with lease)';
 
   @override
   String get ropPushNoRemotes =>

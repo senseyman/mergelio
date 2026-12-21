@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/theme.dart';
 import 'core/tokens.dart';
 import 'l10n/gen/app_localizations.dart';
+import 'l10n/language_names.dart';
 import 'state/settings_controller.dart';
 import 'ui/shell/app_shell.dart';
 
@@ -23,7 +24,7 @@ class MergelioApp extends ConsumerWidget {
             ? Color(settings.branchColorOverrides['$i']!)
             : base[i],
     ];
-    final code = settings.localeCode;
+    final code = effectiveLocaleCode(settings.localeCode);
     return MaterialApp(
       title: 'Mergelio',
       debugShowCheckedModeBanner: false,

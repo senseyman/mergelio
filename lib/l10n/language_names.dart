@@ -22,6 +22,14 @@ const _endonyms = <String, String>{
 /// the app does not ship.
 String languageEndonym(String code) => _endonyms[code] ?? code;
 
+/// The language setting [code] as the app applies it: a code for a language
+/// it no longer ships (removed since it was stored, or hand-edited) means
+/// "follow the system", which is also how Preferences shows it.
+String effectiveLocaleCode(String code) =>
+    AppLocalizations.supportedLocales.any((l) => l.languageCode == code)
+    ? code
+    : '';
+
 /// The language setting's options: '' (follow the system) first, then every
 /// language the app ships, in the order the localisations list them.
 List<String> languageChoices() => [
