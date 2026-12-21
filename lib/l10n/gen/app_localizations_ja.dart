@@ -6848,6 +6848,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get insLoadFailed => '履歴を読み込めませんでした。';
 
   @override
+  String get insRetry => '再試行';
+
+  @override
   String insWeekOf(String date) {
     return '$date からの週';
   }
@@ -6886,7 +6889,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get insEmpty => 'この期間のコミットはありません。';
 
   @override
-  String get insFootnote => 'マージコミットは数えません。名前はリポジトリの .mailmap に従います。';
+  String get insFootnote =>
+      'マージコミットは数えません。日付は各変更が書かれた日時（作成者の日付）です。名前はリポジトリの .mailmap に従います。';
 
   @override
   String insTruncated(String count) {

@@ -1843,6 +1843,7 @@
   "insPerMonth": "na miesiąc",
   "insPerYear": "na rok",
   "insLoadFailed": "Nie udało się odczytać historii.",
+  "insRetry": "Spróbuj ponownie",
   "insWeekOf": "Tydzień od {date}",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, one{{count} commit} few{{count} commity} many{{count} commitów} other{{count} commita}}",
@@ -1855,7 +1856,7 @@
   "insOnlyAuthor": "Pokaż tylko pracę tej osoby",
   "insShowEveryone": "Pokaż wszystkich",
   "insEmpty": "Brak commitów w tym okresie.",
-  "insFootnote": "Commity scalające nie są liczone. Nazwy pochodzą z pliku .mailmap repozytorium.",
+  "insFootnote": "Commity scalające nie są liczone. Daty oznaczają, kiedy zmiana została napisana (data autora). Nazwy pochodzą z pliku .mailmap repozytorium.",
   "insTruncated": "Liczone jest tylko {count} najnowszych commitów.",
   "@insTruncated": {"placeholders": {"count": {"type": "String"}}}
 }

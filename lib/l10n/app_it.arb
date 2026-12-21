@@ -1843,6 +1843,7 @@
   "insPerMonth": "al mese",
   "insPerYear": "all'anno",
   "insLoadFailed": "Impossibile leggere la cronologia.",
+  "insRetry": "Riprova",
   "insWeekOf": "Settimana del {date}",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, one{{count} commit} other{{count} commit}}",
@@ -1855,7 +1856,7 @@
   "insOnlyAuthor": "Mostra solo il lavoro di questa persona",
   "insShowEveryone": "Mostra tutti",
   "insEmpty": "Nessun commit in questo periodo.",
-  "insFootnote": "I commit di merge non sono conteggiati. I nomi seguono il .mailmap del repository.",
+  "insFootnote": "I commit di merge non sono conteggiati. Le date indicano quando è stata scritta ogni modifica (data dell'autore). I nomi seguono il .mailmap del repository.",
   "insTruncated": "Sono conteggiati solo gli ultimi {count} commit.",
   "@insTruncated": {"placeholders": {"count": {"type": "String"}}}
 }

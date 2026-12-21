@@ -6977,6 +6977,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get insLoadFailed => 'Could not read the history.';
 
   @override
+  String get insRetry => 'Try again';
+
+  @override
   String insWeekOf(String date) {
     return 'Week of $date';
   }
@@ -7017,7 +7020,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get insFootnote =>
-      'Merge commits are not counted. Names follow the repository\'s .mailmap.';
+      'Merge commits are not counted. Dates are when each change was written (author date). Names follow the repository\'s .mailmap.';
 
   @override
   String insTruncated(String count) {

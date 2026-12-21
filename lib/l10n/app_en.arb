@@ -3511,6 +3511,7 @@
   "insPerMonth": "per month",
   "insPerYear": "per year",
   "insLoadFailed": "Could not read the history.",
+  "insRetry": "Try again",
   "insWeekOf": "Week of {date}",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, one{{count} commit} other{{count} commits}}",
@@ -3523,7 +3524,7 @@
   "insOnlyAuthor": "Show only this person's work",
   "insShowEveryone": "Show everyone",
   "insEmpty": "No commits in this period.",
-  "insFootnote": "Merge commits are not counted. Names follow the repository's .mailmap.",
+  "insFootnote": "Merge commits are not counted. Dates are when each change was written (author date). Names follow the repository's .mailmap.",
   "insTruncated": "Only the latest {count} commits are counted.",
   "@insTruncated": {"placeholders": {"count": {"type": "String"}}}
 }

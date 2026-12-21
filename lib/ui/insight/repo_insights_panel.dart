@@ -120,6 +120,18 @@ class _RepoInsightsPanelState extends ConsumerState<RepoInsightsPanel> {
               '${async.error}',
               style: TextStyle(color: t.textMuted, fontSize: 11.5),
             ),
+            const SizedBox(height: 8),
+            // Another period or author replays the same failed read, so
+            // reading again has to be asked for.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.refresh, size: 16),
+                label: Text(l.insRetry),
+                onPressed: () =>
+                    ref.invalidate(insightLogProvider(widget.repoPath)),
+              ),
+            ),
           ],
         );
       }

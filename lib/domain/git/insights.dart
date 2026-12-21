@@ -82,6 +82,10 @@ List<InsightCommit> parseInsightLog(String raw) {
   return out;
 }
 
+/// How far back the activity chart reaches; older commits share its first
+/// bar.
+const _drawnYears = 100;
+
 /// The largest magnitude, in seconds, a [DateTime] can stand for.
 const _maxEpochSeconds = 8640000000000;
 
@@ -159,13 +163,31 @@ class InsightsReader {
     if (!r.ok) throw GitException('git log for insights failed', r);
     final raw = r.stdout;
     final commits = await Isolate.run(() => parseInsightLog(raw));
-    final truncated = commits.length > limit;
+    // Counted on git's records, not the parsed ones: a record the parser
+    // skips was still one of the commits git was asked for.
+    final truncated = _recordCount(raw) > limit;
     return InsightLog(
       head: head,
-      commits: truncated ? commits.sublist(0, limit) : commits,
+      commits: commits.length > limit ? commits.sublist(0, limit) : commits,
       truncated: truncated,
     );
   }
+}
+
+/// Records in raw insights-log output: one at the start, then one after each
+/// NUL that a record marker follows. A path cannot hold a NUL, so this does
+/// not miscount.
+int _recordCount(String raw) {
+  if (raw.isEmpty) return 0;
+  var n = raw.startsWith('\x1e') ? 1 : 0;
+  for (
+    var i = raw.indexOf('\x00\x1e');
+    i >= 0;
+    i = raw.indexOf('\x00\x1e', i + 2)
+  ) {
+    n++;
+  }
+  return n;
 }
 
 /// How far back the insights look.
@@ -183,6 +205,11 @@ enum InsightPeriod {
   DateTime? since(DateTime now) {
     final d = days;
     if (d == null) return null;
+    // A year back is the same date last year, not 365 days, so the cutoff
+    // does not drift by a day across a leap day.
+    if (this == InsightPeriod.year) {
+      return DateTime(now.year - 1, now.month, now.day);
+    }
     return DateTime(now.year, now.month, now.day - d);
   }
 }
@@ -295,6 +322,7 @@ DateTime _weekStart(DateTime t) =>
 /// but the contributor list. The activity runs from [since], or the oldest
 /// commit, up to [now], with empty weeks or months kept so quiet stretches
 /// show; spans past a year are drawn by month, past twenty years by year.
+/// Commits dated after [now] are drawn in the current bar.
 InsightSummary summarizeInsights(
   List<InsightCommit> commits, {
   DateTime? since,
@@ -377,19 +405,20 @@ InsightSummary summarizeInsights(
       });
 
   final start = since ?? first;
-  // A commit dated past [now] (a skewed clock) still gets its bar.
-  final end = last != null && last.isAfter(now) ? last : now;
-  // Chosen on the whole drawn span, so one stray date far in the past or
-  // future widens the bars rather than adding thousands of them.
-  final span = start == null ? 0 : end.difference(start).inDays;
+  // The chart runs up to [now] and back at most [_drawnYears]: a commit dated
+  // past either end (a skewed clock, a forged date) lands in the end bar, so
+  // no date can stretch the chart to thousands of bars.
+  final floorStart = DateTime(now.year - _drawnYears);
+  final from = start == null || start.isAfter(floorStart) ? start : floorStart;
+  final span = from == null ? 0 : now.difference(from).inDays;
   final step = span > 366 * 20
       ? ActivityStep.year
       : span > 366
       ? ActivityStep.month
       : ActivityStep.week;
-  final activity = start == null || times.isEmpty
+  final activity = from == null || times.isEmpty
       ? const <ActivityBucket>[]
-      : _buckets(times, start, end, step);
+      : _buckets(times, from, now, step);
 
   return InsightSummary(
     commits: times.length,
@@ -427,7 +456,7 @@ List<ActivityBucket> _buckets(
   };
   final counts = <DateTime, int>{};
   for (final t in times) {
-    final k = floor(t);
+    final k = floor(t.isAfter(to) ? to : (t.isBefore(from) ? from : t));
     counts[k] = (counts[k] ?? 0) + 1;
   }
   final end = floor(to.isBefore(from) ? from : to);

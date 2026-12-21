@@ -11176,6 +11176,12 @@ abstract class AppLocalizations {
   /// **'Could not read the history.'**
   String get insLoadFailed;
 
+  /// No description provided for @insRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get insRetry;
+
   /// No description provided for @insWeekOf.
   ///
   /// In en, this message translates to:
@@ -11233,7 +11239,7 @@ abstract class AppLocalizations {
   /// No description provided for @insFootnote.
   ///
   /// In en, this message translates to:
-  /// **'Merge commits are not counted. Names follow the repository\'s .mailmap.'**
+  /// **'Merge commits are not counted. Dates are when each change was written (author date). Names follow the repository\'s .mailmap.'**
   String get insFootnote;
 
   /// No description provided for @insTruncated.

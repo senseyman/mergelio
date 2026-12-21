@@ -1843,6 +1843,7 @@
   "insPerMonth": "pro Monat",
   "insPerYear": "pro Jahr",
   "insLoadFailed": "Die Historie konnte nicht gelesen werden.",
+  "insRetry": "Erneut versuchen",
   "insWeekOf": "Woche ab {date}",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, one{{count} Commit} other{{count} Commits}}",
@@ -1855,7 +1856,7 @@
   "insOnlyAuthor": "Nur die Arbeit dieser Person anzeigen",
   "insShowEveryone": "Alle anzeigen",
   "insEmpty": "Keine Commits in diesem Zeitraum.",
-  "insFootnote": "Merge-Commits werden nicht gezählt. Namen folgen der .mailmap des Repositorys.",
+  "insFootnote": "Merge-Commits werden nicht gezählt. Datum ist, wann eine Änderung geschrieben wurde (Autordatum). Namen folgen der .mailmap des Repositorys.",
   "insTruncated": "Nur die letzten {count} Commits werden gezählt.",
   "@insTruncated": {"placeholders": {"count": {"type": "String"}}}
 }

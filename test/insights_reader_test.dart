@@ -117,6 +117,19 @@ void main() {
       expect(log.commits.map((c) => c.name), ['ann', 'bo']);
     });
 
+    test('a skipped record still counts toward the limit', () async {
+      final bad = '\x1e${'a' * 40}\x1fmal\x1fm@x.io\x1f99999999999999\x00';
+      git.responses[_logKey(2, head)] = GitResult(
+        0,
+        _record('ann', 3) + bad + _record('cy', 1),
+        '',
+      );
+      final log = await reader.load(head, limit: 2);
+      expect(log.truncated, isTrue);
+      // The unreadable one is gone; what is left still fits the limit.
+      expect(log.commits.map((c) => c.name), ['ann', 'cy']);
+    });
+
     test('a failing log throws', () async {
       git.responses[_logKey(2, head)] = const GitResult(128, '', 'fatal: x');
       expect(() => reader.load(head, limit: 2), throwsA(isA<GitException>()));

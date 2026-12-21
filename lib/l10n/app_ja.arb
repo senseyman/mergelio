@@ -1843,6 +1843,7 @@
   "insPerMonth": "月ごと",
   "insPerYear": "年ごと",
   "insLoadFailed": "履歴を読み込めませんでした。",
+  "insRetry": "再試行",
   "insWeekOf": "{date} からの週",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, other{{count} 件のコミット}}",
@@ -1855,7 +1856,7 @@
   "insOnlyAuthor": "この人の作業だけを表示",
   "insShowEveryone": "全員を表示",
   "insEmpty": "この期間のコミットはありません。",
-  "insFootnote": "マージコミットは数えません。名前はリポジトリの .mailmap に従います。",
+  "insFootnote": "マージコミットは数えません。日付は各変更が書かれた日時（作成者の日付）です。名前はリポジトリの .mailmap に従います。",
   "insTruncated": "最新の {count} 件のコミットだけを数えています。",
   "@insTruncated": {"placeholders": {"count": {"type": "String"}}}
 }

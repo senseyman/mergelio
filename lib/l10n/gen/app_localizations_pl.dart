@@ -7139,6 +7139,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get insLoadFailed => 'Nie udało się odczytać historii.';
 
   @override
+  String get insRetry => 'Spróbuj ponownie';
+
+  @override
   String insWeekOf(String date) {
     return 'Tydzień od $date';
   }
@@ -7181,7 +7184,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get insFootnote =>
-      'Commity scalające nie są liczone. Nazwy pochodzą z pliku .mailmap repozytorium.';
+      'Commity scalające nie są liczone. Daty oznaczają, kiedy zmiana została napisana (data autora). Nazwy pochodzą z pliku .mailmap repozytorium.';
 
   @override
   String insTruncated(String count) {

@@ -1843,6 +1843,7 @@
   "insPerMonth": "每月",
   "insPerYear": "每年",
   "insLoadFailed": "无法读取历史。",
+  "insRetry": "重试",
   "insWeekOf": "{date} 起的一周",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, other{{count} 个提交}}",
@@ -1855,7 +1856,7 @@
   "insOnlyAuthor": "只显示此人的工作",
   "insShowEveryone": "显示所有人",
   "insEmpty": "此期间没有提交。",
-  "insFootnote": "不计算合并提交。名字以仓库的 .mailmap 为准。",
+  "insFootnote": "不计算合并提交。日期为每项更改的编写时间（作者日期）。名字以仓库的 .mailmap 为准。",
   "insTruncated": "只统计最近的 {count} 个提交。",
   "@insTruncated": {"placeholders": {"count": {"type": "String"}}}
 }

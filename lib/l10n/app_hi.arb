@@ -1843,6 +1843,7 @@
   "insPerMonth": "प्रति माह",
   "insPerYear": "प्रति वर्ष",
   "insLoadFailed": "इतिहास पढ़ा नहीं जा सका।",
+  "insRetry": "फिर से कोशिश करें",
   "insWeekOf": "{date} से शुरू सप्ताह",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, one{{count} कमिट} other{{count} कमिट}}",
@@ -1855,7 +1856,7 @@
   "insOnlyAuthor": "केवल इस व्यक्ति का काम दिखाएँ",
   "insShowEveryone": "सभी को दिखाएँ",
   "insEmpty": "इस अवधि में कोई कमिट नहीं।",
-  "insFootnote": "मर्ज कमिट नहीं गिने जाते। नाम रिपॉज़िटरी की .mailmap के अनुसार हैं।",
+  "insFootnote": "मर्ज कमिट नहीं गिने जाते। तारीखें बताती हैं कि हर बदलाव कब लिखा गया (लेखक की तारीख)। नाम रिपॉज़िटरी की .mailmap के अनुसार हैं।",
   "insTruncated": "केवल नवीनतम {count} कमिट गिने गए हैं।",
   "@insTruncated": {"placeholders": {"count": {"type": "String"}}}
 }

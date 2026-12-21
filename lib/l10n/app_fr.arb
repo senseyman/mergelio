@@ -1843,6 +1843,7 @@
   "insPerMonth": "par mois",
   "insPerYear": "par an",
   "insLoadFailed": "Impossible de lire l'historique.",
+  "insRetry": "Réessayer",
   "insWeekOf": "Semaine du {date}",
   "@insWeekOf": {"placeholders": {"date": {"type": "String"}}},
   "insCommitCount": "{count, plural, one{{count} commit} other{{count} commits}}",
@@ -1855,7 +1856,7 @@
   "insOnlyAuthor": "Afficher uniquement le travail de cette personne",
   "insShowEveryone": "Afficher tout le monde",
   "insEmpty": "Aucun commit sur cette période.",
-  "insFootnote": "Les commits de fusion ne sont pas comptés. Les noms suivent le .mailmap du dépôt.",
+  "insFootnote": "Les commits de fusion ne sont pas comptés. Les dates sont celles où chaque modification a été écrite (date d'auteur). Les noms suivent le .mailmap du dépôt.",
   "insTruncated": "Seuls les {count} commits les plus récents sont comptés.",
   "@insTruncated": {"placeholders": {"count": {"type": "String"}}}
 }

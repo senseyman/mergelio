@@ -7023,6 +7023,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get insLoadFailed => 'Impossibile leggere la cronologia.';
 
   @override
+  String get insRetry => 'Riprova';
+
+  @override
   String insWeekOf(String date) {
     return 'Settimana del $date';
   }
@@ -7063,7 +7066,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get insFootnote =>
-      'I commit di merge non sono conteggiati. I nomi seguono il .mailmap del repository.';
+      'I commit di merge non sono conteggiati. Le date indicano quando è stata scritta ogni modifica (data dell\'autore). I nomi seguono il .mailmap del repository.';
 
   @override
   String insTruncated(String count) {

@@ -6989,6 +6989,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get insLoadFailed => 'इतिहास पढ़ा नहीं जा सका।';
 
   @override
+  String get insRetry => 'फिर से कोशिश करें';
+
+  @override
   String insWeekOf(String date) {
     return '$date से शुरू सप्ताह';
   }
@@ -7029,7 +7032,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get insFootnote =>
-      'मर्ज कमिट नहीं गिने जाते। नाम रिपॉज़िटरी की .mailmap के अनुसार हैं।';
+      'मर्ज कमिट नहीं गिने जाते। तारीखें बताती हैं कि हर बदलाव कब लिखा गया (लेखक की तारीख)। नाम रिपॉज़िटरी की .mailmap के अनुसार हैं।';
 
   @override
   String insTruncated(String count) {

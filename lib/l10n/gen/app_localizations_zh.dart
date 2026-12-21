@@ -6790,6 +6790,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get insLoadFailed => '无法读取历史。';
 
   @override
+  String get insRetry => '重试';
+
+  @override
   String insWeekOf(String date) {
     return '$date 起的一周';
   }
@@ -6828,7 +6831,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get insEmpty => '此期间没有提交。';
 
   @override
-  String get insFootnote => '不计算合并提交。名字以仓库的 .mailmap 为准。';
+  String get insFootnote => '不计算合并提交。日期为每项更改的编写时间（作者日期）。名字以仓库的 .mailmap 为准。';
 
   @override
   String insTruncated(String count) {

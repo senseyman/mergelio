@@ -101,6 +101,10 @@ void main() {
 
   testWidgets('opens on all of history for everyone', (tester) async {
     await pump(tester);
+    expect(
+      find.textContaining('Dates are when each change was written'),
+      findsOneWidget,
+    );
     expect(asked.first, (repo: '/r', period: InsightPeriod.all, author: null));
   });
 
@@ -210,6 +214,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(InputChip, 'Bo'), findsOneWidget);
     expect(find.text('bo@x.io'), findsNothing);
+    // No tiles to contradict the empty period.
+    expect(find.text('No commits in this period.'), findsOneWidget);
+    expect(find.text('Contributors'), findsNothing);
+  });
+
+  testWidgets('a failed history read can be tried again', (tester) async {
+    var walks = 0;
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          insightLogProvider.overrideWith((ref, repo) async {
+            walks++;
+            if (walks == 1) throw StateError('git log timed out');
+            return const InsightLog(head: 'abc', commits: [], truncated: false);
+          }),
+          insightSummaryProvider.overrideWith((ref, key) async {
+            await ref.watch(insightLogProvider(key.repo).future);
+            return _summary();
+          }),
+          settingsProvider.overrideWith(
+            (ref) => SettingsController(
+              InMemorySettingsRepository(),
+              const AppSettings(),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: ThemeData(extensions: [AppTokens.dark()]),
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              child: RepoInsightsPanel(repoPath: '/r'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Could not read the history.'), findsOneWidget);
+    // Another period replays the same failure; only a retry walks again.
+    await tester.tap(find.text('Last 30 days'));
+    await tester.pumpAndSettle();
+    expect(walks, 1);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(walks, 2);
+    expect(find.text('lib/hot.dart'), findsOneWidget);
   });
 
   testWidgets('a cut-off history says how much was counted', (tester) async {

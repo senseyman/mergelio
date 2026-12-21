@@ -169,6 +169,13 @@ change never needs a second window.*
   a toggle to see them again. A missing file, or one git would reject (an
   abbreviated sha, say), is left out and named in the menu rather than breaking
   blame.
+- **Repository insights** (command palette → **Repository insights…**):
+  commit, contributor, line and file totals; commit activity per week, month or
+  year; contributors ranked by commits; and the most-changed files — for all
+  of history or the last 30 / 90 days / 12 months. Click a contributor to see
+  only their work. Merge commits are not counted, dates are author dates, and
+  names follow `.mailmap`. The newest 20,000 commits are read once per HEAD and
+  counted off the UI thread.
 - **Restore a file from any commit**: a commit's file list offers the file as
   that commit left it or as it was just before; File history offers any row's
   version. Only the working tree changes — nothing is staged — and one undo puts

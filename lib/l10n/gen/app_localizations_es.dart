@@ -7020,6 +7020,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get insLoadFailed => 'No se pudo leer el historial.';
 
   @override
+  String get insRetry => 'Reintentar';
+
+  @override
   String insWeekOf(String date) {
     return 'Semana del $date';
   }
@@ -7060,7 +7063,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get insFootnote =>
-      'Los commits de fusión no se cuentan. Los nombres siguen el .mailmap del repositorio.';
+      'Los commits de fusión no se cuentan. Las fechas son cuándo se escribió cada cambio (fecha de autor). Los nombres siguen el .mailmap del repositorio.';
 
   @override
   String insTruncated(String count) {

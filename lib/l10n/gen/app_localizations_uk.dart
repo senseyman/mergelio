@@ -7113,6 +7113,9 @@ class AppLocalizationsUk extends AppLocalizations {
   String get insLoadFailed => 'Не вдалося прочитати історію.';
 
   @override
+  String get insRetry => 'Спробувати ще раз';
+
+  @override
   String insWeekOf(String date) {
     return 'Тиждень від $date';
   }
@@ -7155,7 +7158,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get insFootnote =>
-      'Коміти злиття не враховуються. Імена беруться з .mailmap репозиторію.';
+      'Коміти злиття не враховуються. Дати — коли зміну було написано (дата автора). Імена беруться з .mailmap репозиторію.';
 
   @override
   String insTruncated(String count) {

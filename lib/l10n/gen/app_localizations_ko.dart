@@ -6848,6 +6848,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get insLoadFailed => '기록을 읽을 수 없습니다.';
 
   @override
+  String get insRetry => '다시 시도';
+
+  @override
   String insWeekOf(String date) {
     return '$date 주';
   }
@@ -6886,7 +6889,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get insEmpty => '이 기간에는 커밋이 없습니다.';
 
   @override
-  String get insFootnote => '병합 커밋은 세지 않습니다. 이름은 저장소의 .mailmap을 따릅니다.';
+  String get insFootnote =>
+      '병합 커밋은 세지 않습니다. 날짜는 각 변경이 작성된 시점(작성자 날짜)입니다. 이름은 저장소의 .mailmap을 따릅니다.';
 
   @override
   String insTruncated(String count) {

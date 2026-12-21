@@ -261,6 +261,35 @@ void main() {
       expect(s.activity, hasLength(57));
     });
 
+    test('dates far from now fold into the end bars, never thousands', () {
+      for (final odd in [
+        DateTime(100000),
+        DateTime(275000),
+        DateTime(-200000),
+      ]) {
+        final s = summarizeInsights([
+          _c('a@x.io', odd),
+          _c('a@x.io', DateTime(2026, 6, 3)),
+        ], now: now);
+        expect(s.activity.length, lessThanOrEqualTo(101), reason: '$odd');
+        expect(s.activity.fold<int>(0, (n, b) => n + b.commits), 2);
+      }
+    });
+
+    test('a commit dated after now is drawn in the current bar', () {
+      final s = summarizeInsights(
+        [
+          _c('a@x.io', DateTime(2030, 1, 1)),
+          _c('a@x.io', DateTime(2026, 6, 3)),
+        ],
+        since: DateTime(2026, 6, 1),
+        now: now,
+      );
+      expect(s.step, ActivityStep.week);
+      expect(s.activity.last.start, DateTime(2026, 6, 29));
+      expect(s.activity.last.commits, 1);
+    });
+
     test(
       'a future-dated commit gets a bar without flooding a short window',
       () {
@@ -292,6 +321,13 @@ void main() {
     test('all time has no cutoff', () {
       expect(InsightPeriod.all.since(now), isNull);
     });
+    test('a year back is the same date last year, across a leap day', () {
+      expect(
+        InsightPeriod.year.since(DateTime(2028, 3, 1, 9)),
+        DateTime(2027, 3, 1),
+      );
+    });
+
     test('windows count back whole days from the start of today', () {
       expect(InsightPeriod.month.since(now), DateTime(2026, 5, 31));
       expect(InsightPeriod.quarter.since(now), DateTime(2026, 4, 1));
