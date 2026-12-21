@@ -7066,4 +7066,93 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get aiMergeReplace => 'Замінити';
+
+  @override
+  String get insTitle => 'Аналітика репозиторію';
+
+  @override
+  String get insPaletteOpen => 'Аналітика репозиторію…';
+
+  @override
+  String get insPeriodAll => 'Уся історія';
+
+  @override
+  String get insPeriodYear => 'Останні 12 місяців';
+
+  @override
+  String get insPeriodQuarter => 'Останні 90 днів';
+
+  @override
+  String get insPeriodMonth => 'Останні 30 днів';
+
+  @override
+  String get insStatCommits => 'Коміти';
+
+  @override
+  String get insStatContributors => 'Автори';
+
+  @override
+  String get insStatLines => 'Змінено рядків';
+
+  @override
+  String get insStatFiles => 'Змінено файлів';
+
+  @override
+  String get insActivity => 'Активність комітів';
+
+  @override
+  String get insPerWeek => 'за тиждень';
+
+  @override
+  String get insPerMonth => 'за місяць';
+
+  @override
+  String insWeekOf(String date) {
+    return 'Тиждень від $date';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count коміту',
+      many: '$count комітів',
+      few: '$count коміти',
+      one: '$count коміт',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => 'Автори';
+
+  @override
+  String get insFiles => 'Найчастіше змінювані файли';
+
+  @override
+  String insShowAll(int count) {
+    return 'Показати всіх ($count)';
+  }
+
+  @override
+  String get insShowFewer => 'Показати менше';
+
+  @override
+  String get insOnlyAuthor => 'Показати лише роботу цієї людини';
+
+  @override
+  String get insShowEveryone => 'Показати всіх';
+
+  @override
+  String get insEmpty => 'За цей період комітів немає.';
+
+  @override
+  String get insFootnote =>
+      'Коміти злиття не враховуються. Імена беруться з .mailmap репозиторію.';
+
+  @override
+  String insTruncated(String count) {
+    return 'Враховано лише останні $count комітів.';
+  }
 }

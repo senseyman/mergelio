@@ -19,6 +19,7 @@ import '../palette/command_palette.dart';
 import '../review/review_picker.dart';
 import '../workspace/apply_patch_dialog.dart';
 import '../workspace/branch_switch.dart';
+import '../insight/repo_insights_panel.dart';
 import '../workspace/hooks_panel.dart';
 import '../workspace/branch_cleanup.dart';
 import '../workspace/maintenance_panel.dart';
@@ -156,6 +157,11 @@ void openGlobalPalette(BuildContext context, WidgetRef ref) {
       l.hkPaletteOpen,
       Icons.webhook_outlined,
       () => showHooksPanel(context, path),
+    ),
+    PaletteCommand(
+      l.insPaletteOpen,
+      Icons.insights_outlined,
+      () => showRepoInsights(context, path),
     ),
     PaletteCommand(
       l.sigPaletteAudit,

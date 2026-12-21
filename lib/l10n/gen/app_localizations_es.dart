@@ -6973,4 +6973,91 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get aiMergeReplace => 'Reemplazar';
+
+  @override
+  String get insTitle => 'Estadísticas del repositorio';
+
+  @override
+  String get insPaletteOpen => 'Estadísticas del repositorio…';
+
+  @override
+  String get insPeriodAll => 'Todo el historial';
+
+  @override
+  String get insPeriodYear => 'Últimos 12 meses';
+
+  @override
+  String get insPeriodQuarter => 'Últimos 90 días';
+
+  @override
+  String get insPeriodMonth => 'Últimos 30 días';
+
+  @override
+  String get insStatCommits => 'Commits';
+
+  @override
+  String get insStatContributors => 'Colaboradores';
+
+  @override
+  String get insStatLines => 'Líneas cambiadas';
+
+  @override
+  String get insStatFiles => 'Archivos cambiados';
+
+  @override
+  String get insActivity => 'Actividad de commits';
+
+  @override
+  String get insPerWeek => 'por semana';
+
+  @override
+  String get insPerMonth => 'por mes';
+
+  @override
+  String insWeekOf(String date) {
+    return 'Semana del $date';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commits',
+      one: '$count commit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => 'Colaboradores';
+
+  @override
+  String get insFiles => 'Archivos más modificados';
+
+  @override
+  String insShowAll(int count) {
+    return 'Mostrar todos ($count)';
+  }
+
+  @override
+  String get insShowFewer => 'Mostrar menos';
+
+  @override
+  String get insOnlyAuthor => 'Mostrar solo el trabajo de esta persona';
+
+  @override
+  String get insShowEveryone => 'Mostrar a todos';
+
+  @override
+  String get insEmpty => 'No hay commits en este periodo.';
+
+  @override
+  String get insFootnote =>
+      'Los commits de fusión no se cuentan. Los nombres siguen el .mailmap del repositorio.';
+
+  @override
+  String insTruncated(String count) {
+    return 'Solo se cuentan los $count commits más recientes.';
+  }
 }

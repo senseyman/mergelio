@@ -6743,4 +6743,89 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiMergeReplace => '替换';
+
+  @override
+  String get insTitle => '仓库统计';
+
+  @override
+  String get insPaletteOpen => '仓库统计…';
+
+  @override
+  String get insPeriodAll => '全部历史';
+
+  @override
+  String get insPeriodYear => '最近 12 个月';
+
+  @override
+  String get insPeriodQuarter => '最近 90 天';
+
+  @override
+  String get insPeriodMonth => '最近 30 天';
+
+  @override
+  String get insStatCommits => '提交';
+
+  @override
+  String get insStatContributors => '贡献者';
+
+  @override
+  String get insStatLines => '变更行数';
+
+  @override
+  String get insStatFiles => '变更文件';
+
+  @override
+  String get insActivity => '提交活动';
+
+  @override
+  String get insPerWeek => '每周';
+
+  @override
+  String get insPerMonth => '每月';
+
+  @override
+  String insWeekOf(String date) {
+    return '$date 起的一周';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个提交',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => '贡献者';
+
+  @override
+  String get insFiles => '变更最多的文件';
+
+  @override
+  String insShowAll(int count) {
+    return '显示全部（$count）';
+  }
+
+  @override
+  String get insShowFewer => '收起';
+
+  @override
+  String get insOnlyAuthor => '只显示此人的工作';
+
+  @override
+  String get insShowEveryone => '显示所有人';
+
+  @override
+  String get insEmpty => '此期间没有提交。';
+
+  @override
+  String get insFootnote => '不计算合并提交。名字以仓库的 .mailmap 为准。';
+
+  @override
+  String insTruncated(String count) {
+    return '只统计最近的 $count 个提交。';
+  }
 }

@@ -6930,4 +6930,91 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiMergeReplace => 'Replace';
+
+  @override
+  String get insTitle => 'Repository insights';
+
+  @override
+  String get insPaletteOpen => 'Repository insights…';
+
+  @override
+  String get insPeriodAll => 'All time';
+
+  @override
+  String get insPeriodYear => 'Last 12 months';
+
+  @override
+  String get insPeriodQuarter => 'Last 90 days';
+
+  @override
+  String get insPeriodMonth => 'Last 30 days';
+
+  @override
+  String get insStatCommits => 'Commits';
+
+  @override
+  String get insStatContributors => 'Contributors';
+
+  @override
+  String get insStatLines => 'Lines changed';
+
+  @override
+  String get insStatFiles => 'Files changed';
+
+  @override
+  String get insActivity => 'Commit activity';
+
+  @override
+  String get insPerWeek => 'per week';
+
+  @override
+  String get insPerMonth => 'per month';
+
+  @override
+  String insWeekOf(String date) {
+    return 'Week of $date';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commits',
+      one: '$count commit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => 'Contributors';
+
+  @override
+  String get insFiles => 'Most changed files';
+
+  @override
+  String insShowAll(int count) {
+    return 'Show all ($count)';
+  }
+
+  @override
+  String get insShowFewer => 'Show fewer';
+
+  @override
+  String get insOnlyAuthor => 'Show only this person\'s work';
+
+  @override
+  String get insShowEveryone => 'Show everyone';
+
+  @override
+  String get insEmpty => 'No commits in this period.';
+
+  @override
+  String get insFootnote =>
+      'Merge commits are not counted. Names follow the repository\'s .mailmap.';
+
+  @override
+  String insTruncated(String count) {
+    return 'Only the latest $count commits are counted.';
+  }
 }

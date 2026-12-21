@@ -6978,4 +6978,91 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiMergeReplace => 'Ersetzen';
+
+  @override
+  String get insTitle => 'Repository-Statistik';
+
+  @override
+  String get insPaletteOpen => 'Repository-Statistik…';
+
+  @override
+  String get insPeriodAll => 'Gesamte Historie';
+
+  @override
+  String get insPeriodYear => 'Letzte 12 Monate';
+
+  @override
+  String get insPeriodQuarter => 'Letzte 90 Tage';
+
+  @override
+  String get insPeriodMonth => 'Letzte 30 Tage';
+
+  @override
+  String get insStatCommits => 'Commits';
+
+  @override
+  String get insStatContributors => 'Mitwirkende';
+
+  @override
+  String get insStatLines => 'Geänderte Zeilen';
+
+  @override
+  String get insStatFiles => 'Geänderte Dateien';
+
+  @override
+  String get insActivity => 'Commit-Aktivität';
+
+  @override
+  String get insPerWeek => 'pro Woche';
+
+  @override
+  String get insPerMonth => 'pro Monat';
+
+  @override
+  String insWeekOf(String date) {
+    return 'Woche ab $date';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Commits',
+      one: '$count Commit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => 'Mitwirkende';
+
+  @override
+  String get insFiles => 'Am häufigsten geänderte Dateien';
+
+  @override
+  String insShowAll(int count) {
+    return 'Alle anzeigen ($count)';
+  }
+
+  @override
+  String get insShowFewer => 'Weniger anzeigen';
+
+  @override
+  String get insOnlyAuthor => 'Nur die Arbeit dieser Person anzeigen';
+
+  @override
+  String get insShowEveryone => 'Alle anzeigen';
+
+  @override
+  String get insEmpty => 'Keine Commits in diesem Zeitraum.';
+
+  @override
+  String get insFootnote =>
+      'Merge-Commits werden nicht gezählt. Namen folgen der .mailmap des Repositorys.';
+
+  @override
+  String insTruncated(String count) {
+    return 'Nur die letzten $count Commits werden gezählt.';
+  }
 }

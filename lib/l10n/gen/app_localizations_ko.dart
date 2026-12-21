@@ -6801,4 +6801,89 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get aiMergeReplace => '교체';
+
+  @override
+  String get insTitle => '저장소 통계';
+
+  @override
+  String get insPaletteOpen => '저장소 통계…';
+
+  @override
+  String get insPeriodAll => '전체 기록';
+
+  @override
+  String get insPeriodYear => '최근 12개월';
+
+  @override
+  String get insPeriodQuarter => '최근 90일';
+
+  @override
+  String get insPeriodMonth => '최근 30일';
+
+  @override
+  String get insStatCommits => '커밋';
+
+  @override
+  String get insStatContributors => '기여자';
+
+  @override
+  String get insStatLines => '변경된 줄';
+
+  @override
+  String get insStatFiles => '변경된 파일';
+
+  @override
+  String get insActivity => '커밋 활동';
+
+  @override
+  String get insPerWeek => '주별';
+
+  @override
+  String get insPerMonth => '월별';
+
+  @override
+  String insWeekOf(String date) {
+    return '$date 주';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '커밋 $count개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => '기여자';
+
+  @override
+  String get insFiles => '가장 많이 변경된 파일';
+
+  @override
+  String insShowAll(int count) {
+    return '모두 보기 ($count)';
+  }
+
+  @override
+  String get insShowFewer => '간단히 보기';
+
+  @override
+  String get insOnlyAuthor => '이 사람의 작업만 보기';
+
+  @override
+  String get insShowEveryone => '모두 보기';
+
+  @override
+  String get insEmpty => '이 기간에는 커밋이 없습니다.';
+
+  @override
+  String get insFootnote => '병합 커밋은 세지 않습니다. 이름은 저장소의 .mailmap을 따릅니다.';
+
+  @override
+  String insTruncated(String count) {
+    return '최근 커밋 $count개만 셉니다.';
+  }
 }
