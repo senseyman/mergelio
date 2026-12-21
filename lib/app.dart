@@ -27,7 +27,7 @@ class MergelioApp extends ConsumerWidget {
     return MaterialApp(
       title: 'Mergelio',
       debugShowCheckedModeBanner: false,
-      // Empty code follows the system locale; otherwise force en / uk.
+      // Empty code follows the system locale; otherwise force the chosen one.
       locale: code.isEmpty ? null : Locale(code),
       localizationsDelegates: const [
         AppLocalizations.delegate,
