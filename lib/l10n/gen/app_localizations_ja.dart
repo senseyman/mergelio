@@ -6801,4 +6801,99 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aiMergeReplace => '置換';
+
+  @override
+  String get insTitle => 'リポジトリの統計';
+
+  @override
+  String get insPaletteOpen => 'リポジトリの統計…';
+
+  @override
+  String get insPeriodAll => '全履歴';
+
+  @override
+  String get insPeriodYear => '過去 12 か月';
+
+  @override
+  String get insPeriodQuarter => '過去 90 日';
+
+  @override
+  String get insPeriodMonth => '過去 30 日';
+
+  @override
+  String get insStatCommits => 'コミット';
+
+  @override
+  String get insStatContributors => 'コントリビューター';
+
+  @override
+  String get insStatLines => '変更行数';
+
+  @override
+  String get insStatFiles => '変更ファイル数';
+
+  @override
+  String get insActivity => 'コミットアクティビティ';
+
+  @override
+  String get insPerWeek => '週ごと';
+
+  @override
+  String get insPerMonth => '月ごと';
+
+  @override
+  String get insPerYear => '年ごと';
+
+  @override
+  String get insLoadFailed => '履歴を読み込めませんでした。';
+
+  @override
+  String get insRetry => '再試行';
+
+  @override
+  String insWeekOf(String date) {
+    return '$date からの週';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 件のコミット',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => 'コントリビューター';
+
+  @override
+  String get insFiles => '変更の多いファイル';
+
+  @override
+  String insShowAll(int count) {
+    return 'すべて表示（$count）';
+  }
+
+  @override
+  String get insShowFewer => '表示を減らす';
+
+  @override
+  String get insOnlyAuthor => 'この人の作業だけを表示';
+
+  @override
+  String get insShowEveryone => '全員を表示';
+
+  @override
+  String get insEmpty => 'この期間のコミットはありません。';
+
+  @override
+  String get insFootnote =>
+      'マージコミットは数えません。日付は各変更が書かれた日時（作成者の日付）です。名前はリポジトリの .mailmap に従います。';
+
+  @override
+  String insTruncated(String count) {
+    return '最新の $count 件のコミットだけを数えています。';
+  }
 }

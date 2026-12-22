@@ -6942,4 +6942,100 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get aiMergeReplace => 'बदलें';
+
+  @override
+  String get insTitle => 'रिपॉज़िटरी आँकड़े';
+
+  @override
+  String get insPaletteOpen => 'रिपॉज़िटरी आँकड़े…';
+
+  @override
+  String get insPeriodAll => 'पूरा इतिहास';
+
+  @override
+  String get insPeriodYear => 'पिछले 12 महीने';
+
+  @override
+  String get insPeriodQuarter => 'पिछले 90 दिन';
+
+  @override
+  String get insPeriodMonth => 'पिछले 30 दिन';
+
+  @override
+  String get insStatCommits => 'कमिट';
+
+  @override
+  String get insStatContributors => 'योगदानकर्ता';
+
+  @override
+  String get insStatLines => 'बदली गई पंक्तियाँ';
+
+  @override
+  String get insStatFiles => 'बदली गई फ़ाइलें';
+
+  @override
+  String get insActivity => 'कमिट गतिविधि';
+
+  @override
+  String get insPerWeek => 'प्रति सप्ताह';
+
+  @override
+  String get insPerMonth => 'प्रति माह';
+
+  @override
+  String get insPerYear => 'प्रति वर्ष';
+
+  @override
+  String get insLoadFailed => 'इतिहास पढ़ा नहीं जा सका।';
+
+  @override
+  String get insRetry => 'फिर से कोशिश करें';
+
+  @override
+  String insWeekOf(String date) {
+    return '$date से शुरू सप्ताह';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count कमिट',
+      one: '$count कमिट',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => 'योगदानकर्ता';
+
+  @override
+  String get insFiles => 'सबसे ज़्यादा बदली गई फ़ाइलें';
+
+  @override
+  String insShowAll(int count) {
+    return 'सभी दिखाएँ ($count)';
+  }
+
+  @override
+  String get insShowFewer => 'कम दिखाएँ';
+
+  @override
+  String get insOnlyAuthor => 'केवल इस व्यक्ति का काम दिखाएँ';
+
+  @override
+  String get insShowEveryone => 'सभी को दिखाएँ';
+
+  @override
+  String get insEmpty => 'इस अवधि में कोई कमिट नहीं।';
+
+  @override
+  String get insFootnote =>
+      'मर्ज कमिट नहीं गिने जाते। तारीखें बताती हैं कि हर बदलाव कब लिखा गया (लेखक की तारीख)। नाम रिपॉज़िटरी की .mailmap के अनुसार हैं।';
+
+  @override
+  String insTruncated(String count) {
+    return 'केवल नवीनतम $count कमिट गिने गए हैं।';
+  }
 }

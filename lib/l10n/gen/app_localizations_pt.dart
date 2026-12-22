@@ -6962,4 +6962,100 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get aiMergeReplace => 'Substituir';
+
+  @override
+  String get insTitle => 'Estatísticas do repositório';
+
+  @override
+  String get insPaletteOpen => 'Estatísticas do repositório…';
+
+  @override
+  String get insPeriodAll => 'Todo o histórico';
+
+  @override
+  String get insPeriodYear => 'Últimos 12 meses';
+
+  @override
+  String get insPeriodQuarter => 'Últimos 90 dias';
+
+  @override
+  String get insPeriodMonth => 'Últimos 30 dias';
+
+  @override
+  String get insStatCommits => 'Commits';
+
+  @override
+  String get insStatContributors => 'Colaboradores';
+
+  @override
+  String get insStatLines => 'Linhas alteradas';
+
+  @override
+  String get insStatFiles => 'Arquivos alterados';
+
+  @override
+  String get insActivity => 'Atividade de commits';
+
+  @override
+  String get insPerWeek => 'por semana';
+
+  @override
+  String get insPerMonth => 'por mês';
+
+  @override
+  String get insPerYear => 'por ano';
+
+  @override
+  String get insLoadFailed => 'Não foi possível ler o histórico.';
+
+  @override
+  String get insRetry => 'Tentar novamente';
+
+  @override
+  String insWeekOf(String date) {
+    return 'Semana de $date';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commits',
+      one: '$count commit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => 'Colaboradores';
+
+  @override
+  String get insFiles => 'Arquivos mais alterados';
+
+  @override
+  String insShowAll(int count) {
+    return 'Mostrar todos ($count)';
+  }
+
+  @override
+  String get insShowFewer => 'Mostrar menos';
+
+  @override
+  String get insOnlyAuthor => 'Mostrar só o trabalho desta pessoa';
+
+  @override
+  String get insShowEveryone => 'Mostrar todos';
+
+  @override
+  String get insEmpty => 'Nenhum commit neste período.';
+
+  @override
+  String get insFootnote =>
+      'Commits de merge não são contados. As datas são de quando cada mudança foi escrita (data do autor). Os nomes seguem o .mailmap do repositório.';
+
+  @override
+  String insTruncated(String count) {
+    return 'Só os $count commits mais recentes são contados.';
+  }
 }

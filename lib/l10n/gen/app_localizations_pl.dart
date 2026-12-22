@@ -7092,4 +7092,102 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get aiMergeReplace => 'Zastąp';
+
+  @override
+  String get insTitle => 'Statystyki repozytorium';
+
+  @override
+  String get insPaletteOpen => 'Statystyki repozytorium…';
+
+  @override
+  String get insPeriodAll => 'Cała historia';
+
+  @override
+  String get insPeriodYear => 'Ostatnie 12 miesięcy';
+
+  @override
+  String get insPeriodQuarter => 'Ostatnie 90 dni';
+
+  @override
+  String get insPeriodMonth => 'Ostatnie 30 dni';
+
+  @override
+  String get insStatCommits => 'Commity';
+
+  @override
+  String get insStatContributors => 'Autorzy';
+
+  @override
+  String get insStatLines => 'Zmienione wiersze';
+
+  @override
+  String get insStatFiles => 'Zmienione pliki';
+
+  @override
+  String get insActivity => 'Aktywność commitów';
+
+  @override
+  String get insPerWeek => 'na tydzień';
+
+  @override
+  String get insPerMonth => 'na miesiąc';
+
+  @override
+  String get insPerYear => 'na rok';
+
+  @override
+  String get insLoadFailed => 'Nie udało się odczytać historii.';
+
+  @override
+  String get insRetry => 'Spróbuj ponownie';
+
+  @override
+  String insWeekOf(String date) {
+    return 'Tydzień od $date';
+  }
+
+  @override
+  String insCommitCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count commita',
+      many: '$count commitów',
+      few: '$count commity',
+      one: '$count commit',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get insContributors => 'Autorzy';
+
+  @override
+  String get insFiles => 'Najczęściej zmieniane pliki';
+
+  @override
+  String insShowAll(int count) {
+    return 'Pokaż wszystkich ($count)';
+  }
+
+  @override
+  String get insShowFewer => 'Pokaż mniej';
+
+  @override
+  String get insOnlyAuthor => 'Pokaż tylko pracę tej osoby';
+
+  @override
+  String get insShowEveryone => 'Pokaż wszystkich';
+
+  @override
+  String get insEmpty => 'Brak commitów w tym okresie.';
+
+  @override
+  String get insFootnote =>
+      'Commity scalające nie są liczone. Daty oznaczają, kiedy zmiana została napisana (data autora). Nazwy pochodzą z pliku .mailmap repozytorium.';
+
+  @override
+  String insTruncated(String count) {
+    return 'Liczone jest tylko $count najnowszych commitów.';
+  }
 }

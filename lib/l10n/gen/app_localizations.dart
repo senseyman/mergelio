@@ -11085,6 +11085,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Replace'**
   String get aiMergeReplace;
+
+  /// No description provided for @insTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Repository insights'**
+  String get insTitle;
+
+  /// No description provided for @insPaletteOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Repository insights…'**
+  String get insPaletteOpen;
+
+  /// No description provided for @insPeriodAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get insPeriodAll;
+
+  /// No description provided for @insPeriodYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 12 months'**
+  String get insPeriodYear;
+
+  /// No description provided for @insPeriodQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 90 days'**
+  String get insPeriodQuarter;
+
+  /// No description provided for @insPeriodMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get insPeriodMonth;
+
+  /// No description provided for @insStatCommits.
+  ///
+  /// In en, this message translates to:
+  /// **'Commits'**
+  String get insStatCommits;
+
+  /// No description provided for @insStatContributors.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributors'**
+  String get insStatContributors;
+
+  /// No description provided for @insStatLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines changed'**
+  String get insStatLines;
+
+  /// No description provided for @insStatFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files changed'**
+  String get insStatFiles;
+
+  /// No description provided for @insActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit activity'**
+  String get insActivity;
+
+  /// No description provided for @insPerWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'per week'**
+  String get insPerWeek;
+
+  /// No description provided for @insPerMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'per month'**
+  String get insPerMonth;
+
+  /// No description provided for @insPerYear.
+  ///
+  /// In en, this message translates to:
+  /// **'per year'**
+  String get insPerYear;
+
+  /// No description provided for @insLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the history.'**
+  String get insLoadFailed;
+
+  /// No description provided for @insRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get insRetry;
+
+  /// No description provided for @insWeekOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Week of {date}'**
+  String insWeekOf(String date);
+
+  /// No description provided for @insCommitCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} commit} other{{count} commits}}'**
+  String insCommitCount(int count);
+
+  /// No description provided for @insContributors.
+  ///
+  /// In en, this message translates to:
+  /// **'Contributors'**
+  String get insContributors;
+
+  /// No description provided for @insFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Most changed files'**
+  String get insFiles;
+
+  /// No description provided for @insShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all ({count})'**
+  String insShowAll(int count);
+
+  /// No description provided for @insShowFewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get insShowFewer;
+
+  /// No description provided for @insOnlyAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Show only this person\'s work'**
+  String get insOnlyAuthor;
+
+  /// No description provided for @insShowEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Show everyone'**
+  String get insShowEveryone;
+
+  /// No description provided for @insEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No commits in this period.'**
+  String get insEmpty;
+
+  /// No description provided for @insFootnote.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge commits are not counted. Dates are when each change was written (author date). Names follow the repository\'s .mailmap.'**
+  String get insFootnote;
+
+  /// No description provided for @insTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the latest {count} commits are counted.'**
+  String insTruncated(String count);
 }
 
 class _AppLocalizationsDelegate
