@@ -1,7 +1,7 @@
 name: mergelio
 description: "Mergelio — free, cross-platform visual Git client."
 publish_to: 'none'
-version: 1.18.0+41
+version: 1.18.1+42
 
 environment:
   sdk: '>=3.13.4 <3.14.0'
@@ -63,7 +63,32 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
-    - release_notes/
+    - release_notes/1.5.0/
+    - release_notes/1.5.1/
+    - release_notes/1.5.2/
+    - release_notes/1.5.3/
+    - release_notes/1.5.4/
+    - release_notes/1.5.5/
+    - release_notes/1.6.0/
+    - release_notes/1.7.0/
+    - release_notes/1.8.0/
+    - release_notes/1.9.0/
+    - release_notes/1.9.1/
+    - release_notes/1.10.0/
+    - release_notes/1.11.0/
+    - release_notes/1.12.0/
+    - release_notes/1.12.1/
+    - release_notes/1.13.0/
+    - release_notes/1.13.1/
+    - release_notes/1.13.2/
+    - release_notes/1.13.3/
+    - release_notes/1.14.0/
+    - release_notes/1.15.0/
+    - release_notes/1.16.0/
+    - release_notes/1.16.1/
+    - release_notes/1.17.0/
+    - release_notes/1.18.0/
+    - release_notes/1.18.1/
 
 # Per-OS app icons generated from the 1024px brand master (§4.8). Regenerate
 # with: dart run flutter_launcher_icons

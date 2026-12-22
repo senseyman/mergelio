@@ -67,14 +67,14 @@ void main() {
     final newer = t.getTopLeft(find.text('Mergelio 1.10.0'));
     final older = t.getTopLeft(find.text('Mergelio 1.9.0'));
     expect(newer.dy, lessThan(older.dy));
-    expect(find.text('body of release_notes/1.10.0.en.md'), findsOneWidget);
-    expect(find.text('body of release_notes/1.9.0.en.md'), findsOneWidget);
+    expect(find.text('body of release_notes/1.10.0/en.md'), findsOneWidget);
+    expect(find.text('body of release_notes/1.9.0/en.md'), findsOneWidget);
   });
 
   testWidgets('Ukrainian uses uk files and falls back to en', (t) async {
     await pump(t, versions: [v110, v19], locale: const Locale('uk'));
-    expect(find.text('body of release_notes/1.9.0.uk.md'), findsOneWidget);
-    expect(find.text('body of release_notes/1.10.0.en.md'), findsOneWidget);
+    expect(find.text('body of release_notes/1.9.0/uk.md'), findsOneWidget);
+    expect(find.text('body of release_notes/1.10.0/en.md'), findsOneWidget);
   });
 
   testWidgets('a version without notes shows the empty state', (t) async {
@@ -87,8 +87,8 @@ void main() {
       t,
       versions: [v110, v19],
       texts: {
-        'release_notes/1.10.0.en.md': '[site](https://example.com/x)',
-        'release_notes/1.9.0.en.md': '[file](file:///etc/passwd)',
+        'release_notes/1.10.0/en.md': '[site](https://example.com/x)',
+        'release_notes/1.9.0/en.md': '[file](file:///etc/passwd)',
       },
     );
     await t.tap(find.text('site', findRichText: true));

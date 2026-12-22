@@ -896,12 +896,19 @@ regenerates on save.
 
 ### Writing release notes
 
-Release notes ship inside the app. Add `release_notes/<version>.en.md` (and
-optionally `<version>.uk.md`) for each release, where `<version>` is the
-`pubspec.yaml` version without the `+build` part, e.g. `1.9.0.en.md`. Write
-Markdown without a version heading — the app adds one. A version with no English
-file shows no notes; a missing Ukrainian file falls back to English.
-`test/release_notes_bundle_test.dart` fails on a misnamed file.
+Release notes ship inside the app. Each release gets its own directory,
+`release_notes/<version>/`, holding one file per language: `en.md`, plus
+optionally any other shipped language code (`uk.md`, `de.md`, …). `<version>` is
+the `pubspec.yaml` version without the `+build` part, e.g.
+`release_notes/1.9.0/en.md`. Write Markdown without a version heading — the app
+adds one. A version with no English file shows no notes; a missing translation
+falls back to English.
+
+Flutter bundles only the files directly inside a listed directory, so add the
+new directory to `flutter: assets:` in `pubspec.yaml` too
+(`- release_notes/1.9.0/`). `test/release_notes_bundle_test.dart` fails on a
+misnamed file, a file outside a version directory, or a directory missing from
+`pubspec.yaml`.
 
 ## Make targets
 

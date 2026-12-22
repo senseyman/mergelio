@@ -8,9 +8,9 @@ void main() {
   group('parseNotesAssets', () {
     test('collects versions and their languages', () {
       final got = parseNotesAssets([
-        'release_notes/1.9.0.en.md',
-        'release_notes/1.9.0.uk.md',
-        'release_notes/1.10.0.en.md',
+        'release_notes/1.9.0/en.md',
+        'release_notes/1.9.0/uk.md',
+        'release_notes/1.10.0/en.md',
       ]);
       expect(got, {
         v('1.9.0'): {'en', 'uk'},
@@ -27,14 +27,14 @@ void main() {
           'release_notes/1.9.0.en.txt',
           'release_notes/1.9.0-beta.en.md',
           'release_notes/1.9.0+25.en.md',
-          'other/release_notes/1.9.0.en.md',
+          'other/release_notes/1.9.0/en.md',
         ]),
         isEmpty,
       );
     });
 
     test('drops a version with no English file', () {
-      expect(parseNotesAssets(['release_notes/1.9.0.uk.md']), isEmpty);
+      expect(parseNotesAssets(['release_notes/1.9.0/uk.md']), isEmpty);
     });
   });
 
@@ -76,17 +76,17 @@ void main() {
     test('uses the requested language when present', () {
       expect(
         notesAssetFor(v('1.9.0'), 'uk', {'en', 'uk'}),
-        'release_notes/1.9.0.uk.md',
+        'release_notes/1.9.0/uk.md',
       );
     });
     test('falls back to English', () {
       expect(
         notesAssetFor(v('1.9.0'), 'uk', {'en'}),
-        'release_notes/1.9.0.en.md',
+        'release_notes/1.9.0/en.md',
       );
       expect(
         notesAssetFor(v('1.9.0'), 'de', {'en', 'uk'}),
-        'release_notes/1.9.0.en.md',
+        'release_notes/1.9.0/en.md',
       );
     });
   });
