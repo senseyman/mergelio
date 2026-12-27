@@ -7,6 +7,7 @@ import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/git_providers.dart';
 import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/graph_selection.dart';
 import 'package:mergelio/state/lfs.dart';
 import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/state/settings.dart';
@@ -45,26 +46,26 @@ class _FakeGit implements GitService {
   Future<bool> isRepository(String path) async => true;
 }
 
-Widget _app(_FakeGit git) => ProviderScope(
-  overrides: [
-    lfsLocksProvider.overrideWith((ref, repo) async => LfsLockState.none),
-    gitServiceProvider.overrideWithValue(git),
-    settingsProvider.overrideWith(
-      (ref) => SettingsController(
-        InMemorySettingsRepository(),
-        const AppSettings(confirmDestructive: false),
+Widget _app(_FakeGit git, {RepoData data = const RepoData(tags: ['v1'])}) =>
+    ProviderScope(
+      overrides: [
+        lfsLocksProvider.overrideWith((ref, repo) async => LfsLockState.none),
+        gitServiceProvider.overrideWithValue(git),
+        settingsProvider.overrideWith(
+          (ref) => SettingsController(
+            InMemorySettingsRepository(),
+            const AppSettings(confirmDestructive: false),
+          ),
+        ),
+        repoDataProvider('/r').overrideWith((ref) async => data),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: ThemeData(extensions: [AppTokens.dark()]),
+        home: Scaffold(body: RepoSidebar(onCollapse: () {})),
       ),
-    ),
-    repoDataProvider('/r')
-        .overrideWith((ref) async => const RepoData(tags: ['v1'])),
-  ],
-  child: MaterialApp(
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    supportedLocales: AppLocalizations.supportedLocales,
-    theme: ThemeData(extensions: [AppTokens.dark()]),
-    home: Scaffold(body: RepoSidebar(onCollapse: () {})),
-  ),
-);
+    );
 
 Future<void> _openMenu(WidgetTester tester, _FakeGit git) async {
   await tester.pumpWidget(_app(git));
@@ -84,7 +85,75 @@ Future<void> _answer(WidgetTester tester, String text) async {
 bool _ran(_FakeGit git, List<String> argv) =>
     git.calls.any((c) => c.join('\u0000') == argv.join('\u0000'));
 
+/// Whether some box behind [label] is painted with the selection fill.
+bool _filled(WidgetTester tester, String label) => tester
+    .widgetList<Container>(
+      find.ancestor(of: find.text(label), matching: find.byType(Container)),
+    )
+    .any((c) => c.color == AppTokens.dark().active);
+
+const _tipped = RepoData(
+  tags: ['v1', 'v2'],
+  tagTips: {'v1': 'aaa111', 'v2': 'bbb222'},
+);
+
+Future<ProviderContainer> _show(WidgetTester tester, _FakeGit git) async {
+  await tester.pumpWidget(_app(git, data: _tipped));
+  final c = ProviderScope.containerOf(tester.element(find.byType(RepoSidebar)));
+  c.read(workspaceProvider.notifier).openRepo('/r');
+  await tester.pumpAndSettle();
+  return c;
+}
+
 void main() {
+  testWidgets('Clicking a tag selects its commit in the graph', (tester) async {
+    final c = await _show(tester, _FakeGit());
+
+    await tester.tap(find.text('v2'));
+    await tester.pumpAndSettle();
+
+    expect(c.read(selectedCommitProvider), 'bbb222');
+  });
+
+  testWidgets('The tag on the selected commit is highlighted, others are not', (
+    tester,
+  ) async {
+    final c = await _show(tester, _FakeGit());
+    expect(_filled(tester, 'v1'), isFalse);
+    expect(_filled(tester, 'v2'), isFalse);
+
+    c.read(selectedCommitProvider.notifier).state = 'aaa111';
+    await tester.pumpAndSettle();
+
+    expect(_filled(tester, 'v1'), isTrue);
+    expect(_filled(tester, 'v2'), isFalse);
+  });
+
+  testWidgets('A tag on no commit selects nothing when clicked', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        _FakeGit(),
+        data: const RepoData(tags: ['blob'], tagTips: {'blob': ''}),
+      ),
+    );
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(RepoSidebar)),
+    );
+    c.read(workspaceProvider.notifier).openRepo('/r');
+    await tester.pumpAndSettle();
+    c.read(selectedCommitProvider.notifier).state = '';
+    await tester.pumpAndSettle();
+
+    // An empty tip must not match an empty selection.
+    expect(_filled(tester, 'blob'), isFalse);
+    c.read(selectedCommitProvider.notifier).state = null;
+    await tester.tap(find.text('blob'));
+    await tester.pumpAndSettle();
+    expect(c.read(selectedCommitProvider), isNull);
+  });
+
   testWidgets('Checkout detaches at the tag by its full ref', (tester) async {
     final git = _FakeGit();
     await _openMenu(tester, git);

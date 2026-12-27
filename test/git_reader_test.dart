@@ -158,6 +158,34 @@ void main() {
     expect(await reader().tags(), contains('v1.0'));
   });
 
+  test('reads tag tips peeled to the tagged commit', () async {
+    final head = (await svc.run([
+      'rev-parse',
+      'HEAD',
+    ], repoPath: dir.path)).stdout.trim();
+    final first = (await svc.run([
+      'rev-list',
+      '--max-parents=0',
+      'HEAD',
+    ], repoPath: dir.path)).stdout.trim();
+    await g(['tag', '--no-sign', '-a', '-m', 'Old', 'v0.1', first]);
+    final blob = (await svc.run([
+      'rev-parse',
+      'HEAD:a.txt',
+    ], repoPath: dir.path)).stdout.trim();
+    await g(['tag', 'blobtag', blob]);
+
+    final refs = await reader().tagRefs();
+    final tips = {for (final r in refs) r.name: r.tip};
+
+    expect(tips['v1.0'], head);
+    // Annotated: the tag object's target, not the tag object itself.
+    expect(tips['v0.1'], first);
+    // Points at no commit, so nothing in the graph to select.
+    expect(tips['blobtag'], '');
+    expect(refs.map((r) => r.name), containsAll(['v1.0', 'v0.1', 'blobtag']));
+  });
+
   test('lists files changed by a commit', () async {
     final commits = await reader().commits();
     final root = commits.firstWhere((c) => c.parents.isEmpty);

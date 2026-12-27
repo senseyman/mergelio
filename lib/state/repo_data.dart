@@ -24,6 +24,9 @@ abstract class RepoData with _$RepoData {
     @Default([]) List<String> remotes,
     @Default([]) List<RemoteBranch> remoteBranches,
     @Default([]) List<String> tags,
+    // The commit each tag marks, by tag name. Empty for a tag that marks no
+    // commit.
+    @Default({}) Map<String, String> tagTips,
     @Default([]) List<Stash> stashes,
     @Default([]) List<WorkingFile> working,
     @Default([]) List<Submodule> submodules,
@@ -124,7 +127,7 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
     final results = await Future.wait([
       reader.branches(),
       reader.remotes(),
-      reader.tags(),
+      reader.tagRefs(),
       reader.stashes(),
       reader.status(),
       reader.remoteBranches(),
@@ -169,11 +172,13 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
       'history ${ms(refsDone, walkDone)}ms${walked ? '' : ' (cached)'}',
       scope: path,
     );
+    final tagRefs = results[2] as List<({String name, String tip})>;
     return RepoData(
       commits: commits,
       branches: assignBranchColors(results[0] as List<Branch>, commits),
       remotes: results[1] as List<String>,
-      tags: results[2] as List<String>,
+      tags: [for (final t in tagRefs) t.name],
+      tagTips: {for (final t in tagRefs) t.name: t.tip},
       stashes: stashes,
       working: results[4] as List<WorkingFile>,
       remoteBranches: results[5] as List<RemoteBranch>,

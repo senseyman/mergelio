@@ -45,6 +45,7 @@ void main() {
     await reader.branches();
     await reader.remotes();
     await reader.tags();
+    await reader.tagRefs();
     await reader.stashes();
 
     expect(git.calls, isNotEmpty);
