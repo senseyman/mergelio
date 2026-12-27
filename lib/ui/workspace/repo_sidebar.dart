@@ -382,6 +382,12 @@ class _Sections extends ConsumerWidget {
                     ? null
                     : () => ref.read(selectedCommitProvider.notifier).state =
                           data.tagTips[tag],
+                // Double-click checks the tag out, as the menu's first item.
+                // A tag on a tree or a blob has nothing to check out.
+                onDoubleTap:
+                    actions == null || (data.tagTips[tag] ?? '').isEmpty
+                    ? null
+                    : () => actions.checkoutTag(tag),
                 onMenu: actions == null
                     ? null
                     : (at) => _tagMenu(
@@ -1598,6 +1604,7 @@ class _LeafRow extends StatelessWidget {
   final void Function(Offset at)? onMenu;
   final List<Widget> trailing;
   final VoidCallback? onTap;
+  final VoidCallback? onDoubleTap;
   final bool selected;
   const _LeafRow({
     required this.icon,
@@ -1605,6 +1612,7 @@ class _LeafRow extends StatelessWidget {
     this.onMenu,
     this.trailing = const [],
     this.onTap,
+    this.onDoubleTap,
     this.selected = false,
   });
 
@@ -1615,6 +1623,7 @@ class _LeafRow extends StatelessWidget {
       onSecondaryTapUp: onMenu == null
           ? null
           : (d) => onMenu!(d.globalPosition),
+      onDoubleTap: onDoubleTap,
       child: InkWell(
         hoverColor: t.hover,
         onTap: onTap ?? () {},

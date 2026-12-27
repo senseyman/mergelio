@@ -110,9 +110,59 @@ void main() {
     final c = await _show(tester, _FakeGit());
 
     await tester.tap(find.text('v2'));
+    // A single click lands once the double-click window has passed.
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
 
     expect(c.read(selectedCommitProvider), 'bbb222');
+  });
+
+  testWidgets('Double-clicking a tag checks it out detached', (tester) async {
+    final git = _FakeGit();
+    await _show(tester, git);
+
+    await tester.tap(find.text('v2'));
+    await tester.pump(kDoubleTapMinTime);
+    await tester.tap(find.text('v2'));
+    await tester.pumpAndSettle();
+
+    expect(_ran(git, ['checkout', '--detach', 'refs/tags/v2']), isTrue);
+  });
+
+  testWidgets('Double-clicking a tag on no commit checks nothing out', (
+    tester,
+  ) async {
+    final git = _FakeGit();
+    await tester.pumpWidget(
+      _app(
+        git,
+        data: const RepoData(tags: ['blob'], tagTips: {'blob': ''}),
+      ),
+    );
+    final c = ProviderScope.containerOf(
+      tester.element(find.byType(RepoSidebar)),
+    );
+    c.read(workspaceProvider.notifier).openRepo('/r');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('blob'));
+    await tester.pump(kDoubleTapMinTime);
+    await tester.tap(find.text('blob'));
+    await tester.pumpAndSettle();
+
+    expect(git.calls.where((c) => c.first == 'checkout'), isEmpty);
+  });
+
+  testWidgets('A single click on a tag checks nothing out', (tester) async {
+    final git = _FakeGit();
+    await _show(tester, git);
+
+    await tester.tap(find.text('v2'));
+    // A single click lands once the double-click window has passed.
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+
+    expect(git.calls.where((c) => c.first == 'checkout'), isEmpty);
   });
 
   testWidgets('The tag on the selected commit is highlighted, others are not', (
@@ -150,6 +200,8 @@ void main() {
     expect(_filled(tester, 'blob'), isFalse);
     c.read(selectedCommitProvider.notifier).state = null;
     await tester.tap(find.text('blob'));
+    // A single click lands once the double-click window has passed.
+    await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     expect(c.read(selectedCommitProvider), isNull);
   });
