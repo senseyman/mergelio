@@ -145,6 +145,9 @@ change never needs a second window.*
   set) or a key you name. Commit details show each annotated tag's tagger, date
   and message beside its signature, and undoing a tag delete brings back the
   original tag, message and signature intact.
+- **Tags in the sidebar**: click a tag to select its commit in the graph (the
+  tag stays highlighted while that commit is selected), double-click to check it
+  out as a detached HEAD.
 - **Tag menu**: right-click a tag in the sidebar to check it out as a detached
   HEAD (even when a branch has the same name), create a branch at it without
   switching, or rename it. A rename either fully happens or changes nothing, and

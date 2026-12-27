@@ -185,6 +185,13 @@ class _Sections extends ConsumerWidget {
     final query = path == null ? '' : ref.watch(branchFilterProvider(path));
     final filtering = query.trim().isNotEmpty;
     final shownBranches = filterBranches(data.branches, query);
+    // Narrowed to tagged commits so picking any other commit in the graph
+    // does not rebuild the whole sidebar.
+    final selectedSha = ref.watch(
+      selectedCommitProvider.select(
+        (s) => s != null && data.tagTips.containsValue(s) ? s : null,
+      ),
+    );
 
     return ListView(
       padding: const EdgeInsets.only(bottom: 12),
@@ -368,6 +375,19 @@ class _Sections extends ConsumerWidget {
               _LeafRow(
                 icon: Icons.local_offer_outlined,
                 label: tag,
+                // Same as a branch: a click flies the graph to the tagged
+                // commit, and the row stays lit while that commit is selected.
+                selected: _tagSelected(data.tagTips[tag], selectedSha),
+                onTap: (data.tagTips[tag] ?? '').isEmpty
+                    ? null
+                    : () => ref.read(selectedCommitProvider.notifier).state =
+                          data.tagTips[tag],
+                // Double-click checks the tag out, as the menu's first item.
+                // A tag on a tree or a blob has nothing to check out.
+                onDoubleTap:
+                    actions == null || (data.tagTips[tag] ?? '').isEmpty
+                    ? null
+                    : () => actions.checkoutTag(tag),
                 onMenu: actions == null
                     ? null
                     : (at) => _tagMenu(
@@ -468,6 +488,11 @@ class _Sections extends ConsumerWidget {
 }
 
 double _indent(int depth) => 30 + depth * 14;
+
+/// Whether the tag row marking [tip] is lit for the graph's [selected]
+/// commit. A tag that marks no commit never is.
+bool _tagSelected(String? tip, String? selected) =>
+    tip != null && tip.isNotEmpty && tip == selected;
 
 class _FolderRow extends StatelessWidget {
   final String label;
@@ -1579,12 +1604,16 @@ class _LeafRow extends StatelessWidget {
   final void Function(Offset at)? onMenu;
   final List<Widget> trailing;
   final VoidCallback? onTap;
+  final VoidCallback? onDoubleTap;
+  final bool selected;
   const _LeafRow({
     required this.icon,
     required this.label,
     this.onMenu,
     this.trailing = const [],
     this.onTap,
+    this.onDoubleTap,
+    this.selected = false,
   });
 
   @override
@@ -1594,10 +1623,12 @@ class _LeafRow extends StatelessWidget {
       onSecondaryTapUp: onMenu == null
           ? null
           : (d) => onMenu!(d.globalPosition),
+      onDoubleTap: onDoubleTap,
       child: InkWell(
         hoverColor: t.hover,
         onTap: onTap ?? () {},
-        child: Padding(
+        child: Container(
+          color: selected ? t.active : null,
           padding: EdgeInsets.fromLTRB(_indent(0), 5, 10, 5),
           child: Row(
             children: [

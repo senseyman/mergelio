@@ -66,6 +66,10 @@ void main() {
     expect(data.commits.any((c) => c.lane > 0), isTrue);
     expect(data.branches.map((b) => b.name), containsAll(['main', 'feature']));
     expect(data.tags, contains('v1.0'));
+    final tagged = data.commits.firstWhere(
+      (c) => c.refs.any((r) => r.kind == RefKind.tag && r.name == 'v1.0'),
+    );
+    expect(data.tagTips['v1.0'], tagged.sha);
 
     // Branch colour is wired to the tip commit's lane (assignBranchColors ran):
     // main's tip carries a local 'main' ref, and its ci must match the branch.

@@ -517,6 +517,34 @@ class GitReader {
         .toList();
   }
 
+  /// Tags newest first, each with the commit it marks. An annotated tag is
+  /// peeled to its target; a tag that marks no commit (a tree or a blob, or a
+  /// tag of a tag) gets an empty tip, since there is nothing in the graph to
+  /// point at.
+  Future<List<({String name, String tip})>> tagRefs() async {
+    final r = await _run([
+      'for-each-ref',
+      '--sort=-creatordate',
+      '--format=%(refname:strip=2)\t%(objecttype)\t%(objectname)'
+          '\t%(*objecttype)\t%(*objectname)',
+      'refs/tags',
+    ]);
+    if (!r.ok) throw GitException('git for-each-ref refs/tags failed', r);
+    final out = <({String name, String tip})>[];
+    for (final line in const LineSplitter().convert(r.stdout)) {
+      // Ref names cannot hold control characters, so a tab is a safe split.
+      final f = line.split('\t');
+      if (f.length < 5 || f[0].isEmpty) continue;
+      final tip = f[1] == 'commit'
+          ? f[2]
+          : f[3] == 'commit'
+          ? f[4]
+          : '';
+      out.add((name: f[0], tip: tip));
+    }
+    return out;
+  }
+
   Future<List<Stash>> stashes() async {
     final r = await _run(['stash', 'list', '--format=%gd\t%H\t%gs']);
     if (!r.ok) throw GitException('git stash list failed', r);
