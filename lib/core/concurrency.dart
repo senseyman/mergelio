@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// Caps how many asynchronous tasks run at once, admitting waiters in arrival
 /// order.
 ///
@@ -143,11 +145,13 @@ Future<R> offThreadIf<R>(bool large, R Function() work) {
 
 /// How many times [offThreadIf] has sent work to another isolate, for tests to
 /// tell the two paths apart.
+@visibleForTesting
 int offThreadRuns = 0;
 
 /// `git log` output above this many characters is parsed, and its lanes laid
 /// out, off the UI isolate: roughly 500 commits of the graph's format.
 const offThreadLogChars = 128 * 1024;
 
-/// A unified diff above this many characters is parsed off the UI isolate.
+/// A diff, line history or blame above this many characters is parsed off
+/// the UI isolate.
 const offThreadDiffChars = 256 * 1024;

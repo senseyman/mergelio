@@ -112,5 +112,5 @@ final blameProvider = FutureProvider.family
             moves: options.moves,
             ignoreRevsFile: revsFile,
           );
-      return parseBlame(raw);
+      return parseBlameOffThread(raw);
     });

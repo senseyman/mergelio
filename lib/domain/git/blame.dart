@@ -1,3 +1,5 @@
+import '../../core/concurrency.dart';
+
 /// How far blame looks for where a line really came from. git only counts a
 /// line as moved once it carries enough letters and digits, so short lines
 /// stay with the commit that moved them.
@@ -47,6 +49,12 @@ class BlameLine {
 }
 
 final _header = RegExp(r'^([0-9a-f]{7,64}) ');
+
+/// [parseBlame], on a background isolate when [raw] is large: porcelain
+/// repeats every header for every line, so a few thousand lines of source run
+/// to megabytes.
+Future<List<BlameLine>> parseBlameOffThread(String raw) =>
+    offThreadIf(raw.length > offThreadDiffChars, () => parseBlame(raw));
 
 /// Parses `git blame --line-porcelain` output. Each line's block starts with a
 /// sha header, carries an `author` field, and ends with a tab-prefixed content

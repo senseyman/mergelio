@@ -2,6 +2,7 @@ import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/core/concurrency.dart';
+import 'package:mergelio/domain/git/blame.dart';
 import 'package:mergelio/domain/git/diff.dart';
 import 'package:mergelio/domain/git/git_reader.dart';
 import 'package:mergelio/domain/git/git_service.dart';
@@ -214,6 +215,38 @@ void main() {
       expect(offThreadRuns, before + 1);
       expect(entries, hasLength(400));
       expect(entries.first.commit.message, 'Subject 0');
+    });
+  });
+
+  group('blame', () {
+    String porcelain(int lines) => [
+      for (var i = 0; i < lines; i++) ...[
+        '${'b' * 40} ${i + 1} ${i + 1} 1',
+        'author Author $i',
+        'author-mail <a@e>',
+        'summary s',
+        'filename f.txt',
+        '\tline $i ${'z' * 80}',
+      ],
+    ].join('\n');
+
+    test('a large one is parsed off the UI isolate', () async {
+      final raw = porcelain(2000);
+      expect(raw.length, greaterThan(offThreadDiffChars));
+      final before = offThreadRuns;
+
+      final lines = await parseBlameOffThread(raw);
+
+      expect(offThreadRuns, before + 1);
+      expect(lines, hasLength(2000));
+      expect(lines.last.author, 'Author 1999');
+    });
+
+    test('a small one stays on this isolate', () async {
+      final before = offThreadRuns;
+      final lines = await parseBlameOffThread(porcelain(3));
+      expect(offThreadRuns, before);
+      expect(lines, hasLength(3));
     });
   });
 }

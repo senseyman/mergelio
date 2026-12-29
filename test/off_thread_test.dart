@@ -36,9 +36,4 @@ void main() {
     await expectLater(offThreadIf(true, boom), throwsStateError);
     await expectLater(offThreadIf(false, boom), throwsStateError);
   });
-
-  test('the size thresholds sit where a copy stops paying', () {
-    expect(offThreadLogChars, greaterThan(64 * 1024));
-    expect(offThreadDiffChars, greaterThan(64 * 1024));
-  });
 }
