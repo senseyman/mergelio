@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -54,9 +56,13 @@ Widget _harness({
   bool tree = false,
   // The description below the subject, which the graph walk leaves out.
   String body = '',
+  // Overrides [body]: the description as a read still running.
+  Future<String?>? bodyRead,
 }) => ProviderScope(
   overrides: [
-    commitBodyProvider.overrideWith((ref, key) async => body),
+    commitBodyProvider.overrideWith(
+      (ref, key) => bodyRead ?? Future.value(body),
+    ),
     if (git != null) gitServiceProvider.overrideWithValue(git),
     noteIndexProvider.overrideWith((ref, repo) async => noteIndex),
     commitNoteProvider.overrideWith((ref, key) async {
@@ -498,6 +504,21 @@ void main() {
 
     expect(find.byTooltip('Copy description'), findsNothing);
     expect(find.text('Co-authored'), findsNothing);
+  });
+
+  testWidgets('a commit read with its description shows it at once', (
+    tester,
+  ) async {
+    // Picked from the reflog or a review: read on its own, body included.
+    await tester.pumpWidget(
+      _harness(
+        commit: _commit.copyWith(body: 'Already here.'),
+        bodyRead: Completer<String?>().future,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Already here.'), findsOneWidget);
   });
 
   testWidgets('marks a commit co-authored from its description', (

@@ -62,6 +62,7 @@ RepoData _data({List<WorkingFile> working = const []}) => RepoData(
 Widget _harness(RepoData data, {List<SquashLink> squashLinks = const []}) =>
     ProviderScope(
       overrides: [
+        commitBodyProvider.overrideWith((ref, key) async => ''),
         settingsProvider.overrideWith(
           (ref) => SettingsController(
             InMemorySettingsRepository(),
@@ -142,6 +143,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            commitBodyProvider.overrideWith((ref, key) async => ''),
             workspaceProvider.overrideWith(
               (ref) => WorkspaceController()..openRepo('/r'),
             ),
@@ -359,6 +361,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          commitBodyProvider.overrideWith((ref, key) async => ''),
           workspaceProvider.overrideWith(
             (ref) => WorkspaceController()..openRepo('/r'),
           ),
