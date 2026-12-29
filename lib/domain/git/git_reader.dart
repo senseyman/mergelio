@@ -273,13 +273,25 @@ class GitReader {
   /// ref can lie past the frontier when its history joins nothing shown, such
   /// as an unrelated branch or an old stash.
   ///
-  /// Null when a ref has moved since the shown commits were walked — a commit
+  /// [stashShas] are the stash entries and [hidden] the stash snapshots the
+  /// shown page was walked with ([stashWalk]); a caller that knows the stashes
+  /// have not changed passes them back rather than have them read again.
+  ///
+  /// The page can come out in another order than one walk over the whole
+  /// history would give: git breaks ties between unrelated commits by where a
+  /// walk started. It holds each remaining commit once, above its parents.
+  ///
+  /// Null when the shown page can no longer be continued, and the caller walks
+  /// again from the top. Either a ref has moved since it was walked — a commit
   /// made or fetched in between sits on shown history, so continuing would
-  /// list that history twice. The caller walks again from the top instead.
+  /// list that history twice — or history was rewritten under it and a commit
+  /// it names is gone.
   Future<({List<Commit> commits, bool truncated, Set<String> hidden})?>
   commitPageAfter({
     required Set<String> frontier,
     required Set<String> loaded,
+    required List<String> stashShas,
+    required Set<String> hidden,
     int? maxCount,
     GraphRefFilter filter = GraphRefFilter.none,
   }) async {
@@ -288,10 +300,6 @@ class GitReader {
           ? const <String>{}
           : await _existingRefs(filter.solo),
     );
-    final (:stashShas, :auxShas) = start.stashes
-        ? await stashWalk()
-        : (stashShas: const <String>[], auxShas: const <String>{});
-
     // The commits the start refs name, tags peeled: a tag object's own sha is
     // never among the shown commits, and walking it again would revisit them.
     final tips = await _run([
@@ -299,16 +307,16 @@ class GitReader {
       '--no-walk=unsorted',
       if (start.stashes) ...notesWalkExcludes,
       ...start.args,
-      ...stashShas,
+      if (start.stashes) ...stashShas,
     ], timeout: _historyTimeout);
-    if (!tips.ok) throw GitException('git rev-list failed', tips);
+    if (!tips.ok) return null;
     final roots = <String>{
       ...frontier,
       for (final t in const LineSplitter().convert(tips.stdout))
         if (t.isNotEmpty && !loaded.contains(t)) t,
     };
     if (roots.isEmpty) {
-      return (commits: const <Commit>[], truncated: false, hidden: auxShas);
+      return (commits: const <Commit>[], truncated: false, hidden: hidden);
     }
 
     final r = await _run(
@@ -325,8 +333,8 @@ class GitReader {
       timeout: _historyTimeout,
       stdin: '${roots.join('\n')}\n',
     );
-    if (!r.ok) throw GitException('git log failed', r);
-    final page = _parsePage(r.stdout, auxShas, maxCount);
+    if (!r.ok) return null;
+    final page = _parsePage(r.stdout, hidden, maxCount);
     // Nothing still to show can descend from a shown commit, so one that
     // names a shown parent means the refs are not the ones the shown page
     // was walked from. No root is shown, so a walk that reaches shown history

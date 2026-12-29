@@ -313,8 +313,9 @@ class _GraphListState extends ConsumerState<GraphList> {
   /// Extends the loaded history by one page. Called from the trailing row's
   /// builder, so the provider write is deferred past the frame being built.
   ///
-  /// Each page adds a fixed amount: a raised limit continues the walk from the
-  /// last page rather than starting over, so every page costs about the same.
+  /// Each page adds a fixed amount: a raised limit continues the walk and the
+  /// lane layout from the last page rather than starting over, so a deep page
+  /// walks no more history than the first one did.
   void _requestMoreCommits(String repo) {
     final limit = ref.read(commitLimitProvider(repo));
     if (_moreRequested == (repo, limit)) return;

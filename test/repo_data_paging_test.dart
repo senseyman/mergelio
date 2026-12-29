@@ -18,6 +18,12 @@ class _CountingGit implements GitService {
   // stand-in for a commit or fetch landing mid-load.
   Future<void> Function()? beforeContinuation;
 
+  // `git stash list` runs, whether for the stash panel or the walk.
+  var stashReads = 0;
+
+  // Fails the next continuation's walk the way a vanished commit would.
+  var failNextContinuation = false;
+
   _CountingGit(this._inner);
 
   @override
@@ -36,6 +42,13 @@ class _CountingGit implements GitService {
     }
     if (args.first == 'log' && args.contains('--all')) logWalks++;
     if (args.contains('--no-walk=unsorted')) pageWalks++;
+    if (args.first == 'stash' && args.contains('list')) stashReads++;
+    if (failNextContinuation &&
+        args.first == 'log' &&
+        args.contains('--stdin')) {
+      failNextContinuation = false;
+      return const GitResult(128, '', 'fatal: bad object deadbeef');
+    }
     return _inner.run(
       args,
       repoPath: repoPath,
@@ -306,6 +319,72 @@ void main() {
       expect(shas.toSet(), hasLength(shas.length), reason: 'duplicate rows');
       expect(data.commits, hasLength(4));
       expect(data.commits.first.message, 'f');
+    });
+
+    test(
+      'a continuation reuses the stash snapshots it already knows',
+      () async {
+        await File('${dir.path}/a').writeAsString('stashed\n');
+        await g(['stash', 'push', '-q', '-m', 'wip']);
+        final git = _CountingGit(svc);
+        final container = ProviderContainer(
+          overrides: [
+            gitServiceProvider.overrideWithValue(git),
+            commitLimitProvider(dir.path).overrideWith((_) => 2),
+          ],
+        );
+        addTearDown(container.dispose);
+        await container.read(repoDataProvider(dir.path).future);
+        final readsBefore = git.stashReads;
+
+        container.read(commitLimitProvider(dir.path).notifier).state = 4;
+        await container.read(repoDataProvider(dir.path).future);
+
+        // One read for the stash list the load always shows; none for the walk.
+        expect(git.stashReads, readsBefore + 1);
+      },
+    );
+
+    test('after a ref-moved fallback the next refresh walks nothing', () async {
+      final git = _CountingGit(svc);
+      final container = ProviderContainer(
+        overrides: [
+          gitServiceProvider.overrideWithValue(git),
+          commitLimitProvider(dir.path).overrideWith((_) => 2),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(repoDataProvider(dir.path).future);
+      git.beforeContinuation = () => commit('f');
+      container.read(commitLimitProvider(dir.path).notifier).state = 4;
+      await container.read(repoDataProvider(dir.path).future);
+      final walks = (git.logWalks, git.pageWalks);
+
+      // The watcher's refresh for the commit that caused the fallback.
+      container.invalidate(repoDataProvider(dir.path));
+      final data = await container.read(repoDataProvider(dir.path).future);
+
+      expect((git.logWalks, git.pageWalks), walks);
+      expect(data.commits.first.message, 'f');
+    });
+
+    test('a failed continuation falls back to a full walk', () async {
+      final git = _CountingGit(svc);
+      final container = ProviderContainer(
+        overrides: [
+          gitServiceProvider.overrideWithValue(git),
+          commitLimitProvider(dir.path).overrideWith((_) => 2),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(repoDataProvider(dir.path).future);
+
+      git.failNextContinuation = true;
+      container.read(commitLimitProvider(dir.path).notifier).state = 4;
+      final data = await container.read(repoDataProvider(dir.path).future);
+
+      expect(data.commits, hasLength(4));
+      expect(data.hasMoreCommits, isTrue);
     });
 
     test('a ref moving after paging re-reads everything paged in', () async {

@@ -150,11 +150,12 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
     // different list when the hidden and soloed branches change, so all of
     // them belong in the key. The page size does not: a raised limit extends
     // the cached history rather than replacing it.
-    final commitSig = [
-      results[7] as String,
+    String signature(String refs, List<Stash> stashes) => [
+      refs,
       for (final s in stashes) s.sha,
       'refs=${refFilter.signature}',
     ].join('\n');
+    var commitSig = signature(results[7] as String, stashes);
     final cached = _commitCache[path];
     _History? history;
     var walk = 'cached';
@@ -164,28 +165,39 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
       history = cached;
     } else if (cached != null && cached.sig == commitSig) {
       final layout = cached.layout.copy();
+      // The stashes are part of the key, so they are the ones the cached page
+      // was walked with, and so are its stash snapshots.
       final page = await reader.commitPageAfter(
         frontier: layout.frontier,
         loaded: {for (final c in cached.commits) c.sha},
+        stashShas: [for (final s in stashes) s.sha],
+        hidden: cached.hidden,
         maxCount: limit - cached.walked,
         filter: refFilter,
       );
-      // Null when a ref moved after the refs above were read; the full walk
-      // below then shows the moved refs, and the next refresh re-keys on them.
       if (page != null) {
         walk = 'continued';
-        final hidden = {...cached.hidden, ...page.hidden};
         history = (
           sig: commitSig,
           commits: [
             ...cached.commits,
-            ...layout.add(page.commits, hidden: hidden),
+            ...layout.add(page.commits, hidden: cached.hidden),
           ],
           more: page.truncated,
           walked: limit,
           layout: layout,
-          hidden: hidden,
+          hidden: cached.hidden,
         );
+      } else {
+        // The refs read above are already stale: a ref moved, or history was
+        // rewritten, while this load ran. The full walk below sees the new
+        // refs, so key it by them too, or the refresh that the change itself
+        // triggers would find a different key and walk the same history again.
+        final fresh = await Future.wait([
+          reader.refSignature(),
+          reader.stashes(),
+        ]);
+        commitSig = signature(fresh[0] as String, fresh[1] as List<Stash>);
       }
     }
     if (history == null) {
