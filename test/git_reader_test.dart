@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/domain/git/git_reader.dart';
 import 'package:mergelio/domain/git/git_service.dart';
+import 'package:mergelio/domain/git/graph_ref_filter.dart';
 import 'package:mergelio/domain/git/lane_layout.dart';
 import 'package:mergelio/domain/git/models.dart';
 
@@ -318,6 +320,287 @@ void main() {
       final node = (await laidOut()).firstWhere((c) => c.sha == stash.sha);
 
       expect(node.mergeFrom, isNull);
+    });
+  });
+
+  group('commitPageAfter', () {
+    // History the first page cannot reach through parents alone: a stash
+    // with snapshots, an annotated tag on an old commit, and an unrelated
+    // branch whose tip may sort past any page boundary.
+    setUp(() async {
+      await g(['tag', '-a', '-m', 'old', 'v0.1', 'HEAD~2']);
+      await g(['stash', 'push', '-q', '-u', '-m', 'wip']);
+      await g(['checkout', '-q', '--orphan', 'island']);
+      await g(['rm', '-rfq', '.']);
+      for (final n in ['i1', 'i2']) {
+        await write('$n.txt', '$n\n');
+        await g(['add', '$n.txt']);
+        await g(['commit', '-q', '-m', n]);
+      }
+      await g(['checkout', '-q', 'main']);
+    });
+
+    Future<List<String>> stashShas() async => [
+      for (final s in await reader().stashes()) s.sha,
+    ];
+
+    /// Pages through the whole history [size] commits at a time, the way the
+    /// graph does: one first page, then continuations until none is truncated.
+    Future<List<Commit>> pageThrough(
+      GitReader r,
+      int size, {
+      GraphRefFilter filter = GraphRefFilter.none,
+    }) async {
+      final first = await r.commitPage(maxCount: size, filter: filter);
+      final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+      final all = [...first.commits];
+      final stashes = [for (final s in await r.stashes()) s.sha];
+      var more = first.truncated;
+      while (more) {
+        final next = await r.commitPageAfter(
+          frontier: layout.frontier,
+          loaded: {for (final c in all) c.sha},
+          stashShas: stashes,
+          hidden: first.hidden,
+          maxCount: size,
+          filter: filter,
+        );
+        expect(next, isNotNull, reason: 'refs did not move');
+        layout.add(next!.commits, hidden: first.hidden);
+        all.addAll(next.commits);
+        more = next.truncated;
+      }
+      expect(layout.frontier, isEmpty, reason: 'a lane still open at the end');
+      return all;
+    }
+
+    // Every commit sits above all of its parents that are in the list.
+    void expectTopological(List<Commit> commits) {
+      final seen = <String>{};
+      for (final c in commits.reversed) {
+        for (final p in c.parents) {
+          if (commits.any((o) => o.sha == p)) {
+            expect(seen, contains(p), reason: '${c.sha} above its parent $p');
+          }
+        }
+        seen.add(c.sha);
+      }
+    }
+
+    // Pages may come out in another order than one walk over the whole history
+    // would give: git breaks ties between unrelated commits by where the walk
+    // started, and a continuation starts somewhere else. What paging promises
+    // is every commit once, each above its parents. Commits made in the same
+    // second are where those ties show up.
+    test('random histories page to every commit once, in order', () async {
+      for (var seed = 0; seed < 12; seed++) {
+        final repo = await Directory.systemTemp.createTemp('mergelio_dag_');
+        addTearDown(() => repo.delete(recursive: true));
+        await svc.run(['init', '-q'], repoPath: repo.path);
+        final rnd = Random(seed);
+        final script = StringBuffer();
+        const n = 20;
+        for (var i = 1; i <= n; i++) {
+          script.write('commit refs/heads/b${rnd.nextInt(4)}\nmark :$i\n');
+          // One second for every commit: git orders ties by walk start.
+          final msg = 'c$i';
+          script.write('committer T <t@e> 1700000000 +0000\n');
+          script.write('data ${msg.length}\n$msg\n');
+          if (i > 1 && rnd.nextInt(8) > 0) {
+            script.write('from :${1 + rnd.nextInt(i - 1)}\n');
+            if (i > 2 && rnd.nextInt(3) == 0) {
+              script.write('merge :${1 + rnd.nextInt(i - 1)}\n');
+            }
+          } else {
+            // A new root: an unrelated history, joined later or never.
+            script.write('deleteall\n');
+          }
+          script.write('\n');
+          if (rnd.nextInt(4) == 0) {
+            script.write('reset refs/tags/t$i\nfrom :$i\n\n');
+          }
+        }
+        final imported = await svc.run(
+          ['fast-import', '--quiet', '--force'],
+          repoPath: repo.path,
+          stdin: script.toString(),
+        );
+        expect(imported.ok, isTrue, reason: imported.err);
+
+        final r = GitReader(svc, repo.path);
+        final whole = await r.commitPage();
+        for (final size in [1, 3, 7]) {
+          final paged = await pageThrough(r, size);
+          final why = 'seed $seed, pages of $size';
+          expect(paged, hasLength(whole.commits.length), reason: why);
+          expect(
+            paged.map((c) => c.sha).toSet(),
+            whole.commits.map((c) => c.sha).toSet(),
+            reason: why,
+          );
+          expectTopological(paged);
+        }
+      }
+    });
+
+    test('the rest of history follows any first page exactly once', () async {
+      final whole = await reader().commitPage();
+      for (var size = 1; size <= whole.commits.length; size++) {
+        final first = await reader().commitPage(maxCount: size);
+        final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+        final rest = (await reader().commitPageAfter(
+          frontier: layout.frontier,
+          loaded: {for (final c in first.commits) c.sha},
+          stashShas: await stashShas(),
+          hidden: first.hidden,
+        ))!;
+        final all = [...first.commits, ...rest.commits];
+
+        expect(
+          all.map((c) => c.sha).toList()..sort(),
+          whole.commits.map((c) => c.sha).toList()..sort(),
+          reason: 'first page of $size',
+        );
+        expect(rest.truncated, isFalse);
+        expectTopological(all);
+      }
+    });
+
+    test('paging one commit at a time reaches the root', () async {
+      final whole = await reader().commitPage();
+      final first = await reader().commitPage(maxCount: 1);
+      final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+      final all = [...first.commits];
+      var more = first.truncated;
+      while (more) {
+        final next = (await reader().commitPageAfter(
+          frontier: layout.frontier,
+          loaded: {for (final c in all) c.sha},
+          stashShas: await stashShas(),
+          hidden: first.hidden,
+          maxCount: 1,
+        ))!;
+        layout.add(next.commits, hidden: next.hidden);
+        all.addAll(next.commits);
+        more = next.truncated;
+        expect(all.length, lessThanOrEqualTo(whole.commits.length));
+      }
+
+      expect(all, hasLength(whole.commits.length));
+      expect(
+        all.map((c) => c.sha).toSet(),
+        whole.commits.map((c) => c.sha).toSet(),
+      );
+      expect(layout.frontier, isEmpty);
+    });
+
+    test('carries decorations and leaves stash snapshots out', () async {
+      final stash = (await reader().stashes()).first;
+      final first = await reader().commitPage(maxCount: 1);
+      final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+      final rest = (await reader().commitPageAfter(
+        frontier: layout.frontier,
+        loaded: {for (final c in first.commits) c.sha},
+        stashShas: await stashShas(),
+        hidden: first.hidden,
+      ))!;
+      final all = [...first.commits, ...rest.commits];
+
+      expect(all.where((c) => c.sha == stash.sha), hasLength(1));
+      final snapshots = all
+          .firstWhere((c) => c.sha == stash.sha)
+          .parents
+          .skip(1);
+      expect(rest.hidden, containsAll(snapshots));
+      for (final s in snapshots) {
+        expect(all.map((c) => c.sha), isNot(contains(s)));
+      }
+      expect(
+        all.expand((c) => c.refs).map((r) => r.name),
+        containsAll(['island', 'v0.1']),
+      );
+    });
+
+    test(
+      'a ref that moved since the shown page is reported, not walked',
+      () async {
+        // A commit landing between the page and its continuation: its parent is
+        // shown, so walking from it would list shown history a second time.
+        final first = await reader().commitPage();
+        final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+        await write('late.txt', 'late\n');
+        await g(['add', 'late.txt']);
+        await g(['commit', '-q', '-m', 'late']);
+
+        final rest = await reader().commitPageAfter(
+          frontier: layout.frontier,
+          // Only the new commit itself: the walk never reaches a shown one.
+          maxCount: 1,
+          loaded: {for (final c in first.commits) c.sha},
+          stashShas: await stashShas(),
+          hidden: first.hidden,
+        );
+
+        expect(rest, isNull);
+      },
+    );
+
+    test('a hidden branch stays hidden across pages', () async {
+      await g(['checkout', '-q', '-b', 'secret']);
+      await write('s.txt', 's\n');
+      await g(['add', 's.txt']);
+      await g(['commit', '-q', '-m', 'secret work']);
+      await g(['checkout', '-q', 'main']);
+      const filter = GraphRefFilter(hidden: {'refs/heads/secret'});
+
+      final whole = await reader().commitPage(filter: filter);
+      final paged = await pageThrough(reader(), 1, filter: filter);
+
+      expect(paged.map((c) => c.message), isNot(contains('secret work')));
+      expect(paged, hasLength(whole.commits.length));
+      expect(
+        paged.map((c) => c.sha).toSet(),
+        whole.commits.map((c) => c.sha).toSet(),
+      );
+    });
+
+    test('a soloed branch pages through its own history only', () async {
+      const filter = GraphRefFilter(solo: {'refs/heads/island'});
+
+      final whole = await reader().commitPage(filter: filter);
+      final paged = await pageThrough(reader(), 1, filter: filter);
+
+      expect(paged.map((c) => c.message), ['i2', 'i1']);
+      expect(paged.map((c) => c.sha), whole.commits.map((c) => c.sha));
+    });
+
+    test('a commit gone from under the shown page is reported', () async {
+      // A stash dropped and pruned while the page was on screen.
+      final first = await reader().commitPage(maxCount: 1);
+      final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+
+      final rest = await reader().commitPageAfter(
+        frontier: layout.frontier,
+        loaded: {for (final c in first.commits) c.sha},
+        stashShas: ['0123456789abcdef0123456789abcdef01234567'],
+        hidden: first.hidden,
+      );
+
+      expect(rest, isNull);
+    });
+
+    test('nothing left to walk is an empty, final page', () async {
+      final whole = await reader().commitPage();
+      final layout = LaneLayout()..add(whole.commits, hidden: whole.hidden);
+      final rest = (await reader().commitPageAfter(
+        frontier: layout.frontier,
+        loaded: {for (final c in whole.commits) c.sha},
+        stashShas: await stashShas(),
+        hidden: whole.hidden,
+        maxCount: 5,
+      ))!;
+      expect(rest.commits, isEmpty);
+      expect(rest.truncated, isFalse);
     });
   });
 

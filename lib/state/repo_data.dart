@@ -97,17 +97,26 @@ final commitLimitProvider = StateProvider.family<int, String>(
 /// session that visits many repositories would otherwise pin them all.
 const commitCacheLimit = 4;
 
-/// Per-repo cache of the last history walk, keyed by the refs it walked and the
-/// page size it walked them with. Commits are stored after [assignLanes] so a
-/// hit skips the layout pass as well as the walk. Insertion-ordered, and reads
-/// re-insert, which makes eviction of the first key least-recently-used.
-final _commitCache =
-    <String, ({String sig, List<Commit> commits, bool more})>{};
+/// Per-repo cache of the history loaded so far, keyed by the refs it walked.
+/// Commits are stored after lane layout, and the layout itself is kept, so a
+/// refresh with no ref movement skips both the walk and the layout pass, and
+/// paging further walks and lays out only the new page. Insertion-ordered, and
+/// reads re-insert, which makes eviction of the first key least-recently-used.
+typedef _History = ({
+  String sig,
+  List<Commit> commits,
+  // The walk stopped at the limit rather than at the end of history.
+  bool more,
+  // The limit the commits were walked for. A truncated page can hold fewer
+  // commits than this, since stash snapshots are dropped after the walk.
+  int walked,
+  LaneLayout layout,
+  Set<String> hidden,
+});
 
-void _cacheCommits(
-  String path,
-  ({String sig, List<Commit> commits, bool more}) entry,
-) {
+final _commitCache = <String, _History>{};
+
+void _cacheCommits(String path, _History entry) {
   _commitCache.remove(path);
   _commitCache[path] = entry;
   while (_commitCache.length > commitCacheLimit) {
@@ -138,38 +147,85 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
     final refsDone = DateTime.now();
     final stashes = results[3] as List<Stash>;
     // The walk starts from every ref plus the stash entries, and returns a
-    // different list when the page size or the hidden and soloed branches
-    // change, so all of them belong in the key.
-    final commitSig = [
-      results[7] as String,
+    // different list when the hidden and soloed branches change, so all of
+    // them belong in the key. The page size does not: a raised limit extends
+    // the cached history rather than replacing it.
+    String signature(String refs, List<Stash> stashes) => [
+      refs,
       for (final s in stashes) s.sha,
-      'limit=$limit',
       'refs=${refFilter.signature}',
     ].join('\n');
-    final cachedCommits = _commitCache[path];
-    final List<Commit> commits;
-    final bool hasMore;
-    var walked = false;
-    if (cachedCommits != null && cachedCommits.sig == commitSig) {
-      commits = cachedCommits.commits;
-      hasMore = cachedCommits.more;
-      _cacheCommits(path, cachedCommits); // freshen: this repo is in use
-    } else {
-      walked = true;
-      final page = await reader.commitPage(maxCount: limit, filter: refFilter);
-      commits = assignLanes(page.commits, hidden: page.hidden);
-      hasMore = page.truncated;
-      _cacheCommits(path, (sig: commitSig, commits: commits, more: hasMore));
+    var commitSig = signature(results[7] as String, stashes);
+    final cached = _commitCache[path];
+    _History? history;
+    var walk = 'cached';
+    if (cached != null &&
+        cached.sig == commitSig &&
+        (cached.walked >= limit || !cached.more)) {
+      history = cached;
+    } else if (cached != null && cached.sig == commitSig) {
+      final layout = cached.layout.copy();
+      // The stashes are part of the key, so they are the ones the cached page
+      // was walked with, and so are its stash snapshots.
+      final page = await reader.commitPageAfter(
+        frontier: layout.frontier,
+        loaded: {for (final c in cached.commits) c.sha},
+        stashShas: [for (final s in stashes) s.sha],
+        hidden: cached.hidden,
+        maxCount: limit - cached.walked,
+        filter: refFilter,
+      );
+      if (page != null) {
+        walk = 'continued';
+        history = (
+          sig: commitSig,
+          commits: [
+            ...cached.commits,
+            ...layout.add(page.commits, hidden: cached.hidden),
+          ],
+          more: page.truncated,
+          walked: limit,
+          layout: layout,
+          hidden: cached.hidden,
+        );
+      } else {
+        // The refs read above are already stale: a ref moved, or history was
+        // rewritten, while this load ran. The full walk below sees the new
+        // refs, so key it by them too, or the refresh that the change itself
+        // triggers would find a different key and walk the same history again.
+        final fresh = await Future.wait([
+          reader.refSignature(),
+          reader.stashes(),
+        ]);
+        commitSig = signature(fresh[0] as String, fresh[1] as List<Stash>);
+      }
     }
+    if (history == null) {
+      walk = 'full';
+      final page = await reader.commitPage(maxCount: limit, filter: refFilter);
+      final layout = LaneLayout();
+      history = (
+        sig: commitSig,
+        commits: layout.add(page.commits, hidden: page.hidden),
+        more: page.truncated,
+        walked: limit,
+        layout: layout,
+        hidden: page.hidden,
+      );
+    }
+    _cacheCommits(path, history); // freshen: this repo is in use
+    final commits = history.commits;
+    final hasMore = history.more;
     final walkDone = DateTime.now();
     // Phase breakdown so a slow open points at its cause: ref reads or the
-    // history walk plus lane layout (both scale with commit count). A refresh
-    // that skipped the walk says so.
+    // history walk plus lane layout (both scale with commit count). Whether
+    // the walk ran in full, continued from the last page, or was skipped is
+    // named too.
     int ms(DateTime from, DateTime to) => to.difference(from).inMilliseconds;
     appLog.info(
       'Load repo phases: ${commits.length} commits — '
       'ref reads ${ms(started, refsDone)}ms, '
-      'history ${ms(refsDone, walkDone)}ms${walked ? '' : ' (cached)'}',
+      'history ${ms(refsDone, walkDone)}ms ($walk)',
       scope: path,
     );
     final tagRefs = results[2] as List<({String name, String tip})>;

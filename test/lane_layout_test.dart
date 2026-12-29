@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/domain/git/lane_layout.dart';
 import 'package:mergelio/domain/git/models.dart';
@@ -113,6 +115,68 @@ void main() {
         _c('m1', ['m0']),
       ]);
       expect(paged.last.through, contains(1));
+    });
+  });
+
+  group('LaneLayout continued across pages', () {
+    // Random DAGs in newest-first order: commit i only names parents older
+    // than itself, so index order is already a valid topological order.
+    List<Commit> randomHistory(int seed, int n) {
+      final rnd = Random(seed);
+      return [
+        for (var i = 0; i < n; i++)
+          _c('c$i', [
+            if (i < n - 1 && rnd.nextInt(10) > 0)
+              'c${i + 1 + rnd.nextInt(min(4, n - 1 - i))}',
+            if (i < n - 2 && rnd.nextInt(4) == 0)
+              'c${i + 1 + rnd.nextInt(n - 1 - i)}',
+          ]),
+      ];
+    }
+
+    test('laying out in two pages matches laying out at once', () {
+      for (var seed = 0; seed < 40; seed++) {
+        final history = randomHistory(seed, 30);
+        final whole = assignLanes(history);
+        for (var cut = 0; cut <= history.length; cut++) {
+          final layout = LaneLayout();
+          final paged = [
+            ...layout.add(history.sublist(0, cut)),
+            ...layout.add(history.sublist(cut)),
+          ];
+          expect(paged, whole, reason: 'seed $seed, cut at $cut');
+        }
+      }
+    });
+
+    test('the frontier is the unloaded parents still waited for', () {
+      final layout = LaneLayout()
+        ..add([
+          _c('merge', ['m1', 'f1']),
+          _c('m1', ['m0']),
+        ]);
+      expect(layout.frontier, {'m0', 'f1'});
+    });
+
+    test('a hidden parent is not part of the frontier', () {
+      final layout = LaneLayout()
+        ..add(
+          [
+            _c('stash', ['m1', 'idx']),
+          ],
+          hidden: {'idx'},
+        );
+      expect(layout.frontier, {'m1'});
+    });
+
+    test('a copy continues without moving the original', () {
+      final layout = LaneLayout()
+        ..add([
+          _c('m1', ['m0']),
+        ]);
+      final copy = layout.copy()..add([_c('m0', [])]);
+      expect(layout.frontier, {'m0'});
+      expect(copy.frontier, isEmpty);
     });
   });
 }
