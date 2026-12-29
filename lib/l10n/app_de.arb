@@ -102,6 +102,7 @@
   "menuClearCompareMark": "Vergleichsmarkierung entfernen",
   "menuCompareWith": "Mit {ref} vergleichen",
   "rewordTitle": "Commit-Nachricht bearbeiten",
+  "rewordCouldNotRead": "Die Nachricht dieses Commits konnte nicht gelesen werden",
   "rewordPushedTitle": "Gepushten Commit umschreiben?",
   "rewordPushedBody": "Dieser Commit ist bereits auf {branches}. Eine Änderung der Nachricht schreibt den Verlauf um: Der Branch braucht dann einen Force-Push, und alle, die ihn gepullt haben, müssen zurücksetzen.",
   "rewordPushedConfirm": "Trotzdem umschreiben",

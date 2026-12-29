@@ -329,6 +329,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rewordTitle => '编辑提交信息';
 
   @override
+  String get rewordCouldNotRead => '无法读取此提交的信息';
+
+  @override
   String get rewordPushedTitle => '要改写已推送的提交吗？';
 
   @override

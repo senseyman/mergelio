@@ -48,6 +48,13 @@ class CommitDetails extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final c = commit;
     final files = ref.watch(commitFilesProvider((repo: repoPath, sha: c.sha)));
+    // Read on its own: a commit from the graph carries its subject only. Left
+    // out while the read runs or failed, as a commit with no description is.
+    final body =
+        ref
+            .watch(commitBodyProvider((repo: repoPath, sha: c.sha)))
+            .valueOrNull ??
+        '';
     final clock = ref.watch(settingsProvider.select((s) => s.clockFormat));
     // Null while verification is still running, so the row appears once
     // known. An unsigned commit gets no row.
@@ -131,14 +138,14 @@ class CommitDetails extends ConsumerWidget {
                     ),
                   ],
                 ),
-                if (c.body.trim().isNotEmpty) ...[
+                if (body.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: SelectableText(
-                          c.body,
+                          body,
                           style: TextStyle(
                             color: t.textMuted,
                             fontSize: 12.5,
@@ -150,14 +157,14 @@ class CommitDetails extends ConsumerWidget {
                         icon: Icons.content_copy_outlined,
                         tooltip: l.menuCopyDescription,
                         onTap: () =>
-                            Clipboard.setData(ClipboardData(text: c.body)),
+                            Clipboard.setData(ClipboardData(text: body)),
                       ),
                       _MsgAction(
                         icon: Icons.copy_all_outlined,
                         tooltip: l.menuCopyMessage,
                         onTap: () => Clipboard.setData(
                           ClipboardData(
-                            text: joinCommitMessage(c.message, c.body),
+                            text: joinCommitMessage(c.message, body),
                           ),
                         ),
                       ),
@@ -209,7 +216,7 @@ class CommitDetails extends ConsumerWidget {
                   ),
                 if (noteBlob != null)
                   _Note(repoPath: repoPath, sha: c.sha, blob: noteBlob),
-                if (c.coauthor)
+                if (mentionsCoauthor(body))
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Row(

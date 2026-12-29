@@ -7,6 +7,7 @@ import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/domain/git/hooks.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/state/repo_actions.dart';
 import 'package:mergelio/state/settings.dart';
 import 'package:mergelio/state/settings_controller.dart';
@@ -46,6 +47,7 @@ final _commit = Commit(
 
 Widget _harness(_FakeActions actions) => ProviderScope(
   overrides: [
+    commitBodyProvider.overrideWith((ref, key) async => ''),
     repoActionsProvider.overrideWith((ref, path) => actions),
     settingsProvider.overrideWith(
       (ref) =>

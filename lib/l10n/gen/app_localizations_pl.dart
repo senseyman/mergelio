@@ -335,6 +335,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get rewordTitle => 'Edytuj komunikat commita';
 
   @override
+  String get rewordCouldNotRead =>
+      'Nie udało się odczytać komunikatu tego commita';
+
+  @override
   String get rewordPushedTitle => 'Przepisać wypchnięty commit?';
 
   @override

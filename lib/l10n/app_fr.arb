@@ -102,6 +102,7 @@
   "menuClearCompareMark": "Effacer la marque de comparaison",
   "menuCompareWith": "Comparer avec {ref}",
   "rewordTitle": "Modifier le message du commit",
+  "rewordCouldNotRead": "Impossible de lire le message de ce commit",
   "rewordPushedTitle": "Réécrire un commit déjà poussé ?",
   "rewordPushedBody": "Ce commit est déjà sur {branches}. Modifier son message réécrit l'historique : la branche devra être poussée en force et toute personne l'ayant tirée devra se réinitialiser.",
   "rewordPushedConfirm": "Réécrire quand même",

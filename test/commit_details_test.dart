@@ -52,8 +52,11 @@ Widget _harness({
   bool noteFail = false,
   List<String>? noteReads,
   bool tree = false,
+  // The description below the subject, which the graph walk leaves out.
+  String body = '',
 }) => ProviderScope(
   overrides: [
+    commitBodyProvider.overrideWith((ref, key) async => body),
     if (git != null) gitServiceProvider.overrideWithValue(git),
     noteIndexProvider.overrideWith((ref, repo) async => noteIndex),
     commitNoteProvider.overrideWith((ref, key) async {
@@ -481,16 +484,31 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _harness(
-        commit: _commit.copyWith(
-          body: 'Explains the why.\n\nSecond paragraph.',
-        ),
-      ),
+      _harness(body: 'Explains the why.\n\nSecond paragraph.'),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('feat: something'), findsOneWidget);
     expect(find.text('Explains the why.\n\nSecond paragraph.'), findsOneWidget);
+  });
+
+  testWidgets('a commit with no description shows none', (tester) async {
+    await tester.pumpWidget(_harness());
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Copy description'), findsNothing);
+    expect(find.text('Co-authored'), findsNothing);
+  });
+
+  testWidgets('marks a commit co-authored from its description', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _harness(body: 'Paired on it.\n\nCo-authored-by: Ada <ada@example.com>'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Co-authored'), findsOneWidget);
   });
 
   testWidgets('WIP shortcut appears only when the tree is dirty and selects '

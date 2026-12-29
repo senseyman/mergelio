@@ -108,29 +108,96 @@ void main() {
     expect(hasMainHead, isTrue);
   });
 
-  test(
-    'captures the multi-line commit body separately from the subject',
-    () async {
-      await g([
-        'commit',
-        '--allow-empty',
-        '-q',
-        '-m',
-        'Subject line',
-        '-m',
-        'First body paragraph.\n\nSecond paragraph.',
-      ]);
+  group('commit bodies', () {
+    Future<void> commitWithBody() => g([
+      'commit',
+      '--allow-empty',
+      '-q',
+      '-m',
+      'Subject line',
+      '-m',
+      'First body paragraph.\n\nSecond paragraph.',
+      '-m',
+      'Co-authored-by: Ada <ada@example.com>',
+    ]);
+
+    test('the history walk reads subjects only', () async {
+      await commitWithBody();
       final head = (await reader().commits()).first;
       expect(head.message, 'Subject line');
-      expect(head.body, 'First body paragraph.\n\nSecond paragraph.');
-    },
-  );
+      expect(head.body, isEmpty);
+      expect(head.coauthor, isFalse);
+    });
 
-  test('a commit with no body has an empty body string', () async {
-    final root = (await reader().commits()).firstWhere(
-      (c) => c.parents.isEmpty,
-    );
-    expect(root.body, isEmpty);
+    test('neither page of the walk asks git for descriptions', () async {
+      final formats = <String>[];
+      final spy = _ArgsSpy(svc, (args) {
+        formats.addAll(args.where((a) => a.startsWith('--pretty=')));
+      });
+      final r = GitReader(spy, dir.path);
+      final first = await r.commitPage(maxCount: 1);
+      final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+      await r.commitPageAfter(
+        frontier: layout.frontier,
+        loaded: {for (final c in first.commits) c.sha},
+        stashShas: const [],
+        hidden: first.hidden,
+      );
+
+      expect(formats, hasLength(2));
+      for (final f in formats) {
+        expect(f, isNot(contains('%b')));
+        expect(f, isNot(contains('%B')));
+      }
+    });
+
+    test('commitBody reads the description below the subject', () async {
+      await commitWithBody();
+      final head = (await reader().commits()).first;
+      expect(
+        await reader().commitBody(head.sha),
+        'First body paragraph.\n\nSecond paragraph.\n\n'
+        'Co-authored-by: Ada <ada@example.com>',
+      );
+    });
+
+    test('a commit with no description has an empty body', () async {
+      final root = (await reader().commits()).firstWhere(
+        (c) => c.parents.isEmpty,
+      );
+      expect(await reader().commitBody(root.sha), isEmpty);
+    });
+
+    test('a commit git does not have has no body', () async {
+      expect(
+        await reader().commitBody('0123456789abcdef0123456789abcdef01234567'),
+        isNull,
+      );
+    });
+
+    test('a revision that looks like an option is not taken as one', () async {
+      expect(await reader().commitBody('--all'), isNull);
+    });
+
+    test('one commit read on its own still carries its body', () async {
+      await commitWithBody();
+      final sha = (await reader().commits()).first.sha;
+      final one = await reader().commit(sha);
+      expect(one!.body, startsWith('First body paragraph.'));
+      expect(one.coauthor, isTrue);
+    });
+  });
+
+  group('mentionsCoauthor', () {
+    test('finds the trailer in any case', () {
+      expect(mentionsCoauthor('x\n\nco-authored-by: A <a@x>'), isTrue);
+      expect(mentionsCoauthor('Co-Authored-By: A <a@x>'), isTrue);
+    });
+
+    test('a description without one is not co-authored', () {
+      expect(mentionsCoauthor(''), isFalse);
+      expect(mentionsCoauthor('Authored by me alone.'), isFalse);
+    });
   });
 
   test('assignLanes places the merge and gives it mergeFrom', () async {
@@ -739,4 +806,38 @@ class _CountingGit implements GitService {
 
   @override
   Future<bool> isRepository(String path) => _inner.isRepository(path);
+}
+
+/// Passes every call through, showing [onRun] the arguments first.
+class _ArgsSpy implements GitService {
+  final GitService _inner;
+  final void Function(List<String> args) onRun;
+
+  _ArgsSpy(this._inner, this.onRun);
+
+  @override
+  Future<GitResult> run(
+    List<String> args, {
+    String? repoPath,
+    Duration? timeout,
+    Map<String, String>? environment,
+    GitCancel? cancel,
+    String? stdin,
+  }) {
+    onRun(args);
+    return _inner.run(
+      args,
+      repoPath: repoPath,
+      timeout: timeout,
+      environment: environment,
+      cancel: cancel,
+      stdin: stdin,
+    );
+  }
+
+  @override
+  Future<bool> isRepository(String path) => _inner.isRepository(path);
+
+  @override
+  Future<String> version() => _inner.version();
 }

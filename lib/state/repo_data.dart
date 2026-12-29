@@ -64,6 +64,18 @@ final commitByShaProvider = FutureProvider.family
       return GitReader(ref.watch(gitServiceProvider), key.repo).commit(key.sha);
     });
 
+/// The description of one commit, which the graph's history walk leaves out.
+/// Read where a description is shown or copied: the details panel, the
+/// graph's copy items and the reword dialog. Null when the repository does not
+/// have the commit.
+final commitBodyProvider = FutureProvider.family
+    .autoDispose<String?, ({String repo, String sha})>((ref, key) async {
+      return GitReader(
+        ref.watch(gitServiceProvider),
+        key.repo,
+      ).commitBody(key.sha);
+    });
+
 /// Signature verification for the one commit shown in the details panel.
 /// On demand because verifying spawns gpg per signed commit — doing it for
 /// the whole graph takes seconds on a repository that enforces signing.

@@ -11,6 +11,7 @@ import 'package:mergelio/domain/git/git_providers.dart';
 import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/state/ai_commit.dart';
 import 'package:mergelio/state/operation_journal.dart';
 import 'package:mergelio/state/repo_actions.dart';
@@ -72,6 +73,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            commitBodyProvider.overrideWith((ref, key) async => ''),
             gitServiceProvider.overrideWithValue(_FakeGit()),
             kvStoreProvider.overrideWithValue(InMemoryKeyValueStore()),
             repoActionsProvider.overrideWith((ref, path) => _FakeActions()),

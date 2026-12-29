@@ -334,6 +334,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get rewordTitle => 'Редагувати повідомлення коміту';
 
   @override
+  String get rewordCouldNotRead =>
+      'Не вдалося прочитати повідомлення цього коміту';
+
+  @override
   String get rewordPushedTitle => 'Переписати відправлений коміт?';
 
   @override

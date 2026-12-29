@@ -333,6 +333,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get rewordTitle => 'Commit-Nachricht bearbeiten';
 
   @override
+  String get rewordCouldNotRead =>
+      'Die Nachricht dieses Commits konnte nicht gelesen werden';
+
+  @override
   String get rewordPushedTitle => 'Gepushten Commit umschreiben?';
 
   @override
