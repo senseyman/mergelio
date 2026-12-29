@@ -113,11 +113,13 @@ final diffDocumentProvider = FutureProvider.family
       Future<DiffDoc> readOnly(
         Future<String> Function(DiffWhitespace) read,
       ) async {
-        final files = parseUnifiedDiff(await read(ws));
+        final files = await parseUnifiedDiffOffThread(await read(ws));
         final whitespaceOnly =
             options.ignoresWhitespace &&
             !_hasChange(files) &&
-            _hasChange(parseUnifiedDiff(await read(DiffWhitespace.show)));
+            _hasChange(
+              await parseUnifiedDiffOffThread(await read(DiffWhitespace.show)),
+            );
         return doc(
           files,
           editable: false,
@@ -171,12 +173,14 @@ final diffDocumentProvider = FutureProvider.family
         Future<String> Function(DiffWhitespace) read, {
         required bool staged,
       }) async {
-        final files = parseUnifiedDiff(await read(ws));
+        final files = await parseUnifiedDiffOffThread(await read(ws));
         if (_hasChange(files)) {
           return doc(files, editable: true, staged: staged);
         }
         if (!options.ignoresWhitespace) return null;
-        final shown = parseUnifiedDiff(await read(DiffWhitespace.show));
+        final shown = await parseUnifiedDiffOffThread(
+          await read(DiffWhitespace.show),
+        );
         if (!_hasChange(shown)) return null;
         return doc(files, editable: true, staged: staged, whitespaceOnly: true);
       }
@@ -208,7 +212,7 @@ final diffDocumentProvider = FutureProvider.family
       // No tracked diff: an untracked file shows its content as additions.
       // An all-added read has nothing for a whitespace flag to hide, so it is
       // read exactly and its lines stay stageable.
-      final untracked = parseUnifiedDiff(
+      final untracked = await parseUnifiedDiffOffThread(
         await reader.untrackedDiff(target.path, context: ctx),
       );
       return DiffDoc(files: untracked, editable: true, staged: false);

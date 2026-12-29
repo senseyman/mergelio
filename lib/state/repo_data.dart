@@ -176,28 +176,27 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
         (cached.walked >= limit || !cached.more)) {
       history = cached;
     } else if (cached != null && cached.sig == commitSig) {
-      final layout = cached.layout.copy();
       // The stashes are part of the key, so they are the ones the cached page
-      // was walked with, and so are its stash snapshots.
+      // was walked with, and so are its stash snapshots. The reader lays the
+      // page out from the cached layout — off the UI isolate when it is large
+      // — and leaves the cached one as it was.
       final page = await reader.commitPageAfter(
-        frontier: layout.frontier,
+        frontier: cached.layout.frontier,
         loaded: {for (final c in cached.commits) c.sha},
         stashShas: [for (final s in stashes) s.sha],
         hidden: cached.hidden,
         maxCount: limit - cached.walked,
         filter: refFilter,
+        layout: cached.layout,
       );
       if (page != null) {
         walk = 'continued';
         history = (
           sig: commitSig,
-          commits: [
-            ...cached.commits,
-            ...layout.add(page.commits, hidden: cached.hidden),
-          ],
+          commits: [...cached.commits, ...page.commits],
           more: page.truncated,
           walked: limit,
-          layout: layout,
+          layout: page.layout!,
           hidden: cached.hidden,
         );
       } else {
@@ -214,14 +213,17 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
     }
     if (history == null) {
       walk = 'full';
-      final page = await reader.commitPage(maxCount: limit, filter: refFilter);
-      final layout = LaneLayout();
+      final page = await reader.commitPage(
+        maxCount: limit,
+        filter: refFilter,
+        layout: LaneLayout(),
+      );
       history = (
         sig: commitSig,
-        commits: layout.add(page.commits, hidden: page.hidden),
+        commits: page.commits,
         more: page.truncated,
         walked: limit,
-        layout: layout,
+        layout: page.layout!,
         hidden: page.hidden,
       );
     }

@@ -1,3 +1,4 @@
+import '../../core/concurrency.dart';
 import 'lfs.dart';
 import 'models.dart';
 import 'quoted_path.dart';
@@ -444,6 +445,11 @@ final _hunkHeader = RegExp(r'^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@');
 /// tracked per side.
 /// The mode on a `new file mode 100755` / `deleted file mode 100644` line.
 final _fileMode = RegExp(r'^(?:new|deleted) file mode (\d{6})$');
+
+/// [parseUnifiedDiff], on a background isolate when [raw] is large enough for
+/// parsing it to drop frames.
+Future<List<FileDiff>> parseUnifiedDiffOffThread(String raw) =>
+    offThreadIf(raw.length > offThreadDiffChars, () => parseUnifiedDiff(raw));
 
 List<FileDiff> parseUnifiedDiff(String raw) {
   final out = <FileDiff>[];

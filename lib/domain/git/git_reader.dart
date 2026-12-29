@@ -3,11 +3,14 @@ import 'dart:io';
 
 import 'package:path/path.dart' as pathlib;
 
+import '../../core/concurrency.dart';
+
 import 'blame.dart';
 import 'commit_fields.dart';
 import 'dashboard.dart';
 import 'git_service.dart';
 import 'graph_ref_filter.dart';
+import 'lane_layout.dart';
 import 'line_history.dart';
 import 'models.dart';
 import 'reflog.dart';
@@ -18,6 +21,16 @@ import 'stash.dart';
 import 'notes.dart';
 import 'tag_info.dart';
 import 'worktree.dart';
+
+/// One page of the graph's history walk. [hidden] are the stash snapshots the
+/// walk dropped, and [layout] the lane layout continued through [commits] when
+/// the page was asked to be laid out (their lanes are then filled in).
+typedef CommitPage = ({
+  List<Commit> commits,
+  bool truncated,
+  Set<String> hidden,
+  LaneLayout? layout,
+});
 
 /// Context-line count that makes git emit every unchanged line of a file, so
 /// the diff covers the whole file as a single hunk. Larger than any realistic
@@ -191,10 +204,14 @@ class GitReader {
   /// and cannot recover it from the list length: the stash bookkeeping nodes
   /// below are dropped after the walk, so a truncated page can come back
   /// shorter than [maxCount].
-  Future<({List<Commit> commits, bool truncated, Set<String> hidden})>
-  commitPage({
+  ///
+  /// Given a [layout] (a fresh one for the top of history), the page comes
+  /// back laid out, continuing a copy of it: parsing and lane layout then run
+  /// together, off the UI isolate for a large page.
+  Future<CommitPage> commitPage({
     int? maxCount,
     GraphRefFilter filter = GraphRefFilter.none,
+    LaneLayout? layout,
   }) async {
     final start = filter.walkStart(
       liveSolo: filter.solo.isEmpty
@@ -228,11 +245,12 @@ class GitReader {
           commits: const <Commit>[],
           truncated: false,
           hidden: const <String>{},
+          layout: layout?.copy(),
         );
       }
       throw GitException('git log failed', r);
     }
-    return _parsePage(r.stdout, auxShas, maxCount);
+    return _readPage(r.stdout, auxShas, maxCount, layout);
   }
 
   // No `%b`: on a history with long descriptions they are most of the bytes
@@ -241,10 +259,24 @@ class GitReader {
   static const _pageFormat =
       '--pretty=format:%H$_fs%P$_fs%an$_fs%ae$_fs%aI$_fs%D$_fs%s';
 
-  ({List<Commit> commits, bool truncated, Set<String> hidden}) _parsePage(
+  /// Parses [stdout] into a page, laid out when a [layout] is given, on a
+  /// background isolate when the output is large. Static so the work sent
+  /// there captures the page's own data and never this reader or its git.
+  static Future<CommitPage> _readPage(
     String stdout,
     Set<String> auxShas,
     int? maxCount,
+    LaneLayout? layout,
+  ) => offThreadIf(
+    stdout.length > offThreadLogChars,
+    () => _parsePage(stdout, auxShas, maxCount, layout),
+  );
+
+  static CommitPage _parsePage(
+    String stdout,
+    Set<String> auxShas,
+    int? maxCount,
+    LaneLayout? layout,
   ) {
     final out = <Commit>[];
     // Records git emitted, before the stash nodes are dropped — the only exact
@@ -257,10 +289,14 @@ class GitReader {
       if (auxShas.contains(f[0])) continue; // drop stash index/untracked nodes
       out.add(_pageCommit(f));
     }
+    // A copy, so the caller's layout — usually one a cache still holds — is
+    // never moved by a page it may yet throw away.
+    final continued = layout?.copy();
     return (
-      commits: out,
+      commits: continued == null ? out : continued.add(out, hidden: auxShas),
       truncated: maxCount != null && records >= maxCount,
       hidden: auxShas,
+      layout: continued,
     );
   }
 
@@ -289,14 +325,17 @@ class GitReader {
   /// made or fetched in between sits on shown history, so continuing would
   /// list that history twice — or history was rewritten under it and a commit
   /// it names is gone.
-  Future<({List<Commit> commits, bool truncated, Set<String> hidden})?>
-  commitPageAfter({
+  ///
+  /// Given a [layout] — the one the shown commits were laid out with — the
+  /// page comes back laid out, continuing a copy of it, as for [commitPage].
+  Future<CommitPage?> commitPageAfter({
     required Set<String> frontier,
     required Set<String> loaded,
     required List<String> stashShas,
     required Set<String> hidden,
     int? maxCount,
     GraphRefFilter filter = GraphRefFilter.none,
+    LaneLayout? layout,
   }) async {
     final start = filter.walkStart(
       liveSolo: filter.solo.isEmpty
@@ -319,7 +358,12 @@ class GitReader {
         if (t.isNotEmpty && !loaded.contains(t)) t,
     };
     if (roots.isEmpty) {
-      return (commits: const <Commit>[], truncated: false, hidden: hidden);
+      return (
+        commits: const <Commit>[],
+        truncated: false,
+        hidden: hidden,
+        layout: layout?.copy(),
+      );
     }
 
     final r = await _run(
@@ -337,7 +381,7 @@ class GitReader {
       stdin: '${roots.join('\n')}\n',
     );
     if (!r.ok) return null;
-    final page = _parsePage(r.stdout, hidden, maxCount);
+    final page = await _readPage(r.stdout, hidden, maxCount, layout);
     // Nothing still to show can descend from a shown commit, so one that
     // names a shown parent means the refs are not the ones the shown page
     // was walked from. No root is shown, so a walk that reaches shown history
@@ -1172,7 +1216,7 @@ class GitReader {
 
   /// One `%H %P %an %ae %aI %D %s` record of the history walk: a commit with
   /// its refs and no description.
-  Commit _pageCommit(List<String> f) => Commit(
+  static Commit _pageCommit(List<String> f) => Commit(
     sha: f[0],
     parents: f[1].split(' ').where((s) => s.isNotEmpty).toList(),
     author: f[2],
@@ -1267,7 +1311,7 @@ class GitReader {
       if (r.err.contains('has only')) return const [];
       throw GitException('git log -L failed', r);
     }
-    return parseLineHistory(r.stdout);
+    return parseLineHistoryOffThread(r.stdout);
   }
 
   /// Signature verification for one commit, on demand. Bulk history reads

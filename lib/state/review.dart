@@ -193,7 +193,7 @@ final reviewFileDiffProvider = FutureProvider.family
         key.path,
         origPath: key.origPath,
       );
-      return parseUnifiedDiff(raw).firstOrNull;
+      return (await parseUnifiedDiffOffThread(raw)).firstOrNull;
     });
 
 /// Whether [path] is marked viewed for exactly the diff [fingerprint] names.
