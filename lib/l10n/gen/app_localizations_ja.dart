@@ -329,6 +329,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rewordTitle => 'コミットメッセージを編集';
 
   @override
+  String get commitMessageUnreadable => 'このコミットのメッセージを読み込めませんでした';
+
+  @override
   String get rewordPushedTitle => 'プッシュ済みのコミットを書き換えますか？';
 
   @override

@@ -32,6 +32,7 @@ void main() {
     final workspace = WorkspaceController()..openRepo('/r');
     container = ProviderContainer(
       overrides: [
+        commitBodyProvider.overrideWith((ref, key) async => ''),
         workspaceProvider.overrideWith((ref) => workspace),
         noteIndexProvider('/r').overrideWith((ref) async => const {}),
         bisectStateProvider('/r').overrideWith((ref) => null),

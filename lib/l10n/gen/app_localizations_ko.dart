@@ -329,6 +329,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get rewordTitle => '커밋 메시지 편집';
 
   @override
+  String get commitMessageUnreadable => '이 커밋의 메시지를 읽을 수 없습니다';
+
+  @override
   String get rewordPushedTitle => '푸시된 커밋을 다시 작성하시겠습니까?';
 
   @override

@@ -38,6 +38,7 @@ Future<ProviderContainer> _pump(
   final workspace = WorkspaceController()..openRepo('/r');
   final container = ProviderContainer(
     overrides: [
+      commitBodyProvider.overrideWith((ref, key) async => ''),
       noteIndexProvider.overrideWith((ref, repo) async => const {}),
       lfsLocksProvider.overrideWith((ref, repo) async => LfsLockState.none),
       workspaceProvider.overrideWith((ref) => workspace),

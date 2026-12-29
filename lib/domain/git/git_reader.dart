@@ -235,8 +235,11 @@ class GitReader {
     return _parsePage(r.stdout, auxShas, maxCount);
   }
 
+  // No `%b`: on a history with long descriptions they are most of the bytes
+  // a page carries, and the graph shows subjects. The one commit on screen
+  // has its description read on its own ([commitBody]).
   static const _pageFormat =
-      '--pretty=format:%H$_fs%P$_fs%an$_fs%ae$_fs%aI$_fs%D$_fs%s$_fs%b';
+      '--pretty=format:%H$_fs%P$_fs%an$_fs%ae$_fs%aI$_fs%D$_fs%s';
 
   ({List<Commit> commits, bool truncated, Set<String> hidden}) _parsePage(
     String stdout,
@@ -249,10 +252,10 @@ class GitReader {
     var records = 0;
     for (final rec in stdout.split(_rs)) {
       final f = rec.split(_fs);
-      if (f.length < 8) continue;
+      if (f.length < 7) continue;
       records++;
       if (auxShas.contains(f[0])) continue; // drop stash index/untracked nodes
-      out.add(_fullCommit(f));
+      out.add(_pageCommit(f));
     }
     return (
       commits: out,
@@ -1153,7 +1156,7 @@ class GitReader {
   }
 
   /// One `%H %P %an %ae %aI %D %s %b` record (split on [_fs]) with its refs
-  /// and body, as the history walk reads it.
+  /// and body.
   Commit _fullCommit(List<String> f) => Commit(
     sha: f[0],
     parents: f[1].split(' ').where((s) => s.isNotEmpty).toList(),
@@ -1164,12 +1167,34 @@ class GitReader {
     refs: _parseRefs(f[5]),
     message: f[6],
     body: f[7].trimRight(),
-    coauthor: f[7].toLowerCase().contains('co-authored-by:'),
     avatarValue: avatarFor(f[3]),
   );
 
-  /// One commit read the way the history walk reads it, for a commit that
-  /// may lie beyond the loaded page. Null when git does not know [sha].
+  /// One `%H %P %an %ae %aI %D %s` record of the history walk: a commit with
+  /// its refs and no description.
+  Commit _pageCommit(List<String> f) => Commit(
+    sha: f[0],
+    parents: f[1].split(' ').where((s) => s.isNotEmpty).toList(),
+    author: f[2],
+    authorEmail: f[3],
+    date: DateTime.parse(f[4]),
+    dateOffset: isoOffset(f[4]),
+    refs: _parseRefs(f[5]),
+    message: f[6],
+    avatarValue: avatarFor(f[3]),
+  );
+
+  /// The description of commit [sha], everything below its subject line,
+  /// trailing whitespace trimmed; empty when it has none. Null when git does
+  /// not know [sha].
+  Future<String?> commitBody(String sha) async {
+    final r = await _run(['log', '-1', '--format=%b', '--end-of-options', sha]);
+    if (!r.ok) return null;
+    return r.stdout.trimRight();
+  }
+
+  /// One commit with its description, for a commit that may lie beyond the
+  /// loaded page. Null when git does not know [sha].
   Future<Commit?> commit(String sha) async {
     final r = await _run([
       'log',

@@ -10,6 +10,7 @@ import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/lane_layout.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/feedback.dart';
 import 'package:mergelio/state/notes.dart';
 import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/state/settings.dart';
@@ -18,16 +19,15 @@ import 'package:mergelio/state/settings_controller.dart';
 import 'package:mergelio/state/workspace.dart';
 import 'package:mergelio/ui/graph/graph_view.dart';
 
-Commit _c(String sha, {String body = '', List<String> parents = const []}) =>
-    Commit(
-      sha: sha,
-      message: 'msg $sha',
-      body: body,
-      author: 'Tester',
-      authorEmail: 't@e',
-      date: DateTime(2026, 7, 1),
-      parents: parents,
-    );
+// As the graph walk reads it: subject only, the description read on its own.
+Commit _c(String sha, {List<String> parents = const []}) => Commit(
+  sha: sha,
+  message: 'msg $sha',
+  author: 'Tester',
+  authorEmail: 't@e',
+  date: DateTime(2026, 7, 1),
+  parents: parents,
+);
 
 void main() {
   String? clipboard;
@@ -51,6 +51,11 @@ void main() {
   Future<void> openMenu(
     WidgetTester tester, {
     String body = 'the body',
+    // Overrides [body]: the description as a read still running.
+    Future<String?> Function()? bodyRead,
+    // Whether something already holds the description, the way the details
+    // panel does for the commit it shows, so the menu knows it up front.
+    bool bodyKnown = false,
     Map<String, String> notes = const {},
     // Overrides [notes]: the index as a read still running or failed.
     Future<Map<String, String>> Function()? index,
@@ -62,6 +67,9 @@ void main() {
         overrides: [
           workspaceProvider.overrideWith((ref) => workspace),
           bisectStateProvider('/r').overrideWith((ref) => null),
+          commitBodyProvider.overrideWith(
+            (ref, key) => bodyRead != null ? bodyRead() : Future.value(body),
+          ),
           noteIndexProvider('/r').overrideWith(
             (ref) => index != null ? index() : Future.value(notes),
           ),
@@ -79,7 +87,7 @@ void main() {
           home: Scaffold(
             body: GraphList(
               data: RepoData(
-                commits: assignLanes([_c('aaa', body: body, parents: parents)]),
+                commits: assignLanes([_c('aaa', parents: parents)]),
                 branches: const [Branch(name: 'main', current: true)],
               ),
             ),
@@ -88,6 +96,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    if (bodyKnown) {
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(GraphList)),
+      );
+      final sub = container.listen(
+        commitBodyProvider((repo: '/r', sha: 'aaa')),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await tester.pumpAndSettle();
+    }
 
     final row = tester.getCenter(find.text('msg aaa'));
     final gesture = await tester.startGesture(row, buttons: kSecondaryButton);
@@ -142,14 +161,104 @@ void main() {
     expect(clipboard, 'msg aaa\n\nthe body');
   });
 
-  testWidgets('a commit with no body offers no description copy', (
+  testWidgets('copy description reads the body for the commit', (tester) async {
+    await openMenu(tester);
+
+    await tester.tap(find.text('Copy description'));
+    await tester.pumpAndSettle();
+
+    expect(clipboard, 'the body');
+  });
+
+  testWidgets('a commit known to have no body offers no description copy', (
     tester,
   ) async {
-    await openMenu(tester, body: '');
+    await openMenu(tester, body: '', bodyKnown: true);
 
     expect(find.text('Copy summary'), findsOneWidget);
     expect(find.text('Copy description'), findsNothing);
     expect(find.text('Copy message'), findsNothing);
+  });
+
+  testWidgets('the menu opens at once while the body is still read', (
+    tester,
+  ) async {
+    final pending = Completer<String?>();
+    await openMenu(tester, bodyRead: () => pending.future);
+
+    // Not known to be empty, so both are offered rather than waited on.
+    expect(find.text('Copy description'), findsOneWidget);
+    expect(find.text('Copy message'), findsOneWidget);
+
+    await tester.tap(find.text('Copy message'));
+    await tester.pumpAndSettle();
+    expect(clipboard, isNull, reason: 'copied before the body arrived');
+
+    pending.complete('late body');
+    await tester.pumpAndSettle();
+    expect(clipboard, 'msg aaa\n\nlate body');
+  });
+
+  testWidgets('closing the menu lets go of the body it read', (tester) async {
+    await openMenu(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(GraphList)),
+    );
+    final key = commitBodyProvider((repo: '/r', sha: 'aaa'));
+    expect(container.exists(key), isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(container.exists(key), isFalse);
+  });
+
+  testWidgets('a body that cannot be read copies nothing and says so', (
+    tester,
+  ) async {
+    await openMenu(tester, bodyRead: () async => null);
+
+    await tester.tap(find.text('Copy message'));
+    await tester.pumpAndSettle();
+
+    expect(clipboard, isNull, reason: 'a message missing its description');
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(GraphList)),
+    );
+    expect(
+      container.read(toastProvider).map((t) => t.title),
+      contains("Could not read this commit's message"),
+    );
+  });
+
+  testWidgets('a body known unreadable still offers both copies', (
+    tester,
+  ) async {
+    // Unreadable is not empty: the items stay, and say why when picked.
+    await openMenu(tester, bodyRead: () async => null, bodyKnown: true);
+
+    expect(find.text('Copy description'), findsOneWidget);
+    expect(find.text('Copy message'), findsOneWidget);
+  });
+
+  testWidgets('a body that turns out empty copies the summary alone', (
+    tester,
+  ) async {
+    await openMenu(tester, body: '');
+
+    await tester.tap(find.text('Copy message'));
+    await tester.pumpAndSettle();
+    expect(clipboard, 'msg aaa');
+  });
+
+  testWidgets('a description that turns out empty copies nothing', (
+    tester,
+  ) async {
+    await openMenu(tester, body: '');
+
+    await tester.tap(find.text('Copy description'));
+    await tester.pumpAndSettle();
+    expect(clipboard, isNull);
   });
 
   testWidgets('a commit without a note offers to add one', (tester) async {

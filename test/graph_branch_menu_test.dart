@@ -51,6 +51,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          commitBodyProvider.overrideWith((ref, key) async => ''),
           workspaceProvider.overrideWith((ref) => workspace),
           noteIndexProvider('/r').overrideWith((ref) async => const {}),
           bisectStateProvider('/r').overrideWith((ref) => null),

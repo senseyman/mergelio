@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -52,8 +54,18 @@ Widget _harness({
   bool noteFail = false,
   List<String>? noteReads,
   bool tree = false,
+  // The description below the subject, which the graph walk leaves out.
+  String body = '',
+  // Overrides [body]: the description as a read still running.
+  Future<String?>? bodyRead,
+  // Shas whose description was read on its own.
+  List<String>? bodyReads,
 }) => ProviderScope(
   overrides: [
+    commitBodyProvider.overrideWith((ref, key) {
+      bodyReads?.add(key.sha);
+      return bodyRead ?? Future.value(body);
+    }),
     if (git != null) gitServiceProvider.overrideWithValue(git),
     noteIndexProvider.overrideWith((ref, repo) async => noteIndex),
     commitNoteProvider.overrideWith((ref, key) async {
@@ -481,16 +493,71 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _harness(
-        commit: _commit.copyWith(
-          body: 'Explains the why.\n\nSecond paragraph.',
-        ),
-      ),
+      _harness(body: 'Explains the why.\n\nSecond paragraph.'),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('feat: something'), findsOneWidget);
     expect(find.text('Explains the why.\n\nSecond paragraph.'), findsOneWidget);
+  });
+
+  testWidgets('a commit with no description shows none', (tester) async {
+    await tester.pumpWidget(_harness());
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Copy description'), findsNothing);
+    expect(find.text('Co-authored'), findsNothing);
+  });
+
+  testWidgets('a commit read with its description shows it at once', (
+    tester,
+  ) async {
+    // Picked from the reflog or a review: read on its own, body included.
+    await tester.pumpWidget(
+      _harness(
+        commit: _commit.copyWith(body: 'Already here.'),
+        bodyRead: Completer<String?>().future,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Already here.'), findsOneWidget);
+  });
+
+  testWidgets('a commit read with its description is not read again', (
+    tester,
+  ) async {
+    final reads = <String>[];
+    await tester.pumpWidget(
+      _harness(
+        commit: _commit.copyWith(body: 'Already here.'),
+        bodyReads: reads,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Already here.'), findsOneWidget);
+    expect(reads, isEmpty);
+  });
+
+  testWidgets('a graph row has its description read', (tester) async {
+    final reads = <String>[];
+    await tester.pumpWidget(_harness(body: 'Read for it.', bodyReads: reads));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Read for it.'), findsOneWidget);
+    expect(reads, [_commit.sha]);
+  });
+
+  testWidgets('marks a commit co-authored from its description', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _harness(body: 'Paired on it.\n\nCo-authored-by: Ada <ada@example.com>'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Co-authored'), findsOneWidget);
   });
 
   testWidgets('WIP shortcut appears only when the tree is dirty and selects '

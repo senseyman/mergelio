@@ -331,6 +331,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get rewordTitle => 'कमिट मैसेज संपादित करें';
 
   @override
+  String get commitMessageUnreadable => 'इस कमिट का मैसेज पढ़ा नहीं जा सका';
+
+  @override
   String get rewordPushedTitle => 'पुश किया गया कमिट दोबारा लिखें?';
 
   @override

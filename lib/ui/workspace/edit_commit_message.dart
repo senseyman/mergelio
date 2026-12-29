@@ -7,7 +7,9 @@ import '../../domain/git/models.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../state/ai_commit.dart';
 import '../../state/commit_composer.dart';
+import '../../state/feedback.dart';
 import '../../state/repo_actions.dart';
+import '../../state/repo_data.dart';
 import '../common/ai_message_dialog.dart';
 import '../common/confirm.dart';
 import '../common/dialogs.dart';
@@ -33,11 +35,30 @@ Future<void> editCommitMessage(
   // "open, change nothing, save" compares equal instead of rewriting history
   // just to strip whitespace.
   final summary = commit.message.trim();
-  final description = commit.body.trim();
+  // The description is read for the commit: one from the graph carries its
+  // subject only. Started here, with every other read, and awaited after.
+  final bodyRead = commit.body.isNotEmpty
+      ? Future<String?>.value(commit.body)
+      : ref.read(commitBodyProvider((repo: repoPath, sha: commit.sha)).future);
   // Read now for the same reason: the AI button can be pressed long after.
   final generator = ref.read(aiCommitGeneratorProvider);
   final git = ref.read(gitServiceProvider);
   final conventional = ref.read(composerPrefsProvider(repoPath)).conventional;
+  final toasts = ref.read(toastProvider.notifier);
+  String? body;
+  try {
+    body = await bodyRead;
+  } on Object {
+    body = null;
+  }
+  // An empty prefill for a description that could not be read would be
+  // saved over the real one by anyone who only meant to fix the subject.
+  if (body == null) {
+    toasts.show(l.commitMessageUnreadable, kind: ToastKind.warning);
+    return;
+  }
+  final description = body.trim();
+  if (!context.mounted) return;
   final edited = await showCommitMessageDialog(
     context,
     title: l.rewordTitle,

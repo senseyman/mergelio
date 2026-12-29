@@ -1648,6 +1648,42 @@ class _CommitContextMenu extends ConsumerWidget {
     final hasNote =
         ref.read(noteIndexProvider(path)).valueOrNull?.containsKey(sha) ??
         false;
+    // The walk reads subjects only, so the description is read on its own —
+    // and, for the same reason as the notes above, not waited on here. Known
+    // already when this commit is the one in the details panel; otherwise the
+    // read starts now and is held for as long as the menu is open, so a copy
+    // picked from it rarely waits. Only a description known to be empty takes
+    // the two items away: one that copies an empty string reads as broken. One
+    // that could not be read is not empty, and says so when picked rather than
+    // hand over a message missing its description.
+    final bodyKey = commitBodyProvider((repo: path, sha: sha));
+    final bodyHold = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).listen(bodyKey, (_, _) {});
+    final bodyNow = bodyHold.read();
+    final noBody = bodyNow.valueOrNull?.trim().isEmpty ?? false;
+    final toasts = ref.read(toastProvider.notifier);
+    Future<void> copyBody({required bool withSummary}) async {
+      String? read;
+      try {
+        read = await ref.read(bodyKey.future);
+      } on Object {
+        read = null;
+      }
+      if (read == null) {
+        toasts.show(l.commitMessageUnreadable, kind: ToastKind.warning);
+        return;
+      }
+      final body = read.trim();
+      if (withSummary) {
+        await Clipboard.setData(
+          ClipboardData(text: joinCommitMessage(commit.message, body)),
+        );
+      } else if (body.isNotEmpty) {
+        await Clipboard.setData(ClipboardData(text: body));
+      }
+    }
 
     PopupMenuItem<void> item(
       String label,
@@ -1665,227 +1701,227 @@ class _CommitContextMenu extends ConsumerWidget {
       ),
     );
 
-    await showContextMenu<void>(
-      context: context,
-      position: at,
-      items: [
-        if (picked > 1) ...[
+    try {
+      await showContextMenu<void>(
+        context: context,
+        position: at,
+        items: [
+          if (picked > 1) ...[
+            item(
+              l.pickMenuCherryPick(picked),
+              () => cherryPickPicks(ref, l, path, commits),
+            ),
+            item(
+              l.pickMenuNoCommit(picked),
+              () => cherryPickPicks(ref, l, path, commits, noCommit: true),
+            ),
+            const PopupMenuDivider(),
+          ],
+          item(l.menuCheckout, () => actions.checkout(sha)),
+          item(l.menuCreateBranch, () async {
+            final name = await showInputDialog(
+              context,
+              title: l.ropCreateBranchTitle,
+              label: l.ropBranchName,
+            );
+            if (name != null) await actions.createBranch(name, at: sha);
+          }),
           item(
-            l.pickMenuCherryPick(picked),
-            () => cherryPickPicks(ref, l, path, commits),
+            l.menuCreateTag,
+            () => showTagDialog(context, ref, path, at: sha),
           ),
           item(
-            l.pickMenuNoCommit(picked),
-            () => cherryPickPicks(ref, l, path, commits, noCommit: true),
+            l.menuCherryPick,
+            () => _replay(context, ref, path, MainlineOp.cherryPick),
           ),
-          const PopupMenuDivider(),
-        ],
-        item(l.menuCheckout, () => actions.checkout(sha)),
-        item(l.menuCreateBranch, () async {
-          final name = await showInputDialog(
-            context,
-            title: l.ropCreateBranchTitle,
-            label: l.ropBranchName,
-          );
-          if (name != null) await actions.createBranch(name, at: sha);
-        }),
-        item(l.menuCreateTag, () => showTagDialog(context, ref, path, at: sha)),
-        item(
-          l.menuCherryPick,
-          () => _replay(context, ref, path, MainlineOp.cherryPick),
-        ),
-        item(
-          l.menuRevert,
-          () => _replay(context, ref, path, MainlineOp.revert),
-        ),
-        item(l.menuRebaseHere, () async {
-          final steps = await actions.rebaseStepsFrom(sha);
-          if (steps.isEmpty) return;
-          if (await actions.rebaseCrossesMerge(sha)) {
-            ref
-                .read(toastProvider.notifier)
-                .show(
-                  l.gvCannotRebaseTitle,
-                  description: l.gvCannotRebaseBody(commit.shortSha),
-                  kind: ToastKind.warning,
-                );
-            return;
-          }
-          final stacked = await actions.rebaseStackedBranches(sha);
-          if (!context.mounted) return;
-          // Read now: the editor stays open while the graph below it is
-          // rebuilt, so nothing of this widget may be used from inside it.
-          final generator = ref.read(aiCommitGeneratorProvider);
-          final git = ref.read(gitServiceProvider);
-          final conventional = ref
-              .read(composerPrefsProvider(path))
-              .conventional;
-          final plan = await showRebaseEditor(
-            context,
-            steps: steps,
-            onto: commit.shortSha,
-            stackedBranches: [for (final b in stacked.values) ...b],
-            aiModel: generator?.model,
-            onAiReword: generator == null
-                ? null
-                : (editorContext, step) => showAiMessageDialog(
-                    editorContext,
-                    generator: generator,
-                    input: () => commitAiInput(
-                      git,
-                      path,
-                      step.sha,
-                      CommitContextKind.reword,
-                      conventional: conventional,
+          item(
+            l.menuRevert,
+            () => _replay(context, ref, path, MainlineOp.revert),
+          ),
+          item(l.menuRebaseHere, () async {
+            final steps = await actions.rebaseStepsFrom(sha);
+            if (steps.isEmpty) return;
+            if (await actions.rebaseCrossesMerge(sha)) {
+              ref
+                  .read(toastProvider.notifier)
+                  .show(
+                    l.gvCannotRebaseTitle,
+                    description: l.gvCannotRebaseBody(commit.shortSha),
+                    kind: ToastKind.warning,
+                  );
+              return;
+            }
+            final stacked = await actions.rebaseStackedBranches(sha);
+            if (!context.mounted) return;
+            // Read now: the editor stays open while the graph below it is
+            // rebuilt, so nothing of this widget may be used from inside it.
+            final generator = ref.read(aiCommitGeneratorProvider);
+            final git = ref.read(gitServiceProvider);
+            final conventional = ref
+                .read(composerPrefsProvider(path))
+                .conventional;
+            final plan = await showRebaseEditor(
+              context,
+              steps: steps,
+              onto: commit.shortSha,
+              stackedBranches: [for (final b in stacked.values) ...b],
+              aiModel: generator?.model,
+              onAiReword: generator == null
+                  ? null
+                  : (editorContext, step) => showAiMessageDialog(
+                      editorContext,
+                      generator: generator,
+                      input: () => commitAiInput(
+                        git,
+                        path,
+                        step.sha,
+                        CommitContextKind.reword,
+                        conventional: conventional,
+                      ),
                     ),
-                  ),
-          );
-          if (plan == null) return;
-          // Unchanged picks onto an ancestor replay to the same shas, so a
-          // stacked branch has nowhere to move either.
-          if (await actions.isRebaseRedundant(sha, steps, plan.steps)) {
-            ref
-                .read(toastProvider.notifier)
-                .show(
-                  l.gvNothingToRebaseTitle,
-                  description: l.gvNothingToRebaseBody(commit.shortSha),
-                );
-            return;
-          }
-          await actions.rebase(
-            sha,
-            plan.steps,
-            updateRefs: plan.updateRefs,
-            aiSquash: plan.aiSquash,
-          );
-        }),
-        item(l.menuCreateFixup, () => actions.prepareFixup(commit.message)),
-        item(l.menuResetMixed, () async {
-          final ok = await confirmDestructive(
-            ref,
-            context,
-            title: l.gvResetMixedTitle(commit.shortSha),
-            body: l.gvResetMixedBody,
-            confirmLabel: l.gvResetMixed,
-          );
-          if (ok) await actions.resetMixed(sha);
-        }),
-        item(l.menuResetHard, () async {
-          final ok = await confirmDestructive(
-            ref,
-            context,
-            title: l.gvResetTitle(commit.shortSha),
-            body: l.gvResetBody,
-            confirmLabel: l.gvResetHard,
-          );
-          if (ok) await actions.resetHard(sha);
-        }, danger: true),
-        const PopupMenuDivider(),
-        // The marked commit is the one place the mark can be taken back: it
-        // has no second side to compare against, and re-marking it would be a
-        // no-op that leaves the user stuck with a mark they changed their mind
-        // about.
-        if (marked)
-          item(l.menuClearCompareMark, () {
-            ref.read(compareMarkProvider.notifier).state = null;
-          })
-        else
-          item(l.menuMarkCompare, () {
-            ref.read(compareMarkProvider.notifier).state = CompareMark(
-              repoPath: path,
-              sha: sha,
+            );
+            if (plan == null) return;
+            // Unchanged picks onto an ancestor replay to the same shas, so a
+            // stacked branch has nowhere to move either.
+            if (await actions.isRebaseRedundant(sha, steps, plan.steps)) {
+              ref
+                  .read(toastProvider.notifier)
+                  .show(
+                    l.gvNothingToRebaseTitle,
+                    description: l.gvNothingToRebaseBody(commit.shortSha),
+                  );
+              return;
+            }
+            await actions.rebase(
+              sha,
+              plan.steps,
+              updateRefs: plan.updateRefs,
+              aiSquash: plan.aiSquash,
             );
           }),
-        // The mark is the left side; this commit is the right one. A mark from
-        // another repository resolves against the wrong history, so it is not
-        // offered here either.
-        if (mark != null && mark.repoPath == path && !marked)
-          item(l.menuCompareWith(compareRefLabel(mark.sha)), () {
-            ref.read(compareTargetProvider.notifier).state = CompareTarget(
-              repoPath: path,
-              from: mark.sha,
-              to: sha,
+          item(l.menuCreateFixup, () => actions.prepareFixup(commit.message)),
+          item(l.menuResetMixed, () async {
+            final ok = await confirmDestructive(
+              ref,
+              context,
+              title: l.gvResetMixedTitle(commit.shortSha),
+              body: l.gvResetMixedBody,
+              confirmLabel: l.gvResetMixed,
             );
-            ref.read(compareMarkProvider.notifier).state = null;
+            if (ok) await actions.resetMixed(sha);
           }),
-        const PopupMenuDivider(),
-        item(
-          l.menuEditMessage,
-          () => editCommitMessage(context, ref, repoPath: path, commit: commit),
-        ),
-        // A root commit has no parent to step back to, and a merge cannot be
-        // taken apart into a line of commits. A split acts on one commit, so
-        // it is not offered where the menu speaks for several picked rows.
-        if (commit.parents.length == 1 && picked <= 1)
-          item(
-            l.menuSplitCommit,
-            () => splitCommit(context, ref, repoPath: path, sha: sha),
-          ),
-        item(
-          hasNote ? l.menuEditNote : l.menuAddNote,
-          () => editCommitNote(context, ref, repoPath: path, sha: sha),
-        ),
-        if (hasNote)
-          item(l.menuRemoveNote, () => actions.removeNote(sha), danger: true),
-        // One menu covers the whole row, gutter included, so a right-click
-        // anywhere on it reaches both the commit's actions and the names of
-        // the branches sitting on it — each named, since a row can carry
-        // several. They lead the copy group: reaching a branch name was one
-        // click on its chip before, and it stays near the top here.
-        for (final label in branchLabels)
-          item(
-            l.sbCopyNamed(label),
-            () => Clipboard.setData(ClipboardData(text: label)),
-          ),
-        item(
-          l.menuCopySummary,
-          () => Clipboard.setData(ClipboardData(text: commit.message)),
-        ),
-        // A commit with no body has nothing to copy under either label, and an
-        // item that silently copies an empty string reads as broken.
-        if (commit.body.trim().isNotEmpty) ...[
-          item(
-            l.menuCopyDescription,
-            () => Clipboard.setData(ClipboardData(text: commit.body)),
-          ),
-          item(
-            l.menuCopyMessage,
-            () => Clipboard.setData(
-              ClipboardData(
-                text: joinCommitMessage(commit.message, commit.body),
-              ),
-            ),
-          ),
-        ],
-        item(l.menuCopySha, () => Clipboard.setData(ClipboardData(text: sha))),
-        // Nothing bisect-related is offered while the state is unknown, so
-        // the divider that heads the group goes with it. `git bisect start`
-        // on a hunt already running throws its refs away and exits 0, which
-        // is one click between a failed read and a search that is gone.
-        if (!bisect.unknown) ...[
+          item(l.menuResetHard, () async {
+            final ok = await confirmDestructive(
+              ref,
+              context,
+              title: l.gvResetTitle(commit.shortSha),
+              body: l.gvResetBody,
+              confirmLabel: l.gvResetHard,
+            );
+            if (ok) await actions.resetHard(sha);
+          }, danger: true),
           const PopupMenuDivider(),
-          // Starting only makes sense with no bisect already in progress, and
-          // recording a verdict only makes sense with one running — the two
-          // groups are mutually exclusive, never shown together.
-          if (bisect.bisect == null)
-            item(l.bisectMenuStart, () => actions.startBisect(sha))
-          else ...[
+          // The marked commit is the one place the mark can be taken back: it
+          // has no second side to compare against, and re-marking it would be a
+          // no-op that leaves the user stuck with a mark they changed their mind
+          // about.
+          if (marked)
+            item(l.menuClearCompareMark, () {
+              ref.read(compareMarkProvider.notifier).state = null;
+            })
+          else
+            item(l.menuMarkCompare, () {
+              ref.read(compareMarkProvider.notifier).state = CompareMark(
+                repoPath: path,
+                sha: sha,
+              );
+            }),
+          // The mark is the left side; this commit is the right one. A mark from
+          // another repository resolves against the wrong history, so it is not
+          // offered here either.
+          if (mark != null && mark.repoPath == path && !marked)
+            item(l.menuCompareWith(compareRefLabel(mark.sha)), () {
+              ref.read(compareTargetProvider.notifier).state = CompareTarget(
+                repoPath: path,
+                from: mark.sha,
+                to: sha,
+              );
+              ref.read(compareMarkProvider.notifier).state = null;
+            }),
+          const PopupMenuDivider(),
+          item(
+            l.menuEditMessage,
+            () =>
+                editCommitMessage(context, ref, repoPath: path, commit: commit),
+          ),
+          // A root commit has no parent to step back to, and a merge cannot be
+          // taken apart into a line of commits. A split acts on one commit, so
+          // it is not offered where the menu speaks for several picked rows.
+          if (commit.parents.length == 1 && picked <= 1)
             item(
-              l.bisectMenuGood,
-              () => actions.markBisect(sha, BisectKind.good),
+              l.menuSplitCommit,
+              () => splitCommit(context, ref, repoPath: path, sha: sha),
             ),
+          item(
+            hasNote ? l.menuEditNote : l.menuAddNote,
+            () => editCommitNote(context, ref, repoPath: path, sha: sha),
+          ),
+          if (hasNote)
+            item(l.menuRemoveNote, () => actions.removeNote(sha), danger: true),
+          // One menu covers the whole row, gutter included, so a right-click
+          // anywhere on it reaches both the commit's actions and the names of
+          // the branches sitting on it — each named, since a row can carry
+          // several. They lead the copy group: reaching a branch name was one
+          // click on its chip before, and it stays near the top here.
+          for (final label in branchLabels)
             item(
-              l.bisectMenuBad,
-              () => actions.markBisect(sha, BisectKind.bad),
+              l.sbCopyNamed(label),
+              () => Clipboard.setData(ClipboardData(text: label)),
             ),
-            item(
-              l.bisectMenuSkip,
-              () => actions.markBisect(sha, BisectKind.skip),
-            ),
+          item(
+            l.menuCopySummary,
+            () => Clipboard.setData(ClipboardData(text: commit.message)),
+          ),
+          if (!noBody) ...[
+            item(l.menuCopyDescription, () => copyBody(withSummary: false)),
+            item(l.menuCopyMessage, () => copyBody(withSummary: true)),
+          ],
+          item(
+            l.menuCopySha,
+            () => Clipboard.setData(ClipboardData(text: sha)),
+          ),
+          // Nothing bisect-related is offered while the state is unknown, so
+          // the divider that heads the group goes with it. `git bisect start`
+          // on a hunt already running throws its refs away and exits 0, which
+          // is one click between a failed read and a search that is gone.
+          if (!bisect.unknown) ...[
+            const PopupMenuDivider(),
+            // Starting only makes sense with no bisect already in progress, and
+            // recording a verdict only makes sense with one running — the two
+            // groups are mutually exclusive, never shown together.
+            if (bisect.bisect == null)
+              item(l.bisectMenuStart, () => actions.startBisect(sha))
+            else ...[
+              item(
+                l.bisectMenuGood,
+                () => actions.markBisect(sha, BisectKind.good),
+              ),
+              item(
+                l.bisectMenuBad,
+                () => actions.markBisect(sha, BisectKind.bad),
+              ),
+              item(
+                l.bisectMenuSkip,
+                () => actions.markBisect(sha, BisectKind.skip),
+              ),
+            ],
           ],
         ],
-      ],
-    );
+      );
+    } finally {
+      // A copy picked from the menu has already taken the read it waits on.
+      bodyHold.close();
+    }
   }
 
   @override

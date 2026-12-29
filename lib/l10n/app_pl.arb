@@ -102,6 +102,7 @@
   "menuClearCompareMark": "Usuń znacznik porównania",
   "menuCompareWith": "Porównaj z {ref}",
   "rewordTitle": "Edytuj komunikat commita",
+  "commitMessageUnreadable": "Nie udało się odczytać komunikatu tego commita",
   "rewordPushedTitle": "Przepisać wypchnięty commit?",
   "rewordPushedBody": "Ten commit jest już na {branches}. Zmiana jego komunikatu przepisuje historię, więc gałąź będzie wymagała wymuszonego wypchnięcia, a każdy, kto ją ściągnął, będzie musiał wykonać reset.",
   "rewordPushedConfirm": "Przepisz mimo to",

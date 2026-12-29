@@ -35,7 +35,10 @@ abstract class Commit with _$Commit {
     required String sha,
     required String message,
     // Commit body (everything after the subject line); empty when the commit
-    // has no description. Trailing whitespace is trimmed.
+    // has no description. Trailing whitespace is trimmed. Also empty for
+    // every commit of the graph's history walk, which reads subjects only:
+    // descriptions are most of what a walk would otherwise transfer and parse.
+    // Read one with [GitReader.commitBody] where it is shown.
     @Default('') String body,
     required String author,
     required String authorEmail,
@@ -46,7 +49,6 @@ abstract class Commit with _$Commit {
     Duration? dateOffset,
     @Default([]) List<String> parents,
     @Default([]) List<GitRef> refs,
-    @Default(false) bool coauthor,
     // Deterministic author avatar colour (ARGB), derived from the email.
     @Default(0) int avatarValue,
     // Graph layout — populated by the lane algorithm, not by the reader.
@@ -215,3 +217,8 @@ abstract class SquashLink with _$SquashLink {
   const factory SquashLink({required String fromSha, required String toSha}) =
       _SquashLink;
 }
+
+/// Whether a commit description credits a co-author with a
+/// `Co-authored-by:` trailer, in any letter case.
+bool mentionsCoauthor(String body) =>
+    body.toLowerCase().contains('co-authored-by:');
