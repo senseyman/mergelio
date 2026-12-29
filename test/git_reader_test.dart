@@ -321,6 +321,121 @@ void main() {
     });
   });
 
+  group('commitPageAfter', () {
+    // History the first page cannot reach through parents alone: a stash
+    // with snapshots, an annotated tag on an old commit, and an unrelated
+    // branch whose tip may sort past any page boundary.
+    setUp(() async {
+      await g(['tag', '-a', '-m', 'old', 'v0.1', 'HEAD~2']);
+      await g(['stash', 'push', '-q', '-u', '-m', 'wip']);
+      await g(['checkout', '-q', '--orphan', 'island']);
+      await g(['rm', '-rfq', '.']);
+      for (final n in ['i1', 'i2']) {
+        await write('$n.txt', '$n\n');
+        await g(['add', '$n.txt']);
+        await g(['commit', '-q', '-m', n]);
+      }
+      await g(['checkout', '-q', 'main']);
+    });
+
+    // Every commit sits above all of its parents that are in the list.
+    void expectTopological(List<Commit> commits) {
+      final seen = <String>{};
+      for (final c in commits.reversed) {
+        for (final p in c.parents) {
+          if (commits.any((o) => o.sha == p)) {
+            expect(seen, contains(p), reason: '${c.sha} above its parent $p');
+          }
+        }
+        seen.add(c.sha);
+      }
+    }
+
+    test('the rest of history follows any first page exactly once', () async {
+      final whole = await reader().commitPage();
+      for (var size = 1; size <= whole.commits.length; size++) {
+        final first = await reader().commitPage(maxCount: size);
+        final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+        final rest = await reader().commitPageAfter(
+          frontier: layout.frontier,
+          loaded: {for (final c in first.commits) c.sha},
+        );
+        final all = [...first.commits, ...rest.commits];
+
+        expect(
+          all.map((c) => c.sha).toList()..sort(),
+          whole.commits.map((c) => c.sha).toList()..sort(),
+          reason: 'first page of $size',
+        );
+        expect(rest.truncated, isFalse);
+        expectTopological(all);
+      }
+    });
+
+    test('paging one commit at a time reaches the root', () async {
+      final whole = await reader().commitPage();
+      final first = await reader().commitPage(maxCount: 1);
+      final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+      final all = [...first.commits];
+      var more = first.truncated;
+      while (more) {
+        final next = await reader().commitPageAfter(
+          frontier: layout.frontier,
+          loaded: {for (final c in all) c.sha},
+          maxCount: 1,
+        );
+        layout.add(next.commits, hidden: next.hidden);
+        all.addAll(next.commits);
+        more = next.truncated;
+        expect(all.length, lessThanOrEqualTo(whole.commits.length));
+      }
+
+      expect(all, hasLength(whole.commits.length));
+      expect(
+        all.map((c) => c.sha).toSet(),
+        whole.commits.map((c) => c.sha).toSet(),
+      );
+      expect(layout.frontier, isEmpty);
+    });
+
+    test('carries decorations and leaves stash snapshots out', () async {
+      final stash = (await reader().stashes()).first;
+      final first = await reader().commitPage(maxCount: 1);
+      final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+      final rest = await reader().commitPageAfter(
+        frontier: layout.frontier,
+        loaded: {for (final c in first.commits) c.sha},
+      );
+      final all = [...first.commits, ...rest.commits];
+
+      expect(all.where((c) => c.sha == stash.sha), hasLength(1));
+      final snapshots = all
+          .firstWhere((c) => c.sha == stash.sha)
+          .parents
+          .skip(1);
+      expect(rest.hidden, containsAll(snapshots));
+      for (final s in snapshots) {
+        expect(all.map((c) => c.sha), isNot(contains(s)));
+      }
+      expect(
+        all.expand((c) => c.refs).map((r) => r.name),
+        containsAll(['island', 'v0.1']),
+      );
+    });
+
+    test('nothing left to walk is an empty, final page', () async {
+      final whole = await reader().commitPage();
+      final layout = LaneLayout()..add(whole.commits, hidden: whole.hidden);
+      final rest = await reader().commitPageAfter(
+        frontier: layout.frontier,
+        loaded: {for (final c in whole.commits) c.sha},
+        maxCount: 5,
+      );
+      expect(rest.commits, isEmpty);
+      expect(rest.truncated, isFalse);
+    });
+  });
+
   group('squashLinks', () {
     late Directory sdir;
 

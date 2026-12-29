@@ -94,9 +94,7 @@ void main() {
     expect(container.read(commitLimitProvider('/r')), commitPageSize * 2);
   });
 
-  testWidgets('each further page doubles rather than adding a page', (
-    tester,
-  ) async {
+  testWidgets('each further page adds one page', (tester) async {
     tester.view.physicalSize = const Size(1400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -128,9 +126,9 @@ void main() {
       tester.element(find.byType(GraphList)),
     );
 
-    // A raised limit re-walks from scratch, so a constant step would make
-    // reaching the end of a long history cost 2k+4k+6k+… commits walked.
-    expect(container.read(commitLimitProvider('/r')), commitPageSize * 4);
+    // A raised limit continues the walk from where it stopped, so every page
+    // costs the same and none balloons as the history gets deeper.
+    expect(container.read(commitLimitProvider('/r')), commitPageSize * 3);
   });
 
   testWidgets('the loading row renders with no repo tab active', (

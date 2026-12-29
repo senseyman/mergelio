@@ -258,7 +258,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('search:older')));
     await tester.pump();
 
-    expect(container.read(commitLimitProvider('/r')), before * 2);
+    expect(container.read(commitLimitProvider('/r')), before + commitPageSize);
   });
 
   testWidgets('a double click on older matches loads one page, not two', (
@@ -276,7 +276,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('search:older')));
     await tester.pump();
 
-    expect(container.read(commitLimitProvider('/r')), before * 2);
+    expect(container.read(commitLimitProvider('/r')), before + commitPageSize);
   });
 
   testWidgets('a query change that lands while the picker is open is kept', (

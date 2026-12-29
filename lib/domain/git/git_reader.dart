@@ -67,12 +67,14 @@ class GitReader {
     List<String> args, {
     Duration? timeout,
     GitCancel? cancel,
+    String? stdin,
   }) => git.run(
     args,
     repoPath: repoPath,
     timeout: timeout,
     environment: _readEnvironment,
     cancel: cancel,
+    stdin: stdin,
   );
 
   /// `-U<n>` for an explicit context width, or nothing to keep git's default.
@@ -213,7 +215,7 @@ class GitReader {
       '--decorate=full',
       '-z',
       if (maxCount != null) '--max-count=$maxCount',
-      '--pretty=format:%H$_fs%P$_fs%an$_fs%ae$_fs%aI$_fs%D$_fs%s$_fs%b',
+      _pageFormat,
       ...stashShas,
     ], timeout: _historyTimeout);
     if (!r.ok) {
@@ -230,12 +232,22 @@ class GitReader {
       }
       throw GitException('git log failed', r);
     }
+    return _parsePage(r.stdout, auxShas, maxCount);
+  }
 
+  static const _pageFormat =
+      '--pretty=format:%H$_fs%P$_fs%an$_fs%ae$_fs%aI$_fs%D$_fs%s$_fs%b';
+
+  ({List<Commit> commits, bool truncated, Set<String> hidden}) _parsePage(
+    String stdout,
+    Set<String> auxShas,
+    int? maxCount,
+  ) {
     final out = <Commit>[];
     // Records git emitted, before the stash nodes are dropped — the only exact
     // measure of whether `--max-count` cut the walk short.
     var records = 0;
-    for (final rec in r.stdout.split(_rs)) {
+    for (final rec in stdout.split(_rs)) {
       final f = rec.split(_fs);
       if (f.length < 8) continue;
       records++;
@@ -247,6 +259,70 @@ class GitReader {
       truncated: maxCount != null && records >= maxCount,
       hidden: auxShas,
     );
+  }
+
+  /// The page of history that follows commits already shown, without walking
+  /// those again. [loaded] is every commit shown so far and [frontier] the
+  /// parents their lanes still wait for (the lane layout's frontier).
+  ///
+  /// What is shown came off a topological walk, so it holds every descendant
+  /// of anything it holds: no commit left to show has a shown ancestor. The
+  /// rest of history is therefore exactly what the frontier and the start
+  /// refs not shown yet reach, and walking from those alone — topologically
+  /// again — yields it in an order that may follow the shown commits. A start
+  /// ref can lie past the frontier when its history joins nothing shown, such
+  /// as an unrelated branch or an old stash.
+  Future<({List<Commit> commits, bool truncated, Set<String> hidden})>
+  commitPageAfter({
+    required Set<String> frontier,
+    required Set<String> loaded,
+    int? maxCount,
+    GraphRefFilter filter = GraphRefFilter.none,
+  }) async {
+    final start = filter.walkStart(
+      liveSolo: filter.solo.isEmpty
+          ? const <String>{}
+          : await _existingRefs(filter.solo),
+    );
+    final (:stashShas, :auxShas) = start.stashes
+        ? await stashWalk()
+        : (stashShas: const <String>[], auxShas: const <String>{});
+
+    // The commits the start refs name, tags peeled: a tag object's own sha is
+    // never among the shown commits, and walking it again would revisit them.
+    final tips = await _run([
+      'rev-list',
+      '--no-walk=unsorted',
+      if (start.stashes) ...notesWalkExcludes,
+      ...start.args,
+      ...stashShas,
+    ], timeout: _historyTimeout);
+    if (!tips.ok) throw GitException('git rev-list failed', tips);
+    final roots = <String>{
+      ...frontier,
+      for (final t in const LineSplitter().convert(tips.stdout))
+        if (t.isNotEmpty && !loaded.contains(t)) t,
+    };
+    if (roots.isEmpty) {
+      return (commits: const <Commit>[], truncated: false, hidden: auxShas);
+    }
+
+    final r = await _run(
+      [
+        'log',
+        '--topo-order',
+        '--decorate=full',
+        '-z',
+        if (maxCount != null) '--max-count=$maxCount',
+        _pageFormat,
+        // The roots can run to thousands on a repository with many old tags.
+        '--stdin',
+      ],
+      timeout: _historyTimeout,
+      stdin: '${roots.join('\n')}\n',
+    );
+    if (!r.ok) throw GitException('git log failed', r);
+    return _parsePage(r.stdout, auxShas, maxCount);
   }
 
   /// The refs matching [refs] (full names), in one listing for them all. A
