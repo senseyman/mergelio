@@ -102,7 +102,7 @@
   "menuClearCompareMark": "Rimuovi segno di confronto",
   "menuCompareWith": "Confronta con {ref}",
   "rewordTitle": "Modifica messaggio di commit",
-  "rewordCouldNotRead": "Impossibile leggere il messaggio di questo commit",
+  "commitMessageUnreadable": "Impossibile leggere il messaggio di questo commit",
   "rewordPushedTitle": "Riscrivere un commit già inviato?",
   "rewordPushedBody": "Questo commit è già su {branches}. Cambiarne il messaggio riscrive la cronologia: il branch richiederà un force push e chi lo ha già scaricato con pull dovrà fare un reset.",
   "rewordPushedConfirm": "Riscrivi comunque",

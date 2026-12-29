@@ -126,7 +126,6 @@ void main() {
       final head = (await reader().commits()).first;
       expect(head.message, 'Subject line');
       expect(head.body, isEmpty);
-      expect(head.coauthor, isFalse);
     });
 
     test('neither page of the walk asks git for descriptions', () async {
@@ -184,7 +183,7 @@ void main() {
       final sha = (await reader().commits()).first.sha;
       final one = await reader().commit(sha);
       expect(one!.body, startsWith('First body paragraph.'));
-      expect(one.coauthor, isTrue);
+      expect(mentionsCoauthor(one.body), isTrue);
     });
   });
 

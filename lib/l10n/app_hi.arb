@@ -102,7 +102,7 @@
   "menuClearCompareMark": "तुलना का चिह्न हटाएँ",
   "menuCompareWith": "{ref} से तुलना करें",
   "rewordTitle": "कमिट मैसेज संपादित करें",
-  "rewordCouldNotRead": "इस कमिट का मैसेज पढ़ा नहीं जा सका",
+  "commitMessageUnreadable": "इस कमिट का मैसेज पढ़ा नहीं जा सका",
   "rewordPushedTitle": "पुश किया गया कमिट दोबारा लिखें?",
   "rewordPushedBody": "यह कमिट पहले से {branches} पर है। इसका मैसेज बदलने से इतिहास दोबारा लिखा जाता है, इसलिए ब्रांच को फ़ोर्स पुश की ज़रूरत होगी और जिसने भी इसे पुल किया है उसे रीसेट करना होगा।",
   "rewordPushedConfirm": "फिर भी दोबारा लिखें",

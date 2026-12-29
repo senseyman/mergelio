@@ -37,9 +37,9 @@ Future<void> editCommitMessage(
   final summary = commit.message.trim();
   // The description is read for the commit: one from the graph carries its
   // subject only. Started here, with every other read, and awaited after.
-  final bodyRead = ref.read(
-    commitBodyProvider((repo: repoPath, sha: commit.sha)).future,
-  );
+  final bodyRead = commit.body.isNotEmpty
+      ? Future<String?>.value(commit.body)
+      : ref.read(commitBodyProvider((repo: repoPath, sha: commit.sha)).future);
   // Read now for the same reason: the AI button can be pressed long after.
   final generator = ref.read(aiCommitGeneratorProvider);
   final git = ref.read(gitServiceProvider);
@@ -54,7 +54,7 @@ Future<void> editCommitMessage(
   // An empty prefill for a description that could not be read would be
   // saved over the real one by anyone who only meant to fix the subject.
   if (body == null) {
-    toasts.show(l.rewordCouldNotRead, kind: ToastKind.warning);
+    toasts.show(l.commitMessageUnreadable, kind: ToastKind.warning);
     return;
   }
   final description = body.trim();

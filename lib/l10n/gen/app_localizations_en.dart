@@ -332,7 +332,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rewordTitle => 'Edit commit message';
 
   @override
-  String get rewordCouldNotRead => 'Could not read this commit\'s message';
+  String get commitMessageUnreadable => 'Could not read this commit\'s message';
 
   @override
   String get rewordPushedTitle => 'Rewrite a pushed commit?';

@@ -49,8 +49,6 @@ abstract class Commit with _$Commit {
     Duration? dateOffset,
     @Default([]) List<String> parents,
     @Default([]) List<GitRef> refs,
-    // Whether [body] names a co-author; false wherever [body] was not read.
-    @Default(false) bool coauthor,
     // Deterministic author avatar colour (ARGB), derived from the email.
     @Default(0) int avatarValue,
     // Graph layout — populated by the lane algorithm, not by the reader.

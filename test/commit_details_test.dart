@@ -58,11 +58,14 @@ Widget _harness({
   String body = '',
   // Overrides [body]: the description as a read still running.
   Future<String?>? bodyRead,
+  // Shas whose description was read on its own.
+  List<String>? bodyReads,
 }) => ProviderScope(
   overrides: [
-    commitBodyProvider.overrideWith(
-      (ref, key) => bodyRead ?? Future.value(body),
-    ),
+    commitBodyProvider.overrideWith((ref, key) {
+      bodyReads?.add(key.sha);
+      return bodyRead ?? Future.value(body);
+    }),
     if (git != null) gitServiceProvider.overrideWithValue(git),
     noteIndexProvider.overrideWith((ref, repo) async => noteIndex),
     commitNoteProvider.overrideWith((ref, key) async {
@@ -519,6 +522,31 @@ void main() {
     await tester.pump();
 
     expect(find.text('Already here.'), findsOneWidget);
+  });
+
+  testWidgets('a commit read with its description is not read again', (
+    tester,
+  ) async {
+    final reads = <String>[];
+    await tester.pumpWidget(
+      _harness(
+        commit: _commit.copyWith(body: 'Already here.'),
+        bodyReads: reads,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Already here.'), findsOneWidget);
+    expect(reads, isEmpty);
+  });
+
+  testWidgets('a graph row has its description read', (tester) async {
+    final reads = <String>[];
+    await tester.pumpWidget(_harness(body: 'Read for it.', bodyReads: reads));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Read for it.'), findsOneWidget);
+    expect(reads, [_commit.sha]);
   });
 
   testWidgets('marks a commit co-authored from its description', (

@@ -102,7 +102,7 @@
   "menuClearCompareMark": "비교 표시 지우기",
   "menuCompareWith": "{ref}과(와) 비교",
   "rewordTitle": "커밋 메시지 편집",
-  "rewordCouldNotRead": "이 커밋의 메시지를 읽을 수 없습니다",
+  "commitMessageUnreadable": "이 커밋의 메시지를 읽을 수 없습니다",
   "rewordPushedTitle": "푸시된 커밋을 다시 작성하시겠습니까?",
   "rewordPushedBody": "이 커밋은 이미 {branches}에 있습니다. 메시지를 변경하면 기록이 다시 작성되므로 브랜치를 강제 푸시해야 하며, 이를 풀한 사람은 모두 리셋해야 합니다.",
   "rewordPushedConfirm": "그래도 다시 작성",

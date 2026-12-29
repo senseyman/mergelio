@@ -20,9 +20,10 @@ import 'package:mergelio/ui/workspace/commit_details.dart';
 const _body = 'Why it changed.\nSecond line.';
 
 // As the graph walk reads it: the description is read on its own.
-Commit _commit() => Commit(
+Commit _commit({String body = ''}) => Commit(
   sha: 'abcdef1234567890',
   message: 'feat: something',
+  body: body,
   author: 'Tester',
   authorEmail: 't@example.com',
   date: DateTime(2026, 7, 2, 14, 33),
@@ -49,7 +50,13 @@ void main() {
   });
 
   // A null [body] is a description git could not read.
-  Future<void> pump(WidgetTester tester, {String? body = _body}) async {
+  // [carried] is a description the commit came with, as one read on its own
+  // from the reflog or a review does.
+  Future<void> pump(
+    WidgetTester tester, {
+    String? body = _body,
+    String carried = '',
+  }) async {
     final workspace = WorkspaceController()..openRepo('/repo');
     await tester.pumpWidget(
       ProviderScope(
@@ -80,7 +87,7 @@ void main() {
           home: Scaffold(
             body: CommitDetails(
               repoPath: '/repo',
-              commit: _commit(),
+              commit: _commit(body: carried),
               hasWip: false,
             ),
           ),
@@ -135,10 +142,6 @@ void main() {
     expect(find.widgetWithText(TextField, 'feat: something'), findsOneWidget);
     // The description is read for the commit, not taken from the graph row.
     expect(find.widgetWithText(TextField, _body), findsOneWidget);
-    expect(
-      find.widgetWithText(TextField, 'Why it changed.\nSecond line.'),
-      findsOneWidget,
-    );
   });
 
   testWidgets('a description that cannot be read opens no dialog', (
@@ -155,5 +158,16 @@ void main() {
       container.read(toastProvider).map((t) => t.title),
       contains("Could not read this commit's message"),
     );
+  });
+
+  testWidgets('a commit that carries its description is not read again', (
+    tester,
+  ) async {
+    // The read would fail; the dialog must not need it.
+    await pump(tester, body: null, carried: _body);
+    await tapTooltip(tester, 'Edit message…');
+
+    expect(find.text('Edit commit message'), findsOneWidget);
+    expect(find.widgetWithText(TextField, _body), findsOneWidget);
   });
 }

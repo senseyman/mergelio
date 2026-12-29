@@ -102,7 +102,7 @@
   "menuClearCompareMark": "比較対象のマークを解除",
   "menuCompareWith": "{ref} と比較",
   "rewordTitle": "コミットメッセージを編集",
-  "rewordCouldNotRead": "このコミットのメッセージを読み込めませんでした",
+  "commitMessageUnreadable": "このコミットのメッセージを読み込めませんでした",
   "rewordPushedTitle": "プッシュ済みのコミットを書き換えますか？",
   "rewordPushedBody": "このコミットはすでに {branches} にあります。メッセージを変更すると履歴が書き換わるため、ブランチの強制プッシュが必要になり、このブランチをプルした人は全員リセットが必要になります。",
   "rewordPushedConfirm": "書き換える",

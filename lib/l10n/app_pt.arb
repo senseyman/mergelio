@@ -102,7 +102,7 @@
   "menuClearCompareMark": "Limpar marca de comparação",
   "menuCompareWith": "Comparar com {ref}",
   "rewordTitle": "Editar mensagem do commit",
-  "rewordCouldNotRead": "Não foi possível ler a mensagem deste commit",
+  "commitMessageUnreadable": "Não foi possível ler a mensagem deste commit",
   "rewordPushedTitle": "Reescrever um commit já enviado?",
   "rewordPushedBody": "Este commit já está em {branches}. Alterar a mensagem reescreve o histórico, então o branch vai precisar de um force push e quem já fez pull dele terá que fazer reset.",
   "rewordPushedConfirm": "Reescrever mesmo assim",

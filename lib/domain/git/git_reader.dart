@@ -1167,7 +1167,6 @@ class GitReader {
     refs: _parseRefs(f[5]),
     message: f[6],
     body: f[7].trimRight(),
-    coauthor: mentionsCoauthor(f[7]),
     avatarValue: avatarFor(f[3]),
   );
 

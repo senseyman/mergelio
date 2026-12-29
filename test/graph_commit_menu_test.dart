@@ -10,6 +10,7 @@ import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/lane_layout.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/feedback.dart';
 import 'package:mergelio/state/notes.dart';
 import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/state/settings.dart';
@@ -210,6 +211,34 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.exists(key), isFalse);
+  });
+
+  testWidgets('a body that cannot be read copies nothing and says so', (
+    tester,
+  ) async {
+    await openMenu(tester, bodyRead: () async => null);
+
+    await tester.tap(find.text('Copy message'));
+    await tester.pumpAndSettle();
+
+    expect(clipboard, isNull, reason: 'a message missing its description');
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(GraphList)),
+    );
+    expect(
+      container.read(toastProvider).map((t) => t.title),
+      contains("Could not read this commit's message"),
+    );
+  });
+
+  testWidgets('a body known unreadable still offers both copies', (
+    tester,
+  ) async {
+    // Unreadable is not empty: the items stay, and say why when picked.
+    await openMenu(tester, bodyRead: () async => null, bodyKnown: true);
+
+    expect(find.text('Copy description'), findsOneWidget);
+    expect(find.text('Copy message'), findsOneWidget);
   });
 
   testWidgets('a body that turns out empty copies the summary alone', (

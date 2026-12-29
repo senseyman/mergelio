@@ -730,11 +730,11 @@ abstract class AppLocalizations {
   /// **'Edit commit message'**
   String get rewordTitle;
 
-  /// No description provided for @rewordCouldNotRead.
+  /// No description provided for @commitMessageUnreadable.
   ///
   /// In en, this message translates to:
   /// **'Could not read this commit\'s message'**
-  String get rewordCouldNotRead;
+  String get commitMessageUnreadable;
 
   /// No description provided for @rewordPushedTitle.
   ///

@@ -1653,22 +1653,29 @@ class _CommitContextMenu extends ConsumerWidget {
     // already when this commit is the one in the details panel; otherwise the
     // read starts now and is held for as long as the menu is open, so a copy
     // picked from it rarely waits. Only a description known to be empty takes
-    // the two items away: one that copies an empty string reads as broken.
+    // the two items away: one that copies an empty string reads as broken. One
+    // that could not be read is not empty, and says so when picked rather than
+    // hand over a message missing its description.
     final bodyKey = commitBodyProvider((repo: path, sha: sha));
     final bodyHold = ProviderScope.containerOf(
       context,
       listen: false,
     ).listen(bodyKey, (_, _) {});
     final bodyNow = bodyHold.read();
-    final noBody =
-        bodyNow.hasValue && (bodyNow.valueOrNull ?? '').trim().isEmpty;
+    final noBody = bodyNow.valueOrNull?.trim().isEmpty ?? false;
+    final toasts = ref.read(toastProvider.notifier);
     Future<void> copyBody({required bool withSummary}) async {
-      final String body;
+      String? read;
       try {
-        body = (await ref.read(bodyKey.future) ?? '').trim();
+        read = await ref.read(bodyKey.future);
       } on Object {
+        read = null;
+      }
+      if (read == null) {
+        toasts.show(l.commitMessageUnreadable, kind: ToastKind.warning);
         return;
       }
+      final body = read.trim();
       if (withSummary) {
         await Clipboard.setData(
           ClipboardData(text: joinCommitMessage(commit.message, body)),

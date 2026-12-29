@@ -102,7 +102,7 @@
   "menuClearCompareMark": "清除比较标记",
   "menuCompareWith": "与 {ref} 比较",
   "rewordTitle": "编辑提交信息",
-  "rewordCouldNotRead": "无法读取此提交的信息",
+  "commitMessageUnreadable": "无法读取此提交的信息",
   "rewordPushedTitle": "要改写已推送的提交吗？",
   "rewordPushedBody": "此提交已在 {branches} 上。修改其提交信息会改写历史，因此该分支需要强制推送，并且所有拉取过它的人都必须重置。",
   "rewordPushedConfirm": "仍然改写",

@@ -48,14 +48,15 @@ class CommitDetails extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final c = commit;
     final files = ref.watch(commitFilesProvider((repo: repoPath, sha: c.sha)));
-    // Read on its own: a commit from the graph carries its subject only. Until
-    // the read lands, whatever the commit came with — the full message for one
-    // read by itself, nothing for a graph row — rather than a blank.
-    final body =
-        ref
-            .watch(commitBodyProvider((repo: repoPath, sha: c.sha)))
-            .valueOrNull ??
-        c.body;
+    // A commit from the graph carries its subject only, so its description is
+    // read on its own. One picked from the reflog or a review was read with
+    // its whole message and is not read again.
+    final body = c.body.isNotEmpty
+        ? c.body
+        : ref
+                  .watch(commitBodyProvider((repo: repoPath, sha: c.sha)))
+                  .valueOrNull ??
+              '';
     final clock = ref.watch(settingsProvider.select((s) => s.clockFormat));
     // Null while verification is still running, so the row appears once
     // known. An unsigned commit gets no row.
