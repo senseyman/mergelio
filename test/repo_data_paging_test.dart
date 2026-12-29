@@ -14,6 +14,10 @@ class _CountingGit implements GitService {
   // Continuations of an earlier page: each starts by listing the ref tips.
   var pageWalks = 0;
 
+  // Runs once, just before the next continuation lists the ref tips: a
+  // stand-in for a commit or fetch landing mid-load.
+  Future<void> Function()? beforeContinuation;
+
   _CountingGit(this._inner);
 
   @override
@@ -24,7 +28,12 @@ class _CountingGit implements GitService {
     Map<String, String>? environment,
     GitCancel? cancel,
     String? stdin,
-  }) {
+  }) async {
+    if (args.contains('--no-walk=unsorted') && beforeContinuation != null) {
+      final hook = beforeContinuation!;
+      beforeContinuation = null;
+      await hook();
+    }
     if (args.first == 'log' && args.contains('--all')) logWalks++;
     if (args.contains('--no-walk=unsorted')) pageWalks++;
     return _inner.run(
@@ -276,6 +285,27 @@ void main() {
 
       expect((git.logWalks, git.pageWalks), walks);
       expect(data.commits, hasLength(5));
+    });
+
+    test('a ref moving mid-continuation falls back to a full walk', () async {
+      final git = _CountingGit(svc);
+      final container = ProviderContainer(
+        overrides: [
+          gitServiceProvider.overrideWithValue(git),
+          commitLimitProvider(dir.path).overrideWith((_) => 2),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(repoDataProvider(dir.path).future);
+
+      git.beforeContinuation = () => commit('f');
+      container.read(commitLimitProvider(dir.path).notifier).state = 4;
+      final data = await container.read(repoDataProvider(dir.path).future);
+
+      final shas = data.commits.map((c) => c.sha).toList();
+      expect(shas.toSet(), hasLength(shas.length), reason: 'duplicate rows');
+      expect(data.commits, hasLength(4));
+      expect(data.commits.first.message, 'f');
     });
 
     test('a ref moving after paging re-reads everything paged in', () async {

@@ -272,7 +272,11 @@ class GitReader {
   /// again — yields it in an order that may follow the shown commits. A start
   /// ref can lie past the frontier when its history joins nothing shown, such
   /// as an unrelated branch or an old stash.
-  Future<({List<Commit> commits, bool truncated, Set<String> hidden})>
+  ///
+  /// Null when a ref has moved since the shown commits were walked — a commit
+  /// made or fetched in between sits on shown history, so continuing would
+  /// list that history twice. The caller walks again from the top instead.
+  Future<({List<Commit> commits, bool truncated, Set<String> hidden})?>
   commitPageAfter({
     required Set<String> frontier,
     required Set<String> loaded,
@@ -322,7 +326,15 @@ class GitReader {
       stdin: '${roots.join('\n')}\n',
     );
     if (!r.ok) throw GitException('git log failed', r);
-    return _parsePage(r.stdout, auxShas, maxCount);
+    final page = _parsePage(r.stdout, auxShas, maxCount);
+    // Nothing still to show can descend from a shown commit, so one that
+    // names a shown parent means the refs are not the ones the shown page
+    // was walked from. No root is shown, so a walk that reaches shown history
+    // at all lists such a child before it.
+    for (final c in page.commits) {
+      if (c.parents.any(loaded.contains)) return null;
+    }
+    return page;
   }
 
   /// The refs matching [refs] (full names), in one listing for them all. A

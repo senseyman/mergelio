@@ -156,14 +156,13 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
       'refs=${refFilter.signature}',
     ].join('\n');
     final cached = _commitCache[path];
-    final _History history;
+    _History? history;
     var walk = 'cached';
     if (cached != null &&
         cached.sig == commitSig &&
         (cached.walked >= limit || !cached.more)) {
       history = cached;
     } else if (cached != null && cached.sig == commitSig) {
-      walk = 'continued';
       final layout = cached.layout.copy();
       final page = await reader.commitPageAfter(
         frontier: layout.frontier,
@@ -171,19 +170,25 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
         maxCount: limit - cached.walked,
         filter: refFilter,
       );
-      final hidden = {...cached.hidden, ...page.hidden};
-      history = (
-        sig: commitSig,
-        commits: [
-          ...cached.commits,
-          ...layout.add(page.commits, hidden: hidden),
-        ],
-        more: page.truncated,
-        walked: limit,
-        layout: layout,
-        hidden: hidden,
-      );
-    } else {
+      // Null when a ref moved after the refs above were read; the full walk
+      // below then shows the moved refs, and the next refresh re-keys on them.
+      if (page != null) {
+        walk = 'continued';
+        final hidden = {...cached.hidden, ...page.hidden};
+        history = (
+          sig: commitSig,
+          commits: [
+            ...cached.commits,
+            ...layout.add(page.commits, hidden: hidden),
+          ],
+          more: page.truncated,
+          walked: limit,
+          layout: layout,
+          hidden: hidden,
+        );
+      }
+    }
+    if (history == null) {
       walk = 'full';
       final page = await reader.commitPage(maxCount: limit, filter: refFilter);
       final layout = LaneLayout();

@@ -356,10 +356,10 @@ void main() {
       for (var size = 1; size <= whole.commits.length; size++) {
         final first = await reader().commitPage(maxCount: size);
         final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
-        final rest = await reader().commitPageAfter(
+        final rest = (await reader().commitPageAfter(
           frontier: layout.frontier,
           loaded: {for (final c in first.commits) c.sha},
-        );
+        ))!;
         final all = [...first.commits, ...rest.commits];
 
         expect(
@@ -379,11 +379,11 @@ void main() {
       final all = [...first.commits];
       var more = first.truncated;
       while (more) {
-        final next = await reader().commitPageAfter(
+        final next = (await reader().commitPageAfter(
           frontier: layout.frontier,
           loaded: {for (final c in all) c.sha},
           maxCount: 1,
-        );
+        ))!;
         layout.add(next.commits, hidden: next.hidden);
         all.addAll(next.commits);
         more = next.truncated;
@@ -402,10 +402,10 @@ void main() {
       final stash = (await reader().stashes()).first;
       final first = await reader().commitPage(maxCount: 1);
       final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
-      final rest = await reader().commitPageAfter(
+      final rest = (await reader().commitPageAfter(
         frontier: layout.frontier,
         loaded: {for (final c in first.commits) c.sha},
-      );
+      ))!;
       final all = [...first.commits, ...rest.commits];
 
       expect(all.where((c) => c.sha == stash.sha), hasLength(1));
@@ -423,14 +423,36 @@ void main() {
       );
     });
 
+    test(
+      'a ref that moved since the shown page is reported, not walked',
+      () async {
+        // A commit landing between the page and its continuation: its parent is
+        // shown, so walking from it would list shown history a second time.
+        final first = await reader().commitPage();
+        final layout = LaneLayout()..add(first.commits, hidden: first.hidden);
+        await write('late.txt', 'late\n');
+        await g(['add', 'late.txt']);
+        await g(['commit', '-q', '-m', 'late']);
+
+        final rest = await reader().commitPageAfter(
+          frontier: layout.frontier,
+          // Only the new commit itself: the walk never reaches a shown one.
+          maxCount: 1,
+          loaded: {for (final c in first.commits) c.sha},
+        );
+
+        expect(rest, isNull);
+      },
+    );
+
     test('nothing left to walk is an empty, final page', () async {
       final whole = await reader().commitPage();
       final layout = LaneLayout()..add(whole.commits, hidden: whole.hidden);
-      final rest = await reader().commitPageAfter(
+      final rest = (await reader().commitPageAfter(
         frontier: layout.frontier,
         loaded: {for (final c in whole.commits) c.sha},
         maxCount: 5,
-      );
+      ))!;
       expect(rest.commits, isEmpty);
       expect(rest.truncated, isFalse);
     });
