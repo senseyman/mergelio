@@ -201,7 +201,11 @@ class RepoWatcher {
 
   void _schedule(String path, String trigger) {
     _trigger = trigger;
-    final scope = refreshScopeOf(path, trigger);
+    // Where the watch cannot see inside `.git`, a working-tree event may be
+    // all that reaches us of a commit or a checkout, so it reads everything.
+    final scope = _ref.read(watchSeesGitDirProvider)
+        ? refreshScopeOf(path, trigger)
+        : RefreshScope.full;
     _scope = _scope?.widen(scope) ?? scope;
     final dir = changedDirOf(path, trigger);
     if (dir != null) _dirtyDirs.add(dir);
@@ -236,6 +240,16 @@ class RepoWatcher {
     _ref.invalidate(worktreesProvider);
   }
 }
+
+/// Whether the recursive watch reports changes inside `.git` and the working
+/// tree's subdirectories, which a refresh scoped to the working tree relies on
+/// to notice a ref moving.
+///
+/// Not on Linux: there `Directory.watch(recursive: true)` delivers events for
+/// the watched directory's own entries only. A commit made in a terminal then
+/// reaches the app as nothing but a file it added, if that, so every event
+/// there refreshes in full, as before scoping.
+final watchSeesGitDirProvider = Provider<bool>((ref) => !Platform.isLinux);
 
 /// Kept alive by the app shell for the app's lifetime.
 final repoWatcherProvider = Provider<RepoWatcher>(RepoWatcher.new);

@@ -487,7 +487,11 @@ void main() {
     test('a file saved from an editor is read with status alone', () async {
       final git = _Recording(svc);
       final c = ProviderContainer(
-        overrides: [gitServiceProvider.overrideWithValue(git)],
+        overrides: [
+          gitServiceProvider.overrideWithValue(git),
+          // As on macOS and Windows, where the watch sees inside `.git`.
+          watchSeesGitDirProvider.overrideWithValue(true),
+        ],
       );
       addTearDown(c.dispose);
       c.read(workspaceProvider.notifier).openRepo(dir.path);
@@ -515,6 +519,66 @@ void main() {
       expect(git.calls, isNot(contains('for-each-ref')));
       expect(git.calls, isNot(contains('worktree')));
       expect(git.calls.where((c) => c == 'status'), isNotEmpty);
+    });
+  });
+
+  group('the watcher, where it cannot see inside .git', () {
+    late Directory dir;
+    const svc = SystemGitService();
+
+    Future<void> g(List<String> args) async {
+      final r = await svc.run(args, repoPath: dir.path);
+      if (!r.ok) throw StateError('git ${args.join(' ')}: ${r.err}');
+    }
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('mergelio_scope_blind_');
+      await g(['init', '-q', '-b', 'main']);
+      await g(['config', 'user.email', 't@e.com']);
+      await g(['config', 'user.name', 'T']);
+      await g(['config', 'commit.gpgsign', 'false']);
+      await File('${dir.path}/a.txt').writeAsString('A\n');
+      await g(['add', '.']);
+      await g(['commit', '-q', '-m', 'first']);
+    });
+
+    tearDown(() async {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    });
+
+    test('a working-tree event still reads the refs again', () async {
+      // Linux delivers only the top level of a recursive watch: a commit made
+      // in a terminal shows up as nothing but the file it added, so that event
+      // has to stand for whatever else happened.
+      final c = ProviderContainer(
+        overrides: [watchSeesGitDirProvider.overrideWithValue(false)],
+      );
+      addTearDown(c.dispose);
+      c.read(workspaceProvider.notifier).openRepo(dir.path);
+      final sub = c.listen(repoDataProvider(dir.path), (_, _) {});
+      addTearDown(sub.close);
+      c.read(repoWatcherProvider);
+      await c.read(repoDataProvider(dir.path).future);
+      await Future<void>.delayed(const Duration(milliseconds: 900));
+
+      await g(['branch', 'topic']);
+      await File('${dir.path}/a.txt').writeAsString('edited\n');
+
+      var names = <String>[];
+      for (var i = 0; i < 80; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        final d = c.read(repoDataProvider(dir.path)).valueOrNull;
+        names = [for (final b in d?.branches ?? const []) b.name];
+        if (names.contains('topic')) break;
+      }
+
+      expect(names, contains('topic'));
+    });
+
+    test('is assumed on Linux and nowhere else', () {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      expect(c.read(watchSeesGitDirProvider), !Platform.isLinux);
     });
   });
 
