@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../domain/forge/conversation.dart';
+import '../../domain/forge/ci_log.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_actions.dart';
 import '../../domain/forge/pull_request_proposal.dart';
@@ -220,6 +221,49 @@ class GitHubForge implements Forge, ForgeActions {
       _repoUrl('/commits/$ref/check-runs'),
     );
     return parseChecks(combinedStatus: combined, checkRuns: checkRuns);
+  }
+
+  /// A commit id, full or abbreviated: the only thing a CI read takes, so
+  /// nothing else reaches a URL path.
+  static final _commitId = RegExp(r'^[0-9a-fA-F]{7,64}$');
+
+  /// A job id: forges hand out positive integers.
+  static final _jobId = RegExp(r'^[1-9][0-9]{0,18}$');
+
+  @override
+  Future<List<CiRun>> ciRuns(String sha) async {
+    if (!_commitId.hasMatch(sha)) {
+      throw const ForgeMalformed('refusing an unusable commit id');
+    }
+    // Three reads, each optional: a repository can have Actions off, no
+    // apps, or no legacy statuses, and a missing one costs only its share.
+    final checkRuns = await _optionalObject(
+      _repoUrl('/commits/$sha/check-runs', const {}, 100),
+    );
+    final workflowRuns = await _optionalObject(
+      _repoUrl('/actions/runs', {'head_sha': sha}, 100),
+    );
+    final statuses = await _optionalObject(_repoUrl('/commits/$sha/status'));
+    return parseCiRuns(
+      checkRuns: checkRuns,
+      workflowRuns: workflowRuns,
+      combinedStatus: statuses,
+    );
+  }
+
+  @override
+  Future<JobLog> jobLog(String jobId, {int maxChars = kJobLogTail}) async {
+    if (!_jobId.hasMatch(jobId)) {
+      throw ArgumentError.value(jobId, 'jobId', 'not a job id');
+    }
+    // The API answers with a redirect to signed storage elsewhere, which is
+    // followed without the token.
+    final text = await _http.getHandingOff(
+      host.server.api(
+        '/repos/${host.owner}/${host.repo}/actions/jobs/$jobId/logs',
+      ),
+    );
+    return tailOfLog(text, maxChars: maxChars);
   }
 
   /// Reads one object, treating "not visible" as "not configured".

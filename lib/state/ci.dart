@@ -1,0 +1,90 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../domain/forge/ci_log.dart';
+import '../domain/forge/forge_error.dart';
+import '../domain/forge/models.dart';
+import 'forge.dart';
+
+/// Which commit of which repository a CI read is for.
+typedef CiKey = ({String repo, String sha});
+
+/// Whether the commit details panel's Checks section is open. Closed, it
+/// reads nothing from the forge. One setting for every commit, so closing it
+/// once keeps CI out of the way while moving through history.
+final commitChecksOpenProvider = StateProvider<bool>((ref) => true);
+
+/// How long a commit has to stay selected before its CI is read. Moving
+/// through the graph with the keyboard passes over commits nobody looks at,
+/// and each read costs three forge requests.
+const ciReadDelay = Duration(milliseconds: 400);
+
+/// How often runs still going are read again while they are shown.
+const ciRunsPoll = Duration(seconds: 15);
+
+/// How often a running job's log is read again while it is open.
+const jobLogPoll = Duration(seconds: 5);
+
+/// The CI runs for one commit, or null when the repository has no forge.
+///
+/// Runs that have all finished cannot change, so they are kept after nobody
+/// shows them and a commit opened again costs nothing. Runs still going are
+/// read again every [ciRunsPoll] while shown. A commit nothing ran for is not
+/// kept: CI may simply not have started yet.
+final commitCiRunsProvider = FutureProvider.autoDispose
+    .family<List<CiRun>?, CiKey>((ref, key) async {
+      var shown = true;
+      ref.onDispose(() => shown = false);
+      final forge = await ref.watch(forgeProvider(key.repo).future);
+      if (forge == null) return null;
+      await Future<void>.delayed(ciReadDelay);
+      // Passed over: the result would go nowhere, so nothing is asked.
+      if (!shown) return const [];
+      final runs = await forge.ciRuns(key.sha);
+      if (runs.any((r) => r.active)) {
+        final poll = Timer(ciRunsPoll, ref.invalidateSelf);
+        ref.onDispose(poll.cancel);
+      } else if (runs.isNotEmpty) {
+        ref.keepAlive();
+      }
+      return runs;
+    });
+
+/// Which job's log, and whether the job is still going — a running job's log
+/// is read again every [jobLogPoll], a finished one once.
+typedef JobLogKey = ({String repo, String jobId, bool active});
+
+/// A job's log, styled for showing.
+class CiLogView {
+  final List<CiLogLine> lines;
+  final bool truncated;
+
+  const CiLogView(this.lines, {this.truncated = false});
+}
+
+/// A job's log as styled lines, or null when the repository has no forge.
+///
+/// A running job may have no log to serve yet; that reads as an empty log and
+/// is tried again, where a finished job's missing log is an error to show.
+final jobLogProvider = FutureProvider.autoDispose.family<CiLogView?, JobLogKey>(
+  (ref, key) async {
+    final forge = await ref.watch(forgeProvider(key.repo).future);
+    if (forge == null) return null;
+    if (key.active) {
+      final poll = Timer(jobLogPoll, ref.invalidateSelf);
+      ref.onDispose(poll.cancel);
+    }
+    final JobLog log;
+    try {
+      log = await forge.jobLog(key.jobId);
+    } on ForgeNotVisible {
+      if (key.active) return const CiLogView([]);
+      rethrow;
+    }
+    return CiLogView(
+      await parseCiLogOffThread(log.text),
+      truncated: log.truncated,
+    );
+  },
+);

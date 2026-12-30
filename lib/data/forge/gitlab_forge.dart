@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../domain/forge/conversation.dart';
+import '../../domain/forge/ci_log.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_actions.dart';
 import '../../domain/forge/pull_request_proposal.dart';
@@ -372,6 +373,42 @@ class GitlabForge implements Forge, ForgeActions {
   /// One API url for this project, with no paging query: a write names one
   /// thing, and a stray `per_page` on it would only confuse a reader of the
   /// logs. Escaped the same way, and for the same reason, as [_projectUrl].
+
+  /// A commit id, full or abbreviated: the only thing a CI read takes, so
+  /// nothing else reaches a URL path.
+  static final _commitIdPattern = RegExp(r'^[0-9a-fA-F]{7,64}$');
+
+  /// A job id: forges hand out positive integers.
+  static final _jobIdPattern = RegExp(r'^[1-9][0-9]{0,18}$');
+
+  @override
+  Future<List<CiRun>> ciRuns(String sha) async {
+    if (!_commitIdPattern.hasMatch(sha)) {
+      throw const ForgeMalformed('refusing an unusable commit id');
+    }
+    final list = await _http.get(_projectUrl('/pipelines', {'sha': sha}, 20));
+    final pipelines = newestPipelines(_decode(list.body));
+    // One read per pipeline shown; a commit rarely has more than two.
+    return [
+      for (final p in pipelines)
+        parsePipelineRun(
+          p,
+          _decode(
+            (await _http.get(_projectUrl('/pipelines/${p.id}/jobs'))).body,
+          ),
+        ),
+    ];
+  }
+
+  @override
+  Future<JobLog> jobLog(String jobId, {int maxChars = kJobLogTail}) async {
+    if (!_jobIdPattern.hasMatch(jobId)) {
+      throw ArgumentError.value(jobId, 'jobId', 'not a job id');
+    }
+    final response = await _http.get(_projectApi('/jobs/$jobId/trace'));
+    return tailOfLog(response.body, maxChars: maxChars);
+  }
+
   Uri _projectApi(String path) => Uri.parse(
     '${host.server.apiBase}/projects'
     '/${Uri.encodeComponent(host.projectPath)}$path',

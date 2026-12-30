@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/domain/forge/forge.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
+import 'package:mergelio/domain/forge/ci_log.dart';
 import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/state/forge.dart';
 
@@ -90,6 +91,13 @@ class _FakeForge implements Forge {
     if (trunkThrows) throw const ForgeServerFault(500);
     return trunk;
   }
+
+  @override
+  Future<List<CiRun>> ciRuns(String sha) async => const [];
+
+  @override
+  Future<JobLog> jobLog(String jobId, {int maxChars = kJobLogTail}) async =>
+      const JobLog(text: '');
 }
 
 class _CiFailingForge extends _FakeForge {

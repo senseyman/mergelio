@@ -6568,6 +6568,48 @@ abstract class AppLocalizations {
   /// **'CHECKS'**
   String get rvPrChecksTitle;
 
+  /// No description provided for @ciRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh checks'**
+  String get ciRefresh;
+
+  /// No description provided for @ciShowLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Show log'**
+  String get ciShowLog;
+
+  /// No description provided for @ciLogLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get ciLogLive;
+
+  /// No description provided for @ciLogNoOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'No output yet'**
+  String get ciLogNoOutput;
+
+  /// No description provided for @ciLogTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the end of a long log.'**
+  String get ciLogTruncated;
+
+  /// No description provided for @ciOpenFullLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Open full log'**
+  String get ciOpenFullLog;
+
+  /// No description provided for @ciCouldNotOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the page'**
+  String get ciCouldNotOpen;
+
   /// No description provided for @rvPrChecks.
   ///
   /// In en, this message translates to:

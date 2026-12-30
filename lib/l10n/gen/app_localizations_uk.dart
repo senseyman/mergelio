@@ -3961,6 +3961,27 @@ class AppLocalizationsUk extends AppLocalizations {
   String get rvPrChecksTitle => 'ПЕРЕВІРКИ';
 
   @override
+  String get ciRefresh => 'Оновити перевірки';
+
+  @override
+  String get ciShowLog => 'Показати журнал';
+
+  @override
+  String get ciLogLive => 'Наживо';
+
+  @override
+  String get ciLogNoOutput => 'Ще немає виводу';
+
+  @override
+  String get ciLogTruncated => 'Показано кінець довгого журналу.';
+
+  @override
+  String get ciOpenFullLog => 'Відкрити повний журнал';
+
+  @override
+  String get ciCouldNotOpen => 'Не вдалося відкрити сторінку';
+
+  @override
   String rvPrChecks(int count) {
     return 'ПЕРЕВІРКИ ($count)';
   }

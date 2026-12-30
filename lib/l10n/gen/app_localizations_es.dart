@@ -3929,6 +3929,27 @@ class AppLocalizationsEs extends AppLocalizations {
   String get rvPrChecksTitle => 'COMPROBACIONES';
 
   @override
+  String get ciRefresh => 'Actualizar comprobaciones';
+
+  @override
+  String get ciShowLog => 'Ver registro';
+
+  @override
+  String get ciLogLive => 'En vivo';
+
+  @override
+  String get ciLogNoOutput => 'Aún no hay salida';
+
+  @override
+  String get ciLogTruncated => 'Se muestra el final de un registro largo.';
+
+  @override
+  String get ciOpenFullLog => 'Abrir registro completo';
+
+  @override
+  String get ciCouldNotOpen => 'No se pudo abrir la página';
+
+  @override
   String rvPrChecks(int count) {
     return 'COMPROBACIONES ($count)';
   }

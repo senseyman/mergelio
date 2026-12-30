@@ -8,6 +8,7 @@ import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/domain/git/signature.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/compare_target.dart';
 import 'package:mergelio/state/graph_selection.dart';
 import 'package:mergelio/state/lfs.dart';
@@ -38,6 +39,8 @@ Future<ProviderContainer> _pump(
   final workspace = WorkspaceController()..openRepo('/r');
   final container = ProviderContainer(
     overrides: [
+      // No forge: the Checks section stays out, and nothing reads git.
+      forgeProvider.overrideWith((ref, p) async => null),
       commitBodyProvider.overrideWith((ref, key) async => ''),
       noteIndexProvider.overrideWith((ref, repo) async => const {}),
       lfsLocksProvider.overrideWith((ref, repo) async => LfsLockState.none),

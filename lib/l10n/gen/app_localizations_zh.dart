@@ -3809,6 +3809,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get rvPrChecksTitle => '检查';
 
   @override
+  String get ciRefresh => '刷新检查';
+
+  @override
+  String get ciShowLog => '显示日志';
+
+  @override
+  String get ciLogLive => '实时';
+
+  @override
+  String get ciLogNoOutput => '暂无输出';
+
+  @override
+  String get ciLogTruncated => '正在显示长日志的末尾。';
+
+  @override
+  String get ciOpenFullLog => '打开完整日志';
+
+  @override
+  String get ciCouldNotOpen => '无法打开页面';
+
+  @override
   String rvPrChecks(int count) {
     return '检查（$count）';
   }

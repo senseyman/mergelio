@@ -86,6 +86,48 @@ class ForgeHttp {
     throw forgeErrorForStatus(status, response.headers);
   }
 
+  /// Reads [url], following one redirect without the token.
+  ///
+  /// For an endpoint that hands the body off to storage elsewhere, as
+  /// GitHub's job logs do: the API answers with a short-lived signed URL on
+  /// another host. That URL needs no credentials, and the token must not
+  /// travel to a host this code did not choose, so the second request goes
+  /// out bare. Only https is followed, and only once.
+  Future<String> getHandingOff(Uri url) async {
+    final first = await _send('GET', url, const {}, null);
+    final status = first.status;
+    if (status >= 200 && status < 300) return first.body;
+    if (status < 300 || status >= 400) {
+      throw forgeErrorForStatus(status, first.headers);
+    }
+    final location = first.headers['location'];
+    final target = location == null ? null : Uri.tryParse(location);
+    if (target == null || !target.isAbsolute || target.scheme != 'https') {
+      throw const ForgeMalformed('unusable redirect');
+    }
+    final second = await _sendBare(target);
+    if (second.status >= 200 && second.status < 300) return second.body;
+    _refuseRedirect(second.status);
+    throw forgeErrorForStatus(second.status, second.headers);
+  }
+
+  Future<ForgeHttpResponse> _sendBare(Uri url) async {
+    final request = http.Request('GET', url)..followRedirects = false;
+    try {
+      final streamed = await _client.send(request).timeout(_timeout);
+      final response = await http.Response.fromStream(streamed);
+      return ForgeHttpResponse(
+        status: response.statusCode,
+        body: response.body,
+        headers: response.headers,
+      );
+    } on TimeoutException {
+      throw const ForgeOffline('timed out');
+    } on Object {
+      throw const ForgeOffline('could not reach forge');
+    }
+  }
+
   /// Sends [json] to [url] as a write.
   ///
   /// The same rules as [get] — https only, no redirect followed, the same

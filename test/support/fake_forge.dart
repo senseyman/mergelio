@@ -4,6 +4,7 @@ import 'package:mergelio/domain/forge/forge.dart';
 import 'package:mergelio/domain/forge/forge_actions.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
+import 'package:mergelio/domain/forge/ci_log.dart';
 import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/domain/forge/review_comments.dart';
 
@@ -185,6 +186,29 @@ class FakeForge implements Forge {
 
   @override
   Future<String?> defaultBranch() async => trunk;
+
+  /// CI runs by commit, and logs by job id, for [ciRuns] and [jobLog].
+  final Map<String, List<CiRun>> ciRunsBySha = {};
+  final Map<String, JobLog> jobLogs = {};
+  Object? ciError;
+  final List<String> ciRunReads = [];
+  final List<String> jobLogReads = [];
+
+  @override
+  Future<List<CiRun>> ciRuns(String sha) async {
+    ciRunReads.add(sha);
+    final error = ciError;
+    if (error != null) throw error;
+    return ciRunsBySha[sha] ?? const [];
+  }
+
+  @override
+  Future<JobLog> jobLog(String jobId, {int maxChars = kJobLogTail}) async {
+    jobLogReads.add(jobId);
+    final log = jobLogs[jobId];
+    if (log == null) throw const ForgeNotVisible();
+    return log;
+  }
 }
 
 /// A [FakeForge] that also takes writes, recording each one instead of

@@ -3836,6 +3836,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get rvPrChecksTitle => '검사';
 
   @override
+  String get ciRefresh => '검사 새로 고침';
+
+  @override
+  String get ciShowLog => '로그 보기';
+
+  @override
+  String get ciLogLive => '실시간';
+
+  @override
+  String get ciLogNoOutput => '아직 출력이 없습니다';
+
+  @override
+  String get ciLogTruncated => '긴 로그의 끝부분을 표시합니다.';
+
+  @override
+  String get ciOpenFullLog => '전체 로그 열기';
+
+  @override
+  String get ciCouldNotOpen => '페이지를 열 수 없습니다';
+
+  @override
   String rvPrChecks(int count) {
     return '검사 ($count)';
   }

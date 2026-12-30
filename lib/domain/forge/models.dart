@@ -103,6 +103,58 @@ abstract class CheckRun with _$CheckRun {
   }) = _CheckRun;
 }
 
+/// One job of a CI run: a GitHub Actions job or check run, a GitLab job.
+@freezed
+abstract class CiJob with _$CiJob {
+  const CiJob._();
+  const factory CiJob({
+    /// The forge's id for the job, as text. Opaque to everything but the
+    /// forge that issued it.
+    required String id,
+    required String name,
+    required CheckState state,
+    DateTime? startedAt,
+    DateTime? finishedAt,
+
+    /// The job's page on the forge, when it has one.
+    Uri? webUrl,
+
+    /// Whether the forge serves this job's log through its API. A check run
+    /// posted by a third-party app has none: its details live on that app.
+    @Default(false) bool hasLog,
+  }) = _CiJob;
+
+  /// Whether the job is still to finish, so its log can still grow.
+  bool get active => state == CheckState.queued || state == CheckState.running;
+}
+
+/// One CI run for a commit — a GitHub workflow run (or the check runs one app
+/// posted), a GitLab pipeline — and its jobs.
+@freezed
+abstract class CiRun with _$CiRun {
+  const CiRun._();
+  const factory CiRun({
+    required String id,
+    required String name,
+    required CheckState state,
+    Uri? webUrl,
+    @Default(<CiJob>[]) List<CiJob> jobs,
+  }) = _CiRun;
+
+  bool get active =>
+      jobs.any((j) => j.active) ||
+      state == CheckState.queued ||
+      state == CheckState.running;
+}
+
+/// A job's log as read: its text, cut to its last part when it was longer
+/// than worth holding, which [truncated] says.
+@freezed
+abstract class JobLog with _$JobLog {
+  const factory JobLog({required String text, @Default(false) bool truncated}) =
+      _JobLog;
+}
+
 /// What is left of the forge's hourly budget.
 @freezed
 abstract class ForgeRateLimit with _$ForgeRateLimit {

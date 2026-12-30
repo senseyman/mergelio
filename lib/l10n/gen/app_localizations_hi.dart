@@ -3912,6 +3912,27 @@ class AppLocalizationsHi extends AppLocalizations {
   String get rvPrChecksTitle => 'चेक';
 
   @override
+  String get ciRefresh => 'जाँचें रीफ़्रेश करें';
+
+  @override
+  String get ciShowLog => 'लॉग दिखाएँ';
+
+  @override
+  String get ciLogLive => 'लाइव';
+
+  @override
+  String get ciLogNoOutput => 'अभी कोई आउटपुट नहीं';
+
+  @override
+  String get ciLogTruncated => 'लंबे लॉग का अंत दिखाया जा रहा है।';
+
+  @override
+  String get ciOpenFullLog => 'पूरा लॉग खोलें';
+
+  @override
+  String get ciCouldNotOpen => 'पेज नहीं खुल सका';
+
+  @override
   String rvPrChecks(int count) {
     return 'चेक ($count)';
   }

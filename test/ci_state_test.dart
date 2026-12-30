@@ -1,0 +1,177 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mergelio/domain/forge/forge_error.dart';
+import 'package:mergelio/domain/forge/forge_host.dart';
+import 'package:mergelio/domain/forge/models.dart';
+import 'package:mergelio/state/ci.dart';
+import 'package:mergelio/state/forge.dart';
+
+import 'support/fake_forge.dart';
+
+const _repo = '/r';
+const _sha = 'abcdef1';
+
+CiRun _run(CheckState state, {List<CiJob>? jobs}) => CiRun(
+  id: '1',
+  name: 'CI',
+  state: state,
+  jobs: jobs ?? [CiJob(id: '11', name: 'test', state: state, hasLog: true)],
+);
+
+void main() {
+  late FakeForge forge;
+  late ProviderContainer c;
+
+  setUp(() {
+    forge = FakeForge(
+      host: const ForgeHost(
+        kind: ForgeKind.github,
+        host: 'github.com',
+        owner: 'o',
+        repo: 'r',
+      ),
+    );
+    c = ProviderContainer(
+      overrides: [forgeProvider.overrideWith((ref, p) async => forge)],
+    );
+  });
+  tearDown(() => c.dispose());
+
+  group('commitCiRunsProvider', () {
+    test('reads the runs only once the commit has stayed selected', () async {
+      forge.ciRunsBySha[_sha] = [_run(CheckState.success)];
+      final sub = c.listen(
+        commitCiRunsProvider((repo: _repo, sha: _sha)),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+
+      await Future<void>.delayed(ciReadDelay ~/ 2);
+      expect(forge.ciRunReads, isEmpty, reason: 'still within the delay');
+      final runs = await c.read(
+        commitCiRunsProvider((repo: _repo, sha: _sha)).future,
+      );
+      expect(runs!.single.name, 'CI');
+      expect(forge.ciRunReads, [_sha]);
+    });
+
+    test('a commit only passed over is never read', () async {
+      final sub = c.listen(
+        commitCiRunsProvider((repo: _repo, sha: _sha)),
+        (_, _) {},
+      );
+      await Future<void>.delayed(ciReadDelay ~/ 2);
+      sub.close();
+      await Future<void>.delayed(ciReadDelay * 2);
+      expect(forge.ciRunReads, isEmpty);
+    });
+
+    test('finished runs are kept once nobody shows them', () async {
+      forge.ciRunsBySha[_sha] = [_run(CheckState.success)];
+      final key = commitCiRunsProvider((repo: _repo, sha: _sha));
+      final sub = c.listen(key, (_, _) {});
+      await c.read(key.future);
+      sub.close();
+      await Future<void>.delayed(Duration.zero);
+
+      final again = c.listen(key, (_, _) {});
+      addTearDown(again.close);
+      await c.read(key.future);
+      expect(forge.ciRunReads, [_sha], reason: 'read again');
+    });
+
+    test('runs still going are read again while shown', () async {
+      forge.ciRunsBySha[_sha] = [_run(CheckState.running)];
+      final key = commitCiRunsProvider((repo: _repo, sha: _sha));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(key.future);
+
+      forge.ciRunsBySha[_sha] = [_run(CheckState.success)];
+      await Future<void>.delayed(ciRunsPoll + ciReadDelay * 2);
+
+      expect(forge.ciRunReads.length, greaterThanOrEqualTo(2));
+      expect(c.read(key).valueOrNull!.single.state, CheckState.success);
+    }, timeout: const Timeout(Duration(seconds: 60)));
+
+    test('a commit no CI ran for is not kept: CI may still start', () async {
+      final key = commitCiRunsProvider((repo: _repo, sha: _sha));
+      final sub = c.listen(key, (_, _) {});
+      await c.read(key.future);
+      sub.close();
+      await Future<void>.delayed(Duration.zero);
+      final again = c.listen(key, (_, _) {});
+      addTearDown(again.close);
+      await c.read(key.future);
+      expect(forge.ciRunReads, [_sha, _sha]);
+    });
+
+    test('a repository with no forge has no runs, and asks nothing', () async {
+      final none = ProviderContainer(
+        overrides: [forgeProvider.overrideWith((ref, p) async => null)],
+      );
+      addTearDown(none.dispose);
+      final key = commitCiRunsProvider((repo: _repo, sha: _sha));
+      final sub = none.listen(key, (_, _) {});
+      addTearDown(sub.close);
+      expect(await none.read(key.future), isNull);
+    });
+  });
+
+  group('jobLogProvider', () {
+    test('reads and styles the log', () async {
+      forge.jobLogs['11'] = const JobLog(text: '\x1b[31mboom\x1b[0m\n');
+      final key = jobLogProvider((repo: _repo, jobId: '11', active: false));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+
+      final view = await c.read(key.future);
+
+      expect(view!.lines.single.spans.single.text, 'boom');
+      expect(view.truncated, isFalse);
+    });
+
+    test('a running job is read again while its log is shown', () async {
+      forge.jobLogs['11'] = const JobLog(text: 'one\n');
+      final key = jobLogProvider((repo: _repo, jobId: '11', active: true));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(key.future);
+
+      forge.jobLogs['11'] = const JobLog(text: 'one\ntwo\n');
+      await Future<void>.delayed(
+        jobLogPoll + const Duration(milliseconds: 300),
+      );
+
+      expect(forge.jobLogReads.length, greaterThanOrEqualTo(2));
+      expect(c.read(key).valueOrNull!.lines, hasLength(2));
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
+    test('a finished job is read once', () async {
+      forge.jobLogs['11'] = const JobLog(text: 'done\n');
+      final key = jobLogProvider((repo: _repo, jobId: '11', active: false));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(key.future);
+      await Future<void>.delayed(
+        jobLogPoll + const Duration(milliseconds: 300),
+      );
+      expect(forge.jobLogReads, ['11']);
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
+    test('a running job with no log yet is empty, not an error', () async {
+      final key = jobLogProvider((repo: _repo, jobId: '11', active: true));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+      final view = await c.read(key.future);
+      expect(view!.lines, isEmpty);
+    });
+
+    test('a finished job whose log is gone is an error', () async {
+      final key = jobLogProvider((repo: _repo, jobId: '11', active: false));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+      await expectLater(c.read(key.future), throwsA(isA<ForgeNotVisible>()));
+    });
+  });
+}

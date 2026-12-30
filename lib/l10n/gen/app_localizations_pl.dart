@@ -3982,6 +3982,27 @@ class AppLocalizationsPl extends AppLocalizations {
   String get rvPrChecksTitle => 'SPRAWDZENIA';
 
   @override
+  String get ciRefresh => 'Odśwież testy';
+
+  @override
+  String get ciShowLog => 'Pokaż log';
+
+  @override
+  String get ciLogLive => 'Na żywo';
+
+  @override
+  String get ciLogNoOutput => 'Brak wyjścia';
+
+  @override
+  String get ciLogTruncated => 'Pokazano koniec długiego logu.';
+
+  @override
+  String get ciOpenFullLog => 'Otwórz pełny log';
+
+  @override
+  String get ciCouldNotOpen => 'Nie udało się otworzyć strony';
+
+  @override
   String rvPrChecks(int count) {
     return 'SPRAWDZENIA ($count)';
   }
