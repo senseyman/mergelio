@@ -9,8 +9,11 @@ import '../domain/git/maintenance.dart';
 import '../domain/git/models.dart';
 import '../domain/git/notes.dart';
 import '../domain/git/signature.dart';
+import '../domain/project_watch.dart';
 import 'graph_ref_filter.dart';
 import 'squash_link_cache.dart';
+
+export '../domain/project_watch.dart' show RefreshScope, refreshScopeOf;
 
 part 'repo_data.freezed.dart';
 
@@ -140,28 +143,104 @@ void _cacheCommits(String path, _History entry) {
   }
 }
 
+/// Everything a load reads besides `git status`, as of the last full read of
+/// each repository. A working-tree refresh reuses it, and reads only status.
+/// Bounded and least-recently-used like [_commitCache].
+typedef _Refs = ({
+  List<Branch> branches,
+  List<String> remotes,
+  List<({String name, String tip})> tagRefs,
+  List<Stash> stashes,
+  List<RemoteBranch> remoteBranches,
+  List<Submodule> submodules,
+  String refSignature,
+  String? originHead,
+});
+
+final _refsCache = <String, _Refs>{};
+
+void _cacheRefs(String path, _Refs refs) {
+  _refsCache.remove(path);
+  _refsCache[path] = refs;
+  while (_refsCache.length > commitCacheLimit) {
+    _refsCache.remove(_refsCache.keys.first);
+  }
+}
+
+/// Scopes asked for since each repository's last load, widened as more come
+/// in. Taken by the next load; a load nobody asked for a scope reads in full.
+final _pendingScopes = <String, RefreshScope>{};
+
+/// Reloads [repoDataProvider] for [path] after a change of [scope] — every
+/// reload goes through here. [invalidate] is the caller's own
+/// (`ref.invalidate`).
+///
+/// Several requests before the load runs fold into one as wide as the widest,
+/// so a working-tree save landing next to a commit still re-reads the refs.
+/// A load that runs without any request — the first one, a retry, a page
+/// limit raised — reads everything, which is always safe.
+void reloadRepoData(
+  void Function(ProviderOrFamily) invalidate,
+  String path, [
+  RefreshScope scope = RefreshScope.full,
+]) {
+  _pendingScopes[path] = _pendingScopes[path]?.widen(scope) ?? scope;
+  invalidate(repoDataProvider(path));
+}
+
 final repoDataProvider = FutureProvider.family<RepoData, String>(
   name: 'repoData',
   (ref, path) => appLog.timed('Load repo', () async {
+    // Taken before anything is awaited: a request arriving while this load
+    // runs restarts it, and that next run must find its own scope.
+    final scope = _pendingScopes.remove(path) ?? RefreshScope.full;
     final reader = GitReader(ref.watch(gitServiceProvider), path);
     final limit = ref.watch(commitLimitProvider(path));
     final refFilter = await ref.watch(graphRefFilterProvider(path).future);
     final started = DateTime.now();
     // Refs, index and working tree first: all cheap, and the ref signature
     // decides whether the expensive history walk below has to run at all.
-    final results = await Future.wait([
-      reader.branches(),
-      reader.remotes(),
-      reader.tagRefs(),
-      reader.stashes(),
-      reader.status(),
-      reader.remoteBranches(),
-      reader.submodules(),
-      reader.refSignature(),
-      reader.originHead(),
-    ]);
+    // After a change only to the working tree, status is all there is to
+    // read: one git process instead of a dozen.
+    final known = scope == RefreshScope.workingTree ? _refsCache[path] : null;
+    final _Refs refs;
+    final List<WorkingFile> working;
+    if (known != null) {
+      refs = known;
+      working = await reader.status();
+    } else {
+      // The remote branches need the local names, so they follow the local
+      // branches rather than list them a second time.
+      final branchesRead = reader.branches();
+      final results = await Future.wait([
+        branchesRead,
+        reader.remotes(),
+        reader.tagRefs(),
+        reader.stashes(),
+        reader.status(),
+        branchesRead.then(
+          (b) =>
+              reader.remoteBranches(localBranches: {for (final x in b) x.name}),
+        ),
+        reader.submodules(),
+        reader.refSignature(),
+        reader.originHead(),
+      ]);
+      refs = (
+        branches: results[0] as List<Branch>,
+        remotes: results[1] as List<String>,
+        tagRefs: results[2] as List<({String name, String tip})>,
+        stashes: results[3] as List<Stash>,
+        remoteBranches: results[5] as List<RemoteBranch>,
+        submodules: results[6] as List<Submodule>,
+        refSignature: results[7] as String,
+        originHead: results[8] as String?,
+      );
+      working = results[4] as List<WorkingFile>;
+    }
+    _cacheRefs(path, refs);
     final refsDone = DateTime.now();
-    final stashes = results[3] as List<Stash>;
+    final stashes = refs.stashes;
     // The walk starts from every ref plus the stash entries, and returns a
     // different list when the hidden and soloed branches change, so all of
     // them belong in the key. The page size does not: a raised limit extends
@@ -171,7 +250,7 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
       for (final s in stashes) s.sha,
       'refs=${refFilter.signature}',
     ].join('\n');
-    var commitSig = signature(results[7] as String, stashes);
+    var commitSig = signature(refs.refSignature, stashes);
     final cached = _commitCache[path];
     _History? history;
     var walk = 'cached';
@@ -243,30 +322,28 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
     int ms(DateTime from, DateTime to) => to.difference(from).inMilliseconds;
     appLog.info(
       'Load repo phases: ${commits.length} commits — '
-      'ref reads ${ms(started, refsDone)}ms, '
+      'ref reads ${ms(started, refsDone)}ms'
+      '${known != null ? ' (status only)' : ''}, '
       'history ${ms(refsDone, walkDone)}ms ($walk)',
       scope: path,
     );
-    final tagRefs = results[2] as List<({String name, String tip})>;
+    final tagRefs = refs.tagRefs;
     return RepoData(
       commits: commits,
-      branches: colourBranches(
-        results[0] as List<Branch>,
-        history.branchColors,
-      ),
-      remotes: results[1] as List<String>,
+      branches: colourBranches(refs.branches, history.branchColors),
+      remotes: refs.remotes,
       tags: [for (final t in tagRefs) t.name],
       tagTips: {for (final t in tagRefs) t.name: t.tip},
       stashes: stashes,
-      working: results[4] as List<WorkingFile>,
-      remoteBranches: results[5] as List<RemoteBranch>,
-      submodules: results[6] as List<Submodule>,
+      working: working,
+      remoteBranches: refs.remoteBranches,
+      submodules: refs.submodules,
       hasMoreCommits: hasMore,
-      notesSignature: notesRefsSignature(results[7] as String),
+      notesSignature: notesRefsSignature(refs.refSignature),
       // Picked from the branches just read rather than listing them again.
       defaultBranch: pickTrunk(
-        branches: {for (final b in results[0] as List<Branch>) b.name},
-        originHead: results[8] as String?,
+        branches: {for (final b in refs.branches) b.name},
+        originHead: refs.originHead,
         current: null,
       ),
     );

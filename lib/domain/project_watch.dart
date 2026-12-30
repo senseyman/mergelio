@@ -31,3 +31,41 @@ String _normalize(String path) {
   final unix = path.replaceAll(r'\', '/');
   return unix.endsWith('/') ? unix.substring(0, unix.length - 1) : unix;
 }
+
+/// How much of a repository a change on disk can have touched, and so how
+/// much of it a refresh has to read again.
+enum RefreshScope {
+  /// Files in the working tree or the index: only `git status` can differ.
+  workingTree,
+
+  /// Refs, HEAD, config, an operation in progress — anything else.
+  full;
+
+  /// The scope covering both this change and [other], for a burst of them.
+  RefreshScope widen(RefreshScope other) =>
+      this == full || other == full ? full : workingTree;
+}
+
+/// The [RefreshScope] of a filesystem event at [eventPath] in the repository
+/// at [repoPath].
+///
+/// Only what plainly cannot move a ref counts as the working tree: a file in
+/// it, or `.git/index`. Everything under `.git` besides the index, the `.git`
+/// file of a linked worktree, `.gitmodules` (it decides the submodule list),
+/// and anything outside the working tree — a linked worktree's git dir —
+/// widens to [RefreshScope.full]. Erring wide costs a slower refresh; erring
+/// narrow would leave a stale branch list.
+RefreshScope refreshScopeOf(String repoPath, String eventPath) {
+  final repo = _normalize(repoPath);
+  final event = _normalize(eventPath);
+  if (!event.startsWith('$repo/')) return RefreshScope.full;
+  final rel = event.substring(repo.length + 1);
+  if (rel == '.git/index') return RefreshScope.workingTree;
+  if (rel.isEmpty ||
+      rel == '.git' ||
+      rel.startsWith('.git/') ||
+      rel == '.gitmodules') {
+    return RefreshScope.full;
+  }
+  return RefreshScope.workingTree;
+}

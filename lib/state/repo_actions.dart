@@ -98,7 +98,7 @@ class RepoActions {
       // first step asked for would only be read again after its last.
       held: () => (_tracked?.inFlight ?? 0) > 0,
       onRefresh: () {
-        _ref.invalidate(repoDataProvider(path));
+        reloadRepoData(_ref.invalidate, path);
         reloadOpenWorkingTreeDiff(_ref, path);
       },
     );

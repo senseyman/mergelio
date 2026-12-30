@@ -79,7 +79,7 @@ class RepoSidebar extends ConsumerWidget {
                           ),
                         ),
                         error: (e, _) => _LoadError(
-                          onRetry: () => ref.invalidate(repoDataProvider(path)),
+                          onRetry: () => reloadRepoData(ref.invalidate, path),
                         ),
                         data: (d) => _Sections(data: d),
                       ),

@@ -479,19 +479,28 @@ class GitReader {
 
   /// Remote-tracking branches (`refs/remotes/*`), excluding the `*/HEAD`
   /// symrefs. [hasLocal] flags branches that already have a local counterpart.
-  Future<List<RemoteBranch>> remoteBranches() async {
+  ///
+  /// [localBranches] are the local branch names when the caller has just read
+  /// them ([branches]), which saves listing them again: every git process
+  /// started costs the UI isolate a couple of milliseconds.
+  Future<List<RemoteBranch>> remoteBranches({
+    Set<String>? localBranches,
+  }) async {
     final results = await Future.wait([
       _run([
         'for-each-ref',
         '--format=%(refname:short)\t%(objectname)',
         'refs/remotes',
       ]),
-      _run(['for-each-ref', '--format=%(refname:short)', 'refs/heads']),
+      if (localBranches == null)
+        _run(['for-each-ref', '--format=%(refname:short)', 'refs/heads']),
     ]);
     if (!results[0].ok) {
       throw GitException('git for-each-ref refs/remotes failed', results[0]);
     }
-    final locals = const LineSplitter().convert(results[1].stdout).toSet();
+    final locals =
+        localBranches ??
+        const LineSplitter().convert(results[1].stdout).toSet();
     final out = <RemoteBranch>[];
     for (final line in const LineSplitter().convert(results[0].stdout)) {
       if (line.isEmpty) continue;
@@ -832,8 +841,12 @@ class GitReader {
 
   /// Submodules of this repo: their recorded commit + status from
   /// `git submodule status`, enriched with url/branch/name from `.gitmodules`.
-  /// Empty when the repo has no submodules.
+  /// Empty when the repo has no submodules — without asking git when there is
+  /// no `.gitmodules`, which is most repositories on every refresh.
   Future<List<Submodule>> submodules() async {
+    if (!File(pathlib.join(repoPath, '.gitmodules')).existsSync()) {
+      return const [];
+    }
     final status = await _run(['submodule', 'status']);
     if (!status.ok || status.stdout.trim().isEmpty) return const [];
 
