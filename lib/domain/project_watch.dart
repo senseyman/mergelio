@@ -53,13 +53,15 @@ enum RefreshScope {
 /// it, or `.git/index`. Everything under `.git` besides the index, the `.git`
 /// file of a linked worktree, `.gitmodules` (it decides the submodule list),
 /// a nested repository's own `.git`, and anything outside the working tree —
-/// a linked worktree's git dir — widens to [RefreshScope.full]. Erring wide costs a slower refresh; erring
-/// narrow would leave a stale branch list.
+/// a linked worktree's git dir — widens to [RefreshScope.full]. Erring wide
+/// costs a slower refresh; erring narrow would leave a stale branch list, so
+/// the git names are matched in any letter case, as Windows and macOS file
+/// systems match them.
 RefreshScope refreshScopeOf(String repoPath, String eventPath) {
   final repo = _normalize(repoPath);
   final event = _normalize(eventPath);
   if (!event.startsWith('$repo/')) return RefreshScope.full;
-  final rel = event.substring(repo.length + 1);
+  final rel = event.substring(repo.length + 1).toLowerCase();
   if (rel == '.git/index') return RefreshScope.workingTree;
   if (rel.isEmpty ||
       rel == '.git' ||

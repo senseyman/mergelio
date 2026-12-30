@@ -42,6 +42,10 @@ abstract class RepoData with _$RepoData {
     // The branch that keeps shared history when several branches sit on one
     // commit (see [GitReader.defaultBranch]). Null when there is none.
     String? defaultBranch,
+    // Changes on every load that read the refs and git's state files again,
+    // and on no other: what a reader of `.git` state follows (with `select`)
+    // so a status-only refresh does not re-run it.
+    @Default(0) int refsVersion,
   }) = _RepoData;
 }
 
@@ -155,6 +159,8 @@ typedef _Refs = ({
   List<Submodule> submodules,
   String refSignature,
   String? originHead,
+  // The load that read these, unique per repository: [RepoData.refsVersion].
+  int readBy,
 });
 
 final _refsCache = <String, _Refs>{};
@@ -212,8 +218,28 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
     final _Refs refs;
     final List<WorkingFile> working;
     if (known != null) {
-      refs = known;
-      working = await reader.status();
+      // `git submodule status` compares against the index, which a working
+      // tree change can move (`git add sub`): re-read it, but only for a
+      // repository that has submodules at all.
+      if (known.submodules.isEmpty) {
+        refs = known;
+        working = await reader.status();
+      } else {
+        final both = await Future.wait([reader.status(), reader.submodules()]);
+        working = both[0] as List<WorkingFile>;
+        final subs = both[1] as List<Submodule>;
+        refs = (
+          branches: known.branches,
+          remotes: known.remotes,
+          tagRefs: known.tagRefs,
+          stashes: known.stashes,
+          remoteBranches: known.remoteBranches,
+          submodules: subs,
+          refSignature: known.refSignature,
+          originHead: known.originHead,
+          readBy: known.readBy,
+        );
+      }
     } else {
       // The remote branches need the local names, so they follow the local
       // branches rather than list them a second time.
@@ -241,6 +267,7 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
         submodules: results[6] as List<Submodule>,
         refSignature: results[7] as String,
         originHead: results[8] as String?,
+        readBy: generation,
       );
       working = results[4] as List<WorkingFile>;
     }
@@ -350,6 +377,7 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
       submodules: refs.submodules,
       hasMoreCommits: hasMore,
       notesSignature: notesRefsSignature(refs.refSignature),
+      refsVersion: refs.readBy,
       // Picked from the branches just read rather than listing them again.
       defaultBranch: pickTrunk(
         branches: {for (final b in refs.branches) b.name},

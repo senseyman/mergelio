@@ -841,10 +841,16 @@ class GitReader {
 
   /// Submodules of this repo: their recorded commit + status from
   /// `git submodule status`, enriched with url/branch/name from `.gitmodules`.
-  /// Empty when the repo has no submodules — without asking git when there is
-  /// no `.gitmodules`, which is most repositories on every refresh.
+  /// Empty when the repo has no submodules — without asking git when it plainly
+  /// has none, which is most repositories on every refresh: no `.gitmodules`
+  /// and no `.git/modules`. A submodule whose `.gitmodules` entry was deleted
+  /// still has the second, and git still lists it. A `.git` that is a file (a
+  /// linked worktree, or this repository being a submodule itself) is asked.
   Future<List<Submodule>> submodules() async {
-    if (!File(pathlib.join(repoPath, '.gitmodules')).existsSync()) {
+    final gitDir = Directory(pathlib.join(repoPath, '.git'));
+    if (!File(pathlib.join(repoPath, '.gitmodules')).existsSync() &&
+        gitDir.existsSync() &&
+        !Directory(pathlib.join(gitDir.path, 'modules')).existsSync()) {
       return const [];
     }
     final status = await _run(['submodule', 'status']);

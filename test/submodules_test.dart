@@ -69,6 +69,13 @@ void main() {
     expect(await reader().submodules(), isEmpty);
   });
 
+  test('a submodule whose .gitmodules was deleted is still listed', () async {
+    await addSub();
+    await File('${parent.path}/.gitmodules').delete();
+    final subs = await reader().submodules();
+    expect(subs.map((s) => s.path), ['sub']);
+  });
+
   test('a repo with no .gitmodules asks git nothing', () async {
     final asked = <String>[];
     final r = GitReader(_Counting(svc, asked.add), parent.path);

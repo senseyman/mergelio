@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/domain/git/git_providers.dart';
 import 'package:mergelio/domain/git/git_service.dart';
+import 'package:mergelio/state/bisect.dart';
+import 'package:mergelio/state/repo_actions.dart';
 import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/state/repo_watcher.dart';
 import 'package:mergelio/state/workspace.dart';
@@ -112,6 +114,15 @@ void main() {
       expect(refreshScopeOf(repo, '/work/repository'), RefreshScope.full);
     });
 
+    test('git metadata in another letter case changes everything', () {
+      // Windows and macOS file systems ignore case; the event may not match.
+      expect(of('.GIT/HEAD'), RefreshScope.full);
+      expect(of('.Git/refs/heads/main'), RefreshScope.full);
+      expect(of('.GITMODULES'), RefreshScope.full);
+      expect(of('sub/.GIT/HEAD'), RefreshScope.full);
+      expect(of('.git/INDEX'), RefreshScope.workingTree);
+    });
+
     test('a Windows path is classified the same way', () {
       const win = r'C:\work\repo';
       expect(
@@ -189,6 +200,117 @@ void main() {
       expect(after.branches, before.branches);
       expect(after.commits, before.commits);
     });
+
+    test(
+      'of the working tree leaves the operation and bisect reads alone',
+      () async {
+        final (c, git) = await loaded();
+        // Both shown on the main screen, and both read git on every rebuild.
+        final op = c.listen(pendingOpProvider(dir.path), (_, _) {});
+        final bisect = c.listen(bisectStateProvider(dir.path), (_, _) {});
+        addTearDown(op.close);
+        addTearDown(bisect.close);
+        await c.read(pendingOpProvider(dir.path).future);
+        await c.read(bisectStateProvider(dir.path).future);
+        git.calls.clear();
+
+        await File('${dir.path}/a.txt').writeAsString('edited\n');
+        reloadRepoData(c.invalidate, dir.path, RefreshScope.workingTree);
+        await c.read(repoDataProvider(dir.path).future);
+        await c.read(pendingOpProvider(dir.path).future);
+        await c.read(bisectStateProvider(dir.path).future);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        expect(git.calls, ['status']);
+      },
+    );
+
+    test('a full one finds an operation started outside the app', () async {
+      final (c, git) = await loaded();
+      final op = c.listen(pendingOpProvider(dir.path), (_, _) {});
+      addTearDown(op.close);
+      expect(await c.read(pendingOpProvider(dir.path).future), isNull);
+
+      // A conflicting merge leaves MERGE_HEAD and moves no ref.
+      await g(['checkout', '-q', '-b', 'side']);
+      await File('${dir.path}/a.txt').writeAsString('side\n');
+      await g(['commit', '-q', '-am', 'side']);
+      await g(['checkout', '-q', 'main']);
+      await File('${dir.path}/a.txt').writeAsString('main\n');
+      await g(['commit', '-q', '-am', 'main']);
+      reloadRepoData(c.invalidate, dir.path, RefreshScope.full);
+      await c.read(repoDataProvider(dir.path).future);
+      await svc.run(['merge', 'side'], repoPath: dir.path);
+      reloadRepoData(c.invalidate, dir.path, RefreshScope.full);
+      await c.read(repoDataProvider(dir.path).future);
+
+      expect(await c.read(pendingOpProvider(dir.path).future), isNotNull);
+    });
+
+    test(
+      'of the working tree re-reads submodules staged outside the app',
+      () async {
+        final child = await Directory.systemTemp.createTemp(
+          'mergelio_scope_sub_',
+        );
+        addTearDown(() => child.delete(recursive: true));
+        Future<void> gc(List<String> a) async {
+          final r = await svc.run(a, repoPath: child.path);
+          if (!r.ok) throw StateError(r.err);
+        }
+
+        await gc(['init', '-q', '-b', 'main']);
+        await gc([
+          '-c',
+          'user.name=T',
+          '-c',
+          'user.email=t@e',
+          '-c',
+          'commit.gpgsign=false',
+          'commit',
+          '-q',
+          '--allow-empty',
+          '-m',
+          'c1',
+        ]);
+        await g([
+          '-c',
+          'protocol.file.allow=always',
+          'submodule',
+          'add',
+          '-q',
+          child.path,
+          'sub',
+        ]);
+        await g(['commit', '-q', '-m', 'add sub']);
+        final (c, git) = await loaded();
+        final before = (await c.read(repoDataProvider(dir.path).future))
+            .submodules
+            .single
+            .sha;
+
+        final sub = '${dir.path}/sub';
+        final r = await svc.run([
+          '-c',
+          'user.name=T',
+          '-c',
+          'user.email=t@e',
+          '-c',
+          'commit.gpgsign=false',
+          'commit',
+          '-q',
+          '--allow-empty',
+          '-m',
+          'c2',
+        ], repoPath: sub);
+        expect(r.ok, isTrue, reason: r.err);
+        await g(['add', 'sub']);
+        reloadRepoData(c.invalidate, dir.path, RefreshScope.workingTree);
+        final after = await c.read(repoDataProvider(dir.path).future);
+
+        expect(after.submodules.single.sha, isNot(before));
+      },
+    );
 
     test('a full one reads the refs again', () async {
       final (c, git) = await loaded();
