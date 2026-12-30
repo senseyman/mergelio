@@ -306,6 +306,12 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
     return rerunResult;
   }
 
+  /// Each job restarted on its own, by id.
+  final List<String> jobReruns = [];
+
+  @override
+  Future<void> rerunJob(String jobId) => _write(() => jobReruns.add(jobId));
+
   /// Each issue opened: title, body.
   final List<(String, String)> createdIssues = [];
 

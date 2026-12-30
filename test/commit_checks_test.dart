@@ -7,6 +7,9 @@ import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
 import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/data/settings_repository.dart';
+import 'package:mergelio/state/settings.dart';
+import 'package:mergelio/state/settings_controller.dart';
 import 'package:mergelio/state/ci.dart';
 import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/ui/workspace/commit_checks.dart';
@@ -84,6 +87,12 @@ void main() {
             (ref, p) async => forge ? FakeForge(host: _host) : null,
           ),
           forgeHostProvider.overrideWith((ref, p) async => _host),
+          settingsProvider.overrideWith(
+            (ref) => SettingsController(
+              InMemorySettingsRepository(),
+              const AppSettings(),
+            ),
+          ),
           commitCiRunsProvider.overrideWith((ref, key) {
             runReads++;
             return runs != null ? runs() : Future.value(_runs);

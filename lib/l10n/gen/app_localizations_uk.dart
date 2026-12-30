@@ -3983,6 +3983,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get ciOpenFullLog => 'Відкрити повний журнал';
 
   @override
+  String get ciRerunJob => 'Перезапустити завдання';
+
+  @override
+  String ciRerunJobDone(String job) {
+    return 'Перезапуск $job';
+  }
+
+  @override
   String get ciCouldNotOpen => 'Не вдалося відкрити сторінку';
 
   @override

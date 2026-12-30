@@ -3857,6 +3857,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ciOpenFullLog => '전체 로그 열기';
 
   @override
+  String get ciRerunJob => '작업 다시 실행';
+
+  @override
+  String ciRerunJobDone(String job) {
+    return '$job 다시 실행 중';
+  }
+
+  @override
   String get ciCouldNotOpen => '페이지를 열 수 없습니다';
 
   @override

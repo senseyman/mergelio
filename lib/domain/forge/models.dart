@@ -126,6 +126,16 @@ abstract class CiJob with _$CiJob {
 
   /// Whether the job is still to finish, so its log can still grow.
   bool get active => state == CheckState.queued || state == CheckState.running;
+
+  /// Whether the job can be started again from here: it ran on the forge's
+  /// own CI ([hasLog] — an outside app's check is restarted on that app) and
+  /// has an outcome. A job skipped or waiting for someone never ran to
+  /// restart.
+  bool get rerunnable =>
+      hasLog &&
+      (state == CheckState.failure ||
+          state == CheckState.cancelled ||
+          state == CheckState.success);
 }
 
 /// One CI run for a commit — a GitHub workflow run (or the check runs one app

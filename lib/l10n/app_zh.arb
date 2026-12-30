@@ -1082,6 +1082,8 @@
   "ciLogAfterFinish": "作业完成后，日志将显示在此处。",
   "ciLogTruncated": "正在显示长日志的末尾。",
   "ciOpenFullLog": "打开完整日志",
+  "ciRerunJob": "重新运行作业",
+  "ciRerunJobDone": "正在重新运行 {job}",
   "ciCouldNotOpen": "无法打开页面",
   "rvPrChecks": "检查（{count}）",
   "rvPrNoChecks": "此提交没有报告任何检查",

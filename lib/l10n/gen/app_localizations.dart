@@ -6610,6 +6610,18 @@ abstract class AppLocalizations {
   /// **'Open full log'**
   String get ciOpenFullLog;
 
+  /// No description provided for @ciRerunJob.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-run job'**
+  String get ciRerunJob;
+
+  /// No description provided for @ciRerunJobDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-running {job}'**
+  String ciRerunJobDone(String job);
+
   /// No description provided for @ciCouldNotOpen.
   ///
   /// In en, this message translates to:

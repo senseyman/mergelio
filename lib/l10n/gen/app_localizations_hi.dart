@@ -3933,6 +3933,14 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ciOpenFullLog => 'पूरा लॉग खोलें';
 
   @override
+  String get ciRerunJob => 'जॉब फिर से चलाएँ';
+
+  @override
+  String ciRerunJobDone(String job) {
+    return '$job फिर से चल रहा है';
+  }
+
+  @override
   String get ciCouldNotOpen => 'पेज नहीं खुल सका';
 
   @override

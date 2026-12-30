@@ -1082,6 +1082,8 @@
   "ciLogAfterFinish": "ジョブが終了すると、ここにログが表示されます。",
   "ciLogTruncated": "長いログの末尾を表示しています。",
   "ciOpenFullLog": "ログ全体を開く",
+  "ciRerunJob": "ジョブを再実行",
+  "ciRerunJobDone": "{job} を再実行しています",
   "ciCouldNotOpen": "ページを開けませんでした",
   "rvPrChecks": "チェック ({count})",
   "rvPrNoChecks": "このコミットについて報告されたチェックはありません",

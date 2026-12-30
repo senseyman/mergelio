@@ -3955,6 +3955,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String get ciOpenFullLog => 'Apri log completo';
 
   @override
+  String get ciRerunJob => 'Riesegui job';
+
+  @override
+  String ciRerunJobDone(String job) {
+    return 'Riesecuzione di $job';
+  }
+
+  @override
   String get ciCouldNotOpen => 'Impossibile aprire la pagina';
 
   @override

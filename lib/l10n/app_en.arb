@@ -2461,6 +2461,15 @@
   "ciLogAfterFinish": "The log appears here once the job finishes.",
   "ciLogTruncated": "Showing the end of a long log.",
   "ciOpenFullLog": "Open full log",
+  "ciRerunJob": "Re-run job",
+  "ciRerunJobDone": "Re-running {job}",
+  "@ciRerunJobDone": {
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
   "ciCouldNotOpen": "Could not open the page",
   "rvPrChecks": "CHECKS ({count})",
   "@rvPrChecks": {"placeholders": {"count": {"type": "int"}}},

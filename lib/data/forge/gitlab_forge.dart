@@ -784,6 +784,14 @@ class GitlabForge implements Forge, ForgeActions {
   }
 
   @override
+  Future<void> rerunJob(String jobId) async {
+    if (!_jobIdPattern.hasMatch(jobId)) {
+      throw ArgumentError.value(jobId, 'jobId', 'not a job id');
+    }
+    await _http.post(_projectApi('/jobs/$jobId/retry'), const {});
+  }
+
+  @override
   Future<RerunResult> rerunFailedChecks(String headSha) {
     checkWriteSha(headSha);
     return _retryFailed(headSha);

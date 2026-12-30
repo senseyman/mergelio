@@ -690,6 +690,14 @@ class GitHubForge implements Forge, ForgeActions {
   }
 
   @override
+  Future<void> rerunJob(String jobId) async {
+    if (!_jobId.hasMatch(jobId)) {
+      throw ArgumentError.value(jobId, 'jobId', 'not a job id');
+    }
+    await _http.post(_repoApi('/actions/jobs/$jobId/rerun'), const {});
+  }
+
+  @override
   Future<int> createIssue({required String title, String body = ''}) {
     checkNewIssue(title);
     return _createIssue({'title': title, 'body': body});

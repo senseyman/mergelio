@@ -4003,6 +4003,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get ciOpenFullLog => 'Otwórz pełny log';
 
   @override
+  String get ciRerunJob => 'Uruchom zadanie ponownie';
+
+  @override
+  String ciRerunJobDone(String job) {
+    return 'Ponowne uruchamianie $job';
+  }
+
+  @override
   String get ciCouldNotOpen => 'Nie udało się otworzyć strony';
 
   @override

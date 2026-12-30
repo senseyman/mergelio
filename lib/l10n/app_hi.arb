@@ -1082,6 +1082,8 @@
   "ciLogAfterFinish": "जॉब पूरा होते ही लॉग यहाँ दिखेगा।",
   "ciLogTruncated": "लंबे लॉग का अंत दिखाया जा रहा है।",
   "ciOpenFullLog": "पूरा लॉग खोलें",
+  "ciRerunJob": "जॉब फिर से चलाएँ",
+  "ciRerunJobDone": "{job} फिर से चल रहा है",
   "ciCouldNotOpen": "पेज नहीं खुल सका",
   "rvPrChecks": "चेक ({count})",
   "rvPrNoChecks": "इस कमिट के लिए कोई चेक रिपोर्ट नहीं हुआ",

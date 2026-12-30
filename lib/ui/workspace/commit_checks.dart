@@ -13,6 +13,10 @@ import '../../state/feedback.dart';
 import '../../state/forge.dart';
 import '../common/check_state_look.dart';
 import 'forge_presentation.dart';
+import '../../domain/forge/forge_actions.dart';
+import '../../domain/forge/forge_server.dart';
+import '../../state/review.dart';
+import '../common/forge_writes.dart';
 
 /// The CI that ran for one commit: its runs and their jobs, each job opening
 /// its log in the app, or its page on the forge when the forge serves no log.
@@ -81,6 +85,32 @@ class CommitChecksSection extends ConsumerWidget {
                   ),
                 ),
               ),
+              // Only where the forge's own CI failed: an outside app's check
+              // is restarted on that app.
+              if (open &&
+                  (runs?.valueOrNull?.any(
+                        (r) => r.jobs.any(
+                          (j) => j.hasLog && j.state == CheckState.failure,
+                        ),
+                      ) ??
+                      false))
+                _RerunButton(
+                  repoPath: repoPath,
+                  server: server,
+                  icon: Icons.replay,
+                  tooltip: l.fwRerun,
+                  write: (a) => a.rerunFailedChecks(sha),
+                  done: (r) {
+                    final forgeName = forgeServerDisplayName(server);
+                    return [
+                      r.started == 0
+                          ? l.fwRerunNothing(forgeName)
+                          : l.fwRerunDone(r.started),
+                      if (r.refused > 0) l.fwRerunRefused(r.refused),
+                    ].join(' · ');
+                  },
+                  sha: sha,
+                ),
               if (open)
                 IconButton(
                   tooltip: l.ciRefresh,
@@ -214,7 +244,7 @@ class _RunBlock extends ConsumerWidget {
           ),
         ),
         for (final job in run.jobs)
-          _JobRow(repoPath: repoPath, sha: sha, job: job),
+          _JobRow(repoPath: repoPath, sha: sha, runId: run.id, job: job),
       ],
     );
   }
@@ -223,9 +253,15 @@ class _RunBlock extends ConsumerWidget {
 class _JobRow extends ConsumerWidget {
   final String repoPath;
   final String sha;
+  final String runId;
   final CiJob job;
 
-  const _JobRow({required this.repoPath, required this.sha, required this.job});
+  const _JobRow({
+    required this.repoPath,
+    required this.sha,
+    required this.runId,
+    required this.job,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -235,7 +271,13 @@ class _JobRow extends ConsumerWidget {
     final duration = ciDuration(job);
     final url = job.webUrl;
     final VoidCallback? onTap = job.hasLog
-        ? () => showJobLog(context, repoPath: repoPath, sha: sha, job: job)
+        ? () => showJobLog(
+            context,
+            repoPath: repoPath,
+            sha: sha,
+            runId: runId,
+            job: job,
+          )
         : url != null
         ? () => _launch(ref, l, url)
         : null;
@@ -296,21 +338,28 @@ Future<void> showJobLog(
   BuildContext context, {
   required String repoPath,
   required String sha,
+  required String runId,
   required CiJob job,
 }) => showDialog<void>(
   context: context,
-  builder: (_) => JobLogDialog(repoPath: repoPath, sha: sha, job: job),
+  builder: (_) =>
+      JobLogDialog(repoPath: repoPath, sha: sha, runId: runId, job: job),
 );
 
 class JobLogDialog extends ConsumerStatefulWidget {
   final String repoPath;
   final String sha;
+
+  /// The run [job] belongs to, where its next attempt is found after a
+  /// re-run.
+  final String runId;
   final CiJob job;
 
   const JobLogDialog({
     super.key,
     required this.repoPath,
     required this.sha,
+    required this.runId,
     required this.job,
   });
 
@@ -320,6 +369,7 @@ class JobLogDialog extends ConsumerStatefulWidget {
 
 class _JobLogDialogState extends ConsumerState<JobLogDialog> {
   final _scroll = ScrollController();
+
   // The log last laid out. A new read replaces the list even when the tail of
   // a long log keeps the same number of lines, so identity, not length, says
   // the content moved.
@@ -357,11 +407,15 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
     final runs = ref
         .watch(commitCiRunsProvider((repo: widget.repoPath, sha: widget.sha)))
         .valueOrNull;
+    // By id, then by name within its run: a re-run gives the job a new id,
+    // and the forge lists only the newest attempt, so the log follows it.
+    final jobs = runs?.expand((r) => r.jobs) ?? const <CiJob>[];
+    final sameRun =
+        runs?.where((r) => r.id == widget.runId).firstOrNull?.jobs ??
+        const <CiJob>[];
     final job =
-        runs
-            ?.expand((r) => r.jobs)
-            .where((j) => j.id == widget.job.id)
-            .firstOrNull ??
+        jobs.where((j) => j.id == widget.job.id).firstOrNull ??
+        sameRun.where((j) => j.name == widget.job.name).firstOrNull ??
         widget.job;
     final log = ref.watch(
       jobLogProvider((
@@ -419,6 +473,17 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
                         l.ciLogLive,
                         style: TextStyle(color: t.accent, fontSize: 11),
                       ),
+                    ),
+                  if (job.rerunnable)
+                    _RerunButton<void>(
+                      repoPath: widget.repoPath,
+                      server: forge?.host.server,
+                      sha: widget.sha,
+                      icon: Icons.replay,
+                      tooltip: l.ciRerunJob,
+                      size: 16,
+                      write: (a) => a.rerunJob(job.id),
+                      done: (_) => l.ciRerunJobDone(job.name),
                     ),
                   if (url != null)
                     IconButton(
@@ -615,4 +680,86 @@ Color ciLogColor(CiLogColor c, bool dark) {
   }
   final grey = 8 + (index - 232) * 10;
   return Color.fromARGB(255, grey, grey, grey);
+}
+
+/// A re-run on the forge: shown disabled, with the reason as its tooltip,
+/// while writes are blocked; otherwise it starts [write], says how it went,
+/// and reads the commit's runs again so the restarted ones show as running.
+class _RerunButton<T> extends ConsumerStatefulWidget {
+  final String repoPath;
+  final String sha;
+  final ForgeServer? server;
+  final IconData icon;
+  final String tooltip;
+  final double size;
+  final Future<T> Function(ForgeActions actions) write;
+  final String Function(T result) done;
+
+  const _RerunButton({
+    super.key,
+    required this.repoPath,
+    required this.sha,
+    required this.server,
+    required this.icon,
+    required this.tooltip,
+    required this.write,
+    required this.done,
+    this.size = 14,
+  });
+
+  @override
+  ConsumerState<_RerunButton<T>> createState() => _RerunButtonState<T>();
+}
+
+class _RerunButtonState<T> extends ConsumerState<_RerunButton<T>> {
+  bool _busy = false;
+
+  Future<void> _run(ForgeServer server) async {
+    final l = AppLocalizations.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final toast = container.read(toastProvider.notifier);
+    void readAgain() {
+      container.invalidate(
+        commitCiRunsProvider((repo: widget.repoPath, sha: widget.sha)),
+      );
+      // The same commit's badge in the request list and review.
+      container.invalidate(
+        pullRequestChecksProvider((repoPath: widget.repoPath, sha: widget.sha)),
+      );
+    }
+
+    setState(() => _busy = true);
+    try {
+      await runRepoForgeWrite<T>(
+        container,
+        l: l,
+        repoPath: widget.repoPath,
+        server: server,
+        write: widget.write,
+        maybeSent: readAgain,
+        succeeded: (result) {
+          toast.show(widget.done(result), kind: ToastKind.success);
+          readAgain();
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final server = widget.server;
+    if (server == null) return const SizedBox.shrink();
+    final l = AppLocalizations.of(context);
+    final blocked = forgeWriteBlockedText(ref, l, widget.repoPath, server);
+    return IconButton(
+      // The reason it is off when it is, otherwise what it does.
+      tooltip: blocked ?? widget.tooltip,
+      visualDensity: VisualDensity.compact,
+      iconSize: widget.size,
+      onPressed: blocked == null && !_busy ? () => _run(server) : null,
+      icon: Icon(widget.icon, color: context.tokens.textMuted),
+    );
+  }
 }

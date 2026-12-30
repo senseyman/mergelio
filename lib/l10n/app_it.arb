@@ -1082,6 +1082,8 @@
   "ciLogAfterFinish": "Il log apparirà qui al termine del job.",
   "ciLogTruncated": "Viene mostrata la fine di un log lungo.",
   "ciOpenFullLog": "Apri log completo",
+  "ciRerunJob": "Riesegui job",
+  "ciRerunJobDone": "Riesecuzione di {job}",
   "ciCouldNotOpen": "Impossibile aprire la pagina",
   "rvPrChecks": "CONTROLLI ({count})",
   "rvPrNoChecks": "Nessun controllo segnalato per questo commit",

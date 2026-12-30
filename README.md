@@ -359,6 +359,10 @@ change never needs a second window.*
   long logs show their last 2 MB, with a link to the full log. Checks are read
   only once a commit stays selected, finished ones are remembered, and
   collapsing the section stops all reads except an open log's.
+- With forge actions on and a token that may write, **Re-run failed** in the
+  Checks header restarts the commit's failed runs, and **Re-run job** in a
+  job's log restarts that one job, failed or not; the log then follows its new
+  attempt. Checks posted by outside apps are restarted on those apps.
 - Rows open inside Mergelio; right-click one → **Open in browser** for the
   forge's own page. A pull/merge request opens in the branch review (below).
 - Click an issue row to read the issue in the centre column, in place of the
