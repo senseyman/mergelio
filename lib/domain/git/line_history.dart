@@ -1,3 +1,4 @@
+import '../../core/concurrency.dart';
 import 'commit_fields.dart';
 import 'diff.dart';
 import 'models.dart';
@@ -66,6 +67,11 @@ const _rs = '\x00';
 /// is left out for the same reason: it is multi-line, so it could not be told
 /// apart from the patch that follows it.
 const kLineHistoryFormat = '%x00%H$_fs%P$_fs%an$_fs%ae$_fs%aI$_fs%D$_fs%s$_fs';
+
+/// [parseLineHistory], on a background isolate when [raw] is large enough
+/// for parsing it to drop frames.
+Future<List<LineHistoryEntry>> parseLineHistoryOffThread(String raw) =>
+    offThreadIf(raw.length > offThreadDiffChars, () => parseLineHistory(raw));
 
 /// Parses `git log -L<start>,<end>:<path>` output written with
 /// [kLineHistoryFormat], newest commit first.

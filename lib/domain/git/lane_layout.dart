@@ -159,19 +159,26 @@ class LaneLayout {
   }
 }
 
+/// The lane colour of the commit each local branch points at, by branch name,
+/// for [colourBranches]. Expects [commits] to have been laid out. Computed per
+/// page alongside its lanes, so a refresh that moves no ref can colour the
+/// branches without scanning every loaded commit again.
+Map<String, int> branchLaneColors(List<Commit> commits) => {
+  for (final c in commits)
+    for (final r in c.refs)
+      if (r.kind == RefKind.local) r.name: c.ci,
+};
+
+/// Colours each branch from [colors] ([branchLaneColors]); a branch not in it
+/// keeps its existing [Branch.ci].
+List<Branch> colourBranches(List<Branch> branches, Map<String, int> colors) => [
+  for (final b in branches)
+    if (colors[b.name] case final ci?) b.copyWith(ci: ci) else b,
+];
+
 /// Colours each branch by the lane colour of the commit it points at, so the
 /// sidebar dot matches the graph. Expects [commits] to have been through
 /// [assignLanes]. A branch whose tip is not among [commits] keeps its existing
 /// [Branch.ci].
-List<Branch> assignBranchColors(List<Branch> branches, List<Commit> commits) {
-  final ciByRef = <String, int>{};
-  for (final c in commits) {
-    for (final r in c.refs) {
-      if (r.kind == RefKind.local) ciByRef[r.name] = c.ci;
-    }
-  }
-  return [
-    for (final b in branches)
-      ciByRef.containsKey(b.name) ? b.copyWith(ci: ciByRef[b.name]!) : b,
-  ];
-}
+List<Branch> assignBranchColors(List<Branch> branches, List<Commit> commits) =>
+    colourBranches(branches, branchLaneColors(commits));

@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:isolate';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 /// Caps how many asynchronous tasks run at once, admitting waiters in arrival
 /// order.
@@ -122,3 +125,38 @@ class RefreshCoalescer {
     onRefresh();
   }
 }
+
+/// Runs [work] on a background isolate when [large], or right here when not.
+///
+/// Parsing a big git output on the UI isolate drops frames: a 2000-commit page
+/// of history takes 10-20ms to parse and lay out, a multi-megabyte diff
+/// hundreds. Below a size the copy to another isolate and its start-up cost
+/// more than the work, so small inputs stay here — which also keeps them
+/// working in widget tests, whose fake clock drives no other isolate.
+///
+/// The other side of that: work over the threshold never finishes inside a
+/// plain widget test. A widget test with a fixture past [offThreadLogChars] or
+/// [offThreadDiffChars] has to run that part in `tester.runAsync`, or override
+/// the provider doing the parsing.
+///
+/// [work] is sent to the other isolate with everything it captures, so it must
+/// capture plain data only: build it from a top-level or static function, never
+/// from an instance method whose object holds a git service, a ref or a port.
+Future<R> offThreadIf<R>(bool large, R Function() work) {
+  if (!large) return Future.sync(work);
+  offThreadRuns++;
+  return Isolate.run(work);
+}
+
+/// How many times [offThreadIf] has sent work to another isolate, for tests to
+/// tell the two paths apart.
+@visibleForTesting
+int offThreadRuns = 0;
+
+/// `git log` output above this many characters is parsed, and its lanes laid
+/// out, off the UI isolate: roughly 500 commits of the graph's format.
+const offThreadLogChars = 128 * 1024;
+
+/// A diff, line history or blame above this many characters is parsed off
+/// the UI isolate.
+const offThreadDiffChars = 256 * 1024;
