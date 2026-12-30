@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mergelio/data/forge/forge_http.dart';
 import 'package:mergelio/data/forge/github_forge.dart';
+import 'package:mergelio/data/forge/github_parse.dart';
 import 'package:mergelio/data/forge/gitlab_forge.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
@@ -185,6 +186,79 @@ void main() {
       expect(runs.map((r) => r.name), contains('GitHub Actions'));
     });
 
+    test('a workflow whose check runs cannot be read lists its jobs', () async {
+      // A token allowed Actions but not Checks, or a commit past the check
+      // runs' page: the workflow runs still say what ran.
+      final seen = <String>[];
+      final forge = github(
+        MockClient((req) async {
+          seen.add(req.url.path);
+          final p = req.url.path;
+          if (p.endsWith('/check-runs')) return http.Response('', 403);
+          if (p.endsWith('/actions/runs')) {
+            return http.Response(_workflowRuns, 200);
+          }
+          if (p.endsWith('/actions/runs/500/jobs')) {
+            return http.Response(
+              jsonEncode({
+                'jobs': [
+                  {
+                    'id': 11,
+                    'name': 'test',
+                    'status': 'completed',
+                    'conclusion': 'failure',
+                    'started_at': '2026-12-30T10:00:00Z',
+                    'completed_at': '2026-12-30T10:01:00Z',
+                    'html_url':
+                        'https://github.com/o/r/actions/runs/500/job/11',
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          if (p.endsWith('/actions/runs/501/jobs')) {
+            return http.Response(jsonEncode({'jobs': []}), 200);
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+
+      final runs = await forge.ciRuns(_sha);
+
+      expect(runs.map((r) => r.name), ['CI', 'Release']);
+      expect(runs.first.jobs.single.name, 'test');
+      expect(runs.first.jobs.single.hasLog, isTrue);
+      expect(runs.first.state, CheckState.failure);
+      final jobsRead = seen.where((p) => p.endsWith('/jobs')).toList()..sort();
+      expect(jobsRead, [
+        '/repos/o/r/actions/runs/500/jobs',
+        '/repos/o/r/actions/runs/501/jobs',
+      ]);
+    });
+
+    test(
+      'workflows already covered by check runs cost no more reads',
+      () async {
+        final seen = <String>[];
+        final forge = github(
+          MockClient((req) async {
+            seen.add(req.url.path);
+            final p = req.url.path;
+            if (p.endsWith('/check-runs')) {
+              return http.Response(_checkRuns, 200);
+            }
+            if (p.endsWith('/actions/runs')) {
+              return http.Response(_workflowRuns, 200);
+            }
+            return http.Response('{}', 200);
+          }),
+        );
+        await forge.ciRuns(_sha);
+        expect(seen, hasLength(3));
+      },
+    );
+
     test(
       'a revision that is not a sha is refused before any request',
       () async {
@@ -311,6 +385,49 @@ void main() {
       expect(seen.where((u) => u.path.endsWith('/pipelines/20/jobs')), isEmpty);
     });
 
+    test('shows at most a few pipelines, newest first', () async {
+      final many = jsonEncode([
+        for (var i = 1; i <= 12; i++)
+          {'id': i, 'ref': 'refs/merge-requests/$i/head', 'status': 'success'},
+      ]);
+      final seen = <Uri>[];
+      final forge = gitlab(
+        MockClient((req) async {
+          seen.add(req.url);
+          if (req.url.path.endsWith('/jobs')) return http.Response('[]', 200);
+          return http.Response(many, 200);
+        }),
+      );
+
+      final runs = await forge.ciRuns(_sha);
+
+      expect(runs.map((r) => r.id), ['12', '11', '10', '9', '8']);
+      expect(seen.where((u) => u.path.endsWith('/jobs')), hasLength(5));
+    });
+
+    test(
+      'a poll that finds nothing changed is answered from the cache',
+      () async {
+        final sent = <String?>[];
+        final forge = gitlab(
+          MockClient((req) async {
+            sent.add(req.headers['If-None-Match']);
+            if (req.headers['If-None-Match'] != null) {
+              return http.Response('', 304);
+            }
+            final body = req.url.path.endsWith('/jobs') ? jobs(30) : pipelines;
+            return http.Response(body, 200, headers: {'etag': 'W/"x"'});
+          }),
+        );
+
+        final first = await forge.ciRuns(_sha);
+        final second = await forge.ciRuns(_sha);
+
+        expect(second, first);
+        expect(sent.skip(sent.length ~/ 2), everyElement('W/"x"'));
+      },
+    );
+
     test('a commit with no pipeline has no runs', () async {
       final forge = gitlab(MockClient((_) async => http.Response('[]', 200)));
       expect(await forge.ciRuns(_sha), isEmpty);
@@ -335,5 +452,29 @@ void main() {
       final forge = gitlab(MockClient((_) async => http.Response('', 200)));
       await expectLater(forge.jobLog('a/b'), throwsA(isA<ArgumentError>()));
     });
+  });
+
+  test('jobs read for a workflow the check runs already cover are ignored', () {
+    final runs = parseCiRuns(
+      checkRuns: jsonDecode(_checkRuns),
+      workflowRuns: jsonDecode(_workflowRuns),
+      workflowJobs: {
+        500: {
+          'jobs': [
+            {
+              'id': 99,
+              'name': 'dup',
+              'status': 'completed',
+              'conclusion': 'success',
+            },
+          ],
+        },
+      },
+    );
+    expect(runs.where((r) => r.id == '500'), hasLength(1));
+    expect(
+      runs.firstWhere((r) => r.id == '500').jobs.map((j) => j.name),
+      isNot(contains('dup')),
+    );
   });
 }

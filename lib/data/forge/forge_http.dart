@@ -118,7 +118,9 @@ class ForgeHttp {
       final response = await http.Response.fromStream(streamed);
       return ForgeHttpResponse(
         status: response.statusCode,
-        body: response.body,
+        // Storage serves logs as plain bytes, often with no charset, which
+        // the http package would read as Latin-1. Logs are UTF-8.
+        body: _utf8Text(response.bodyBytes),
         headers: response.headers,
       );
     } on TimeoutException {
@@ -298,3 +300,7 @@ String forgeRejectionReason(String body) {
   final line = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
   return line.length > _maxReason ? line.substring(0, _maxReason) : line;
 }
+
+/// [bytes] as UTF-8 text, any malformed sequence replaced rather than
+/// failing the read. The decoder already drops a leading byte-order mark.
+String _utf8Text(List<int> bytes) => utf8.decode(bytes, allowMalformed: true);

@@ -12,7 +12,8 @@ import 'forge.dart';
 typedef CiKey = ({String repo, String sha});
 
 /// Whether the commit details panel's Checks section is open. Closed, it
-/// reads nothing from the forge. One setting for every commit, so closing it
+/// reads nothing from the forge — except for a job log dialog still open,
+/// which goes on following its job until it is closed. One setting for every commit, so closing it
 /// once keeps CI out of the way while moving through history.
 final commitChecksOpenProvider = StateProvider<bool>((ref) => true);
 
@@ -105,20 +106,30 @@ final jobLogProvider = FutureProvider.autoDispose.family<CiLogView?, JobLogKey>(
     if (key.active && !servesLiveJobLogs(forge.host.kind)) {
       return const CiLogView([], afterFinish: true);
     }
-    if (key.active) {
+    // The next read is scheduled only once this one is done, so a slow
+    // download is never overlapped by the poll after it.
+    var alive = true;
+    ref.onDispose(() => alive = false);
+    void pollAgain() {
+      if (!key.active || !alive) return;
       final poll = Timer(jobLogPoll, ref.invalidateSelf);
       ref.onDispose(poll.cancel);
     }
-    final JobLog log;
+
     try {
-      log = await forge.jobLog(key.jobId);
-    } on ForgeNotVisible {
-      if (key.active) return const CiLogView([]);
-      rethrow;
+      final JobLog log;
+      try {
+        log = await forge.jobLog(key.jobId);
+      } on ForgeNotVisible {
+        if (key.active) return const CiLogView([]);
+        rethrow;
+      }
+      return CiLogView(
+        await parseCiLogOffThread(log.text),
+        truncated: log.truncated,
+      );
+    } finally {
+      pollAgain();
     }
-    return CiLogView(
-      await parseCiLogOffThread(log.text),
-      truncated: log.truncated,
-    );
   },
 );

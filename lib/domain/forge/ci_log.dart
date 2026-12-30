@@ -29,13 +29,25 @@ CheckState ciStateOf(Iterable<CheckState> states) {
 
 /// [text] cut to at most its last [maxChars] characters, starting at a line
 /// where one begins inside that window.
+///
+/// Colours and weights set in the part cut away and never reset would be lost
+/// with it, so the style in force at the cut is written back at the start.
 JobLog tailOfLog(String text, {int maxChars = kJobLogTail}) {
   if (text.length <= maxChars) return JobLog(text: text);
   final cut = text.length - maxChars;
   final nl = text.indexOf('\n', cut);
   final start = nl >= 0 && nl + 1 < text.length ? nl + 1 : cut;
-  return JobLog(text: text.substring(start), truncated: true);
+  final style = _Style();
+  for (final m in _sgr.allMatches(text.substring(0, start))) {
+    style.apply(m.group(1) ?? '');
+  }
+  return JobLog(
+    text: style.asEscape() + text.substring(start),
+    truncated: true,
+  );
 }
+
+final _sgr = RegExp(r'\x1b\[([0-9;]*)m');
 
 /// A colour a log asked for: one of the 256 indexed terminal colours (the
 /// first 16 follow the theme), or an exact one.
@@ -93,10 +105,12 @@ class CiLogLine {
 final _githubStamp = RegExp(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z ');
 final _gitlabSection = RegExp(r'section_(start|end):\d+:[^\r\n]*?\r');
 final _workflowCommand = RegExp(r'^##\[(group|endgroup|error|warning)\]');
+// `::error file=…,line=…::message`, and the other annotation commands.
+final _annotation = RegExp(r'^::(error|warning|notice|debug)( [^:]*)?::');
 // CSI (`ESC [ … final byte`), one cut off at the end of the line, OSC
 // (`ESC ] … BEL` or `ESC ] … ESC \`), and any other two-byte escape.
 final _escape = RegExp(
-  r'\x1b\[([0-9;?]*)([@-~])|\x1b\[[0-9;?]*$|\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[^\[\]]?',
+  r'\x1b\[([0-9;?]*)([@-~])|\x1b\[[0-9;?]*$|\x1b\][^\x07\x1b]*(\x07|\x1b\\|$)|\x1b[^\[\]]?',
 );
 
 /// A job's raw log as styled lines, the way a terminal would have shown it:
@@ -136,6 +150,16 @@ List<CiLogLine> parseCiLog(String raw) {
           kind = CiLogLineKind.warning;
       }
       row = row.substring(command.end);
+    } else {
+      final note = _annotation.firstMatch(row);
+      if (note != null) {
+        kind = switch (note.group(1)) {
+          'error' => CiLogLineKind.error,
+          'warning' => CiLogLineKind.warning,
+          _ => CiLogLineKind.plain,
+        };
+        row = row.substring(note.end);
+      }
     }
     final spans = _spans(row, style);
     // A line that was only markup — a section marker, a reset — is not a
@@ -191,6 +215,20 @@ class _Style {
         i += used;
       }
     }
+  }
+
+  /// This style as one SGR sequence, or nothing for the default style.
+  String asEscape() {
+    String colour(int base, CiLogColor c) => c.index != null
+        ? '${base + 8};5;${c.index}'
+        : '${base + 8};2;${c.r};${c.g};${c.b}';
+    final codes = [
+      if (bold) '1',
+      if (dim) '2',
+      if (fg != null) colour(30, fg!),
+      if (bg != null) colour(40, bg!),
+    ];
+    return codes.isEmpty ? '' : '\x1b[${codes.join(';')}m';
   }
 
   /// A `5;n` or `2;r;g;b` colour starting at [from], and how many codes it

@@ -355,9 +355,10 @@ change never needs a second window.*
   commit — GitHub workflow runs, other apps' check runs and commit statuses;
   GitLab pipelines — with each job's state and duration. Click a job to read
   its log inside Mergelio, colours included. On GitLab a running job's log
-  follows along as it grows; on GitHub it appears once the job finishes. Very long logs show their last 2 MB, with a link to the full
-  log. Checks are read only once a commit stays selected, finished ones are
-  remembered, and collapsing the section stops all reads.
+  follows along as it grows; on GitHub it appears once the job finishes. Very
+  long logs show their last 2 MB, with a link to the full log. Checks are read
+  only once a commit stays selected, finished ones are remembered, and
+  collapsing the section stops all reads except an open log's.
 - Rows open inside Mergelio; right-click one → **Open in browser** for the
   forge's own page. A pull/merge request opens in the branch review (below).
 - Click an issue row to read the issue in the centre column, in place of the

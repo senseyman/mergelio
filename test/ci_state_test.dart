@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mergelio/domain/forge/ci_log.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
 import 'package:mergelio/domain/forge/models.dart';
@@ -180,6 +183,26 @@ void main() {
       expect(c.read(key).valueOrNull!.lines, hasLength(2));
     }, timeout: const Timeout(Duration(seconds: 30)));
 
+    test('a slow log read is not overlapped by the next poll', () async {
+      final slow = _SlowForge(host: _gitlab);
+      c.dispose();
+      c = ProviderContainer(
+        overrides: [forgeProvider.overrideWith((ref, p) async => slow)],
+      );
+      final key = jobLogProvider((repo: _repo, jobId: '11', active: true));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+
+      await Future<void>.delayed(jobLogPoll + const Duration(seconds: 1));
+      expect(slow.reads, 1, reason: 'polled while the first read ran');
+
+      slow.release();
+      await Future<void>.delayed(
+        jobLogPoll + const Duration(milliseconds: 500),
+      );
+      expect(slow.reads, 2);
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
     test('a finished job is read once', () async {
       forge.jobLogs['11'] = const JobLog(text: 'done\n');
       final key = jobLogProvider((repo: _repo, jobId: '11', active: false));
@@ -229,4 +252,21 @@ void main() {
       await expectLater(c.read(key.future), throwsA(isA<ForgeNotVisible>()));
     });
   });
+}
+
+/// Holds every log read until [release]d, then answers at once.
+class _SlowForge extends FakeForge {
+  _SlowForge({required super.host});
+
+  var reads = 0;
+  final _gate = Completer<void>();
+
+  void release() => _gate.complete();
+
+  @override
+  Future<JobLog> jobLog(String jobId, {int maxChars = kJobLogTail}) async {
+    reads++;
+    await _gate.future;
+    return const JobLog(text: 'x\n');
+  }
 }

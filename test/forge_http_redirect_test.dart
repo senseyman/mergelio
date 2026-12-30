@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -38,6 +40,22 @@ void main() {
         seen.last.headers.keys.map((k) => k.toLowerCase()),
         isNot(contains('authorization')),
       );
+    });
+
+    test('a log stored without a charset is read as UTF-8', () async {
+      final forge = transport(
+        MockClient((req) async {
+          if (req.url == api) {
+            return http.Response('', 302, headers: {'location': '$blob'});
+          }
+          return http.Response.bytes(
+            utf8.encode('\uFEFFerror: café ✓\n'),
+            200,
+            headers: {'content-type': 'text/plain'},
+          );
+        }),
+      );
+      expect(await forge.getHandingOff(api), 'error: café ✓\n');
     });
 
     test('an answer without a redirect is read as it is', () async {

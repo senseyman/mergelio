@@ -408,10 +408,15 @@ Uri? _webUrl(Object? value) {
 /// other suite — a third-party app's — stands under the app's name, with no
 /// log to read through the API. Commit statuses come last, as one group.
 /// Runs keep the order their first check run arrived in.
+///
+/// [workflowJobs] are `/actions/runs/:id/jobs` answers by workflow run id,
+/// for the runs [workflowsWithoutCheckRuns] named: they stand in for check
+/// runs that could not be read.
 List<CiRun> parseCiRuns({
   Object? checkRuns,
   Object? workflowRuns,
   Object? combinedStatus,
+  Map<int, Object?> workflowJobs = const {},
 }) {
   final workflows = <int, Map<String, Object?>>{};
   final wr = _obj(workflowRuns)?['workflow_runs'];
@@ -463,6 +468,37 @@ List<CiRun> parseCiRuns({
     }
   }
 
+  for (final item in workflows.values) {
+    final id = item['id'];
+    if (id is! int || jobs.containsKey('$id')) continue;
+    final listed = _obj(workflowJobs[id])?['jobs'];
+    if (listed is! List) continue;
+    final key = '$id';
+    final found = <CiJob>[];
+    for (final entry in listed) {
+      final job = _obj(entry);
+      final jobId = job?['id'];
+      final name = _str(job?['name']);
+      if (job == null || jobId is! int || name == null) continue;
+      found.add(
+        CiJob(
+          id: '$jobId',
+          name: name,
+          state: _checkRunState(job),
+          startedAt: _time(job['started_at']),
+          finishedAt: _time(job['completed_at']),
+          webUrl: _webUrl(job['html_url']),
+          hasLog: true,
+        ),
+      );
+    }
+    if (found.isEmpty && workflowJobs[id] == null) continue;
+    order.add(key);
+    names[key] = _str(item['name']) ?? key;
+    urls[key] = _webUrl(item['html_url']);
+    jobs[key] = found;
+  }
+
   final runs = [
     for (final key in order)
       CiRun(
@@ -502,4 +538,28 @@ List<CiRun> parseCiRuns({
     }
   }
   return List.unmodifiable(runs);
+}
+
+/// The workflow runs in a `/actions/runs` answer that none of the check runs
+/// belong to, by id, so their jobs can be read from the runs instead.
+List<int> workflowsWithoutCheckRuns({Object? checkRuns, Object? workflowRuns}) {
+  final suites = <int>{};
+  final checks = _obj(checkRuns)?['check_runs'];
+  if (checks is List) {
+    for (final entry in checks) {
+      final suite = _obj(_obj(entry)?['check_suite'])?['id'];
+      if (suite is int) suites.add(suite);
+    }
+  }
+  final ids = <int>[];
+  final wr = _obj(workflowRuns)?['workflow_runs'];
+  if (wr is List) {
+    for (final entry in wr) {
+      final item = _obj(entry);
+      final id = item?['id'];
+      final suite = item?['check_suite_id'];
+      if (id is int && !suites.contains(suite)) ids.add(id);
+    }
+  }
+  return ids;
 }

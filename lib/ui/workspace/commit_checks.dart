@@ -320,7 +320,10 @@ class JobLogDialog extends ConsumerStatefulWidget {
 
 class _JobLogDialogState extends ConsumerState<JobLogDialog> {
   final _scroll = ScrollController();
-  int _shownLines = -1;
+  // The log last laid out. A new read replaces the list even when the tail of
+  // a long log keeps the same number of lines, so identity, not length, says
+  // the content moved.
+  List<CiLogLine>? _shown;
 
   @override
   void dispose() {
@@ -330,13 +333,13 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
 
   /// Keeps the end of the log in view as it grows, unless someone scrolled
   /// up to read: a log is read from its end, where a failure is.
-  void _follow(int lines) {
-    if (lines == _shownLines) return;
-    final first = _shownLines < 0;
+  void _follow(List<CiLogLine> lines) {
+    if (identical(lines, _shown)) return;
+    final first = _shown == null;
     final atEnd =
         !_scroll.hasClients ||
         _scroll.position.pixels >= _scroll.position.maxScrollExtent - 40;
-    _shownLines = lines;
+    _shown = lines;
     if (!first && !atEnd) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients) {
@@ -372,7 +375,7 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
     final url = job.webUrl;
     final size = MediaQuery.sizeOf(context);
     final view = log.valueOrNull;
-    if (view != null) _follow(view.lines.length);
+    if (view != null) _follow(view.lines);
 
     return Dialog(
       insetPadding: const EdgeInsets.all(24),

@@ -368,11 +368,7 @@ class GitlabForge implements Forge, ForgeActions {
   }
 
   // ---------------------------------------------------------------------------
-  // Writes
-
-  /// One API url for this project, with no paging query: a write names one
-  /// thing, and a stray `per_page` on it would only confuse a reader of the
-  /// logs. Escaped the same way, and for the same reason, as [_projectUrl].
+  // CI
 
   /// A commit id, full or abbreviated: the only thing a CI read takes, so
   /// nothing else reaches a URL path.
@@ -381,20 +377,34 @@ class GitlabForge implements Forge, ForgeActions {
   /// A job id: forges hand out positive integers.
   static final _jobIdPattern = RegExp(r'^[1-9][0-9]{0,18}$');
 
+  /// The most pipelines, newest refs first, shown for one commit.
+  static const _maxPipelinesShown = 5;
+
   @override
   Future<List<CiRun>> ciRuns(String sha) async {
     if (!_commitIdPattern.hasMatch(sha)) {
       throw const ForgeMalformed('refusing an unusable commit id');
     }
-    final list = await _http.get(_projectUrl('/pipelines', {'sha': sha}, 20));
-    final pipelines = newestPipelines(_decode(list.body));
-    // One read per pipeline shown; a commit rarely has more than two.
+    // Read through the cache: while a pipeline runs these are read again
+    // every few seconds, and an unchanged answer costs a 304.
+    final list = await fetchWithCache(
+      _http,
+      _cache,
+      _projectUrl('/pipelines', {'sha': sha}, 20),
+    );
+    // One read per pipeline shown, so only the newest few refs are: a commit
+    // behind many merge requests would otherwise cost a read for each.
+    final pipelines = newestPipelines(_decode(list)).take(_maxPipelinesShown);
     return [
       for (final p in pipelines)
         parsePipelineRun(
           p,
           _decode(
-            (await _http.get(_projectUrl('/pipelines/${p.id}/jobs'))).body,
+            await fetchWithCache(
+              _http,
+              _cache,
+              _projectUrl('/pipelines/${p.id}/jobs'),
+            ),
           ),
         ),
     ];
@@ -409,6 +419,12 @@ class GitlabForge implements Forge, ForgeActions {
     return tailOfLog(response.body, maxChars: maxChars);
   }
 
+  // ---------------------------------------------------------------------------
+  // Writes
+
+  /// One API url for this project, with no paging query: a write names one
+  /// thing, and a stray `per_page` on it would only confuse a reader of the
+  /// logs. Escaped the same way, and for the same reason, as [_projectUrl].
   Uri _projectApi(String path) => Uri.parse(
     '${host.server.apiBase}/projects'
     '/${Uri.encodeComponent(host.projectPath)}$path',

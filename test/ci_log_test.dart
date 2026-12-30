@@ -89,6 +89,24 @@ void main() {
       expect(lines[2].kind, CiLogLineKind.plain);
     });
 
+    test("GitHub's :: annotations read as errors and warnings", () {
+      final lines = parseCiLog(
+        '::error file=a.dart,line=3::Expected 2\n'
+        '::warning::Old node\n'
+        '::notice::fyi',
+      );
+      expect(lines.map(plain), ['Expected 2', 'Old node', 'fyi']);
+      expect(lines.map((l) => l.kind), [
+        CiLogLineKind.error,
+        CiLogLineKind.warning,
+        CiLogLineKind.plain,
+      ]);
+    });
+
+    test('an unterminated OSC sequence leaves no text behind', () {
+      expect(plain(parseCiLog('a\x1b]0;title').single), 'a');
+    });
+
     test("GitLab's section markers are taken out", () {
       final lines = parseCiLog(
         '\x1b[0Ksection_start:1700000000:prepare_script\r\x1b[0K'
@@ -112,6 +130,25 @@ void main() {
       final log = tailOfLog('line one\nline two\nline three', maxChars: 14);
       expect(log.truncated, isTrue);
       expect(log.text, 'line three');
+    });
+
+    test('the style set before the cut still applies after it', () {
+      final log = tailOfLog(
+        '\x1b[1;31mstart of a red block\nmore red\nstill red',
+        maxChars: 18,
+      );
+      final lines = parseCiLog(log.text);
+      expect(lines.map(plain), ['still red']);
+      expect(lines.single.spans.single.fg, const CiLogColor.indexed(1));
+      expect(lines.single.spans.single.bold, isTrue);
+    });
+
+    test('a style reset before the cut carries nothing', () {
+      final log = tailOfLog(
+        '\x1b[31mred\x1b[0m\nplain one\nplain two',
+        maxChars: 12,
+      );
+      expect(parseCiLog(log.text).single.spans.single.fg, isNull);
     });
 
     test('one line longer than the limit keeps its end', () {

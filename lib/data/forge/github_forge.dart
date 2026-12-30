@@ -244,12 +244,29 @@ class GitHubForge implements Forge, ForgeActions {
       _repoUrl('/actions/runs', {'head_sha': sha}, 100),
     );
     final statuses = await _optionalObject(_repoUrl('/commits/$sha/status'));
+    // A workflow run whose jobs the check runs did not carry — a token
+    // allowed Actions but not Checks, or a commit past their page — has its
+    // jobs read from the run itself. Workflows already covered cost nothing.
+    final missing = workflowsWithoutCheckRuns(
+      checkRuns: checkRuns,
+      workflowRuns: workflowRuns,
+    );
+    final workflowJobs = <int, Object?>{
+      for (final id in missing.take(_maxWorkflowsRead))
+        id: await _optionalObject(
+          _repoUrl('/actions/runs/$id/jobs', {'filter': 'latest'}, 100),
+        ),
+    };
     return parseCiRuns(
       checkRuns: checkRuns,
       workflowRuns: workflowRuns,
       combinedStatus: statuses,
+      workflowJobs: workflowJobs,
     );
   }
+
+  /// The most workflow runs whose jobs are read on their own for one commit.
+  static const _maxWorkflowsRead = 10;
 
   @override
   Future<JobLog> jobLog(String jobId, {int maxChars = kJobLogTail}) async {
