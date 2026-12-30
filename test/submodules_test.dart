@@ -69,6 +69,20 @@ void main() {
     expect(await reader().submodules(), isEmpty);
   });
 
+  test('a submodule whose .gitmodules was deleted is still listed', () async {
+    await addSub();
+    await File('${parent.path}/.gitmodules').delete();
+    final subs = await reader().submodules();
+    expect(subs.map((s) => s.path), ['sub']);
+  });
+
+  test('a repo with no .gitmodules asks git nothing', () async {
+    final asked = <String>[];
+    final r = GitReader(_Counting(svc, asked.add), parent.path);
+    expect(await r.submodules(), isEmpty);
+    expect(asked, isEmpty);
+  });
+
   test('lists an added submodule, up to date', () async {
     await addSub();
     final subs = await reader().submodules();
@@ -110,4 +124,38 @@ void main() {
     expect(submoduleStatusFromChar('+'), SubmoduleStatus.newCommits);
     expect(submoduleStatusFromChar('U'), SubmoduleStatus.conflict);
   });
+}
+
+/// Passes every call through, telling [onRun] which command it was.
+class _Counting implements GitService {
+  final GitService _inner;
+  final void Function(String) onRun;
+
+  _Counting(this._inner, this.onRun);
+
+  @override
+  Future<GitResult> run(
+    List<String> args, {
+    String? repoPath,
+    Duration? timeout,
+    Map<String, String>? environment,
+    GitCancel? cancel,
+    String? stdin,
+  }) {
+    onRun(args.first);
+    return _inner.run(
+      args,
+      repoPath: repoPath,
+      timeout: timeout,
+      environment: environment,
+      cancel: cancel,
+      stdin: stdin,
+    );
+  }
+
+  @override
+  Future<bool> isRepository(String path) => _inner.isRepository(path);
+
+  @override
+  Future<String> version() => _inner.version();
 }

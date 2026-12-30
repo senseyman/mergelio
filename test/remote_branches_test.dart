@@ -56,6 +56,18 @@ void main() {
     },
   );
 
+  test('local branches already read are not listed again', () async {
+    final asked = <List<String>>[];
+    final reader = GitReader(_Spy(svc, asked.add), clone.path);
+
+    final rbs = await reader.remoteBranches(localBranches: {'feature/x'});
+
+    expect(asked.where((a) => a.contains('refs/heads')), isEmpty);
+    // Taken from what was passed in, not from the repository.
+    expect(rbs.firstWhere((b) => b.branch == 'feature/x').hasLocal, isTrue);
+    expect(rbs.firstWhere((b) => b.branch == 'main').hasLocal, isFalse);
+  });
+
   test('branch and remote-branch tips resolve to a real commit sha', () async {
     final reader = GitReader(svc, clone.path);
     final head = (await svc.run([
@@ -138,4 +150,38 @@ void main() {
       expect(await GitReader(svc, clone.path).originHead(), isNull);
     });
   });
+}
+
+/// Passes every call through, showing [onRun] its arguments first.
+class _Spy implements GitService {
+  final GitService _inner;
+  final void Function(List<String>) onRun;
+
+  _Spy(this._inner, this.onRun);
+
+  @override
+  Future<GitResult> run(
+    List<String> args, {
+    String? repoPath,
+    Duration? timeout,
+    Map<String, String>? environment,
+    GitCancel? cancel,
+    String? stdin,
+  }) {
+    onRun(args);
+    return _inner.run(
+      args,
+      repoPath: repoPath,
+      timeout: timeout,
+      environment: environment,
+      cancel: cancel,
+      stdin: stdin,
+    );
+  }
+
+  @override
+  Future<bool> isRepository(String path) => _inner.isRepository(path);
+
+  @override
+  Future<String> version() => _inner.version();
 }

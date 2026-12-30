@@ -98,7 +98,7 @@ class RepoActions {
       // first step asked for would only be read again after its last.
       held: () => (_tracked?.inFlight ?? 0) > 0,
       onRefresh: () {
-        _ref.invalidate(repoDataProvider(path));
+        reloadRepoData(_ref.invalidate, path);
         reloadOpenWorkingTreeDiff(_ref, path);
       },
     );
@@ -5465,7 +5465,9 @@ final pendingOpProvider = FutureProvider.family<PendingOp?, String>((
   ref,
   path,
 ) {
-  ref.watch(repoDataProvider(path));
+  // Re-read when git's state files were, not on the status ticks between:
+  // each read starts git processes, and only `.git` changes can alter it.
+  ref.watch(repoDataProvider(path).select((d) => d.valueOrNull?.refsVersion));
   return ref.read(repoActionsProvider(path)).pendingOp();
 });
 

@@ -88,7 +88,7 @@ final terminalSessionProvider = Provider.family<PtySession, String>((
     path,
     onCommand: () {
       // Re-read git state after a command that may have mutated the repo.
-      ref.invalidate(repoDataProvider(path));
+      reloadRepoData(ref.invalidate, path);
     },
   );
   ref.onDispose(session.dispose);

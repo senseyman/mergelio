@@ -14,7 +14,9 @@ final bisectStateProvider = FutureProvider.family<BisectState?, String>((
   ref,
   path,
 ) {
-  ref.watch(repoDataProvider(path));
+  // Re-read when git's state files were, not on the status ticks between:
+  // each read starts git processes, and only `.git` changes can alter it.
+  ref.watch(repoDataProvider(path).select((d) => d.valueOrNull?.refsVersion));
   return ref.read(repoActionsProvider(path)).bisectState();
 });
 
