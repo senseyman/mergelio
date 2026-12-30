@@ -1079,6 +1079,7 @@
   "ciShowLog": "Mostrar log",
   "ciLogLive": "Ao vivo",
   "ciLogNoOutput": "Ainda sem saída",
+  "ciLogAfterFinish": "O log aparecerá aqui quando o job terminar.",
   "ciLogTruncated": "Mostrando o fim de um log longo.",
   "ciOpenFullLog": "Abrir log completo",
   "ciCouldNotOpen": "Não foi possível abrir a página",

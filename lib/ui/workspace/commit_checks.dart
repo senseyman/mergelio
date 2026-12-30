@@ -463,7 +463,7 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
                     when value.lines.isEmpty =>
                   Center(
                     child: Text(
-                      l.ciLogNoOutput,
+                      value.afterFinish ? l.ciLogAfterFinish : l.ciLogNoOutput,
                       style: TextStyle(color: t.textMuted, fontSize: 12),
                     ),
                   ),
@@ -473,8 +473,10 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
                 ),
                 AsyncError(:final error) => Center(
                   child: Text(
+                    // Fixed words only: an error's own text is written for a log,
+                    // not a screen.
                     forge == null
-                        ? error.toString()
+                        ? l.rvPrNoForge
                         : forgePanelMessage(error, l, forge.host.server),
                     style: TextStyle(color: t.textMuted, fontSize: 12),
                   ),

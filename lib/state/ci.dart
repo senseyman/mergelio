@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/forge/ci_log.dart';
 import '../domain/forge/forge_error.dart';
+import '../domain/forge/forge_host.dart';
 import '../domain/forge/models.dart';
 import 'forge.dart';
 
@@ -26,6 +27,13 @@ const ciRunsPoll = Duration(seconds: 15);
 /// How often a running job's log is read again while it is open.
 const jobLogPoll = Duration(seconds: 5);
 
+/// How many commits' finished runs are kept once nobody shows them. Each is
+/// small, but a long session opens many commits.
+const kCiRunsKept = 50;
+
+/// The finished runs kept, oldest first, by the link keeping each alive.
+final _ciRunsKeptProvider = Provider<Map<CiKey, KeepAliveLink>>((ref) => {});
+
 /// The CI runs for one commit, or null when the repository has no forge.
 ///
 /// Runs that have all finished cannot change, so they are kept after nobody
@@ -46,22 +54,45 @@ final commitCiRunsProvider = FutureProvider.autoDispose
         final poll = Timer(ciRunsPoll, ref.invalidateSelf);
         ref.onDispose(poll.cancel);
       } else if (runs.isNotEmpty) {
-        ref.keepAlive();
+        final kept = ref.read(_ciRunsKeptProvider);
+        final link = ref.keepAlive();
+        kept.remove(key)?.close();
+        kept[key] = link;
+        ref.onDispose(() {
+          if (identical(kept[key], link)) kept.remove(key);
+        });
+        while (kept.length > kCiRunsKept) {
+          kept.remove(kept.keys.first)!.close();
+        }
       }
       return runs;
     });
 
 /// Which job's log, and whether the job is still going — a running job's log
-/// is read again every [jobLogPoll], a finished one once.
+/// is read again every [jobLogPoll] where the forge serves it live
+/// ([servesLiveJobLogs]), a finished one once.
 typedef JobLogKey = ({String repo, String jobId, bool active});
 
-/// A job's log, styled for showing.
+/// A job's log, styled for showing. [afterFinish] means the forge serves the
+/// log only once the job is done, and the job is not done yet.
 class CiLogView {
   final List<CiLogLine> lines;
   final bool truncated;
+  final bool afterFinish;
 
-  const CiLogView(this.lines, {this.truncated = false});
+  const CiLogView(
+    this.lines, {
+    this.truncated = false,
+    this.afterFinish = false,
+  });
 }
+
+/// Whether [kind] serves a running job's log as it grows. GitLab's trace
+/// does, and its own pages poll it. GitHub's log download is not its live
+/// view — its pages stream running output another way — so a running job
+/// there is not asked: a read every few seconds would spend the hourly budget
+/// with nothing to show for it. Its log is read once the runs say it is done.
+bool servesLiveJobLogs(ForgeKind kind) => kind == ForgeKind.gitlab;
 
 /// A job's log as styled lines, or null when the repository has no forge.
 ///
@@ -71,6 +102,9 @@ final jobLogProvider = FutureProvider.autoDispose.family<CiLogView?, JobLogKey>(
   (ref, key) async {
     final forge = await ref.watch(forgeProvider(key.repo).future);
     if (forge == null) return null;
+    if (key.active && !servesLiveJobLogs(forge.host.kind)) {
+      return const CiLogView([], afterFinish: true);
+    }
     if (key.active) {
       final poll = Timer(jobLogPoll, ref.invalidateSelf);
       ref.onDispose(poll.cancel);

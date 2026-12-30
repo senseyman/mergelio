@@ -3848,6 +3848,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ciLogNoOutput => '아직 출력이 없습니다';
 
   @override
+  String get ciLogAfterFinish => '작업이 끝나면 여기에 로그가 표시됩니다.';
+
+  @override
   String get ciLogTruncated => '긴 로그의 끝부분을 표시합니다.';
 
   @override

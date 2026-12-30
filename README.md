@@ -354,8 +354,8 @@ change never needs a second window.*
 - **Checks** in the commit details panel: the CI that ran for the selected
   commit — GitHub workflow runs, other apps' check runs and commit statuses;
   GitLab pipelines — with each job's state and duration. Click a job to read
-  its log inside Mergelio, colours included; a running job's log follows along
-  as it grows. Very long logs show their last 2 MB, with a link to the full
+  its log inside Mergelio, colours included. On GitLab a running job's log
+  follows along as it grows; on GitHub it appears once the job finishes. Very long logs show their last 2 MB, with a link to the full
   log. Checks are read only once a commit stays selected, finished ones are
   remembered, and collapsing the section stops all reads.
 - Rows open inside Mergelio; right-click one → **Open in browser** for the

@@ -3851,6 +3851,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ciLogNoOutput => 'まだ出力はありません';
 
   @override
+  String get ciLogAfterFinish => 'ジョブが終了すると、ここにログが表示されます。';
+
+  @override
   String get ciLogTruncated => '長いログの末尾を表示しています。';
 
   @override

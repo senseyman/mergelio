@@ -6592,6 +6592,12 @@ abstract class AppLocalizations {
   /// **'No output yet'**
   String get ciLogNoOutput;
 
+  /// No description provided for @ciLogAfterFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'The log appears here once the job finishes.'**
+  String get ciLogAfterFinish;
+
   /// No description provided for @ciLogTruncated.
   ///
   /// In en, this message translates to:

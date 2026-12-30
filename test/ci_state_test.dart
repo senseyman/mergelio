@@ -9,6 +9,12 @@ import 'package:mergelio/state/forge.dart';
 import 'support/fake_forge.dart';
 
 const _repo = '/r';
+const _gitlab = ForgeHost(
+  kind: ForgeKind.gitlab,
+  host: 'gitlab.com',
+  owner: 'g',
+  repo: 'r',
+);
 const _sha = 'abcdef1';
 
 CiRun _run(CheckState state, {List<CiJob>? jobs}) => CiRun(
@@ -106,6 +112,27 @@ void main() {
       expect(forge.ciRunReads, [_sha, _sha]);
     });
 
+    test('only so many finished commits are kept', () async {
+      final shas = [
+        for (var i = 0; i <= kCiRunsKept; i++) 'abc${'$i'.padLeft(4, '0')}',
+      ];
+      final keys = [
+        for (final sha in shas) commitCiRunsProvider((repo: _repo, sha: sha)),
+      ];
+      for (final sha in shas) {
+        forge.ciRunsBySha[sha] = [_run(CheckState.success)];
+      }
+      for (final k in keys) {
+        final sub = c.listen(k, (_, _) {});
+        await c.read(k.future);
+        sub.close();
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(c.exists(keys.first), isFalse, reason: 'the oldest was kept');
+      expect(c.exists(keys.last), isTrue);
+    }, timeout: const Timeout(Duration(seconds: 120)));
+
     test('a repository with no forge has no runs, and asks nothing', () async {
       final none = ProviderContainer(
         overrides: [forgeProvider.overrideWith((ref, p) async => null)],
@@ -132,6 +159,12 @@ void main() {
     });
 
     test('a running job is read again while its log is shown', () async {
+      // GitLab serves a running job's trace as it grows.
+      forge = FakeForge(host: _gitlab);
+      c.dispose();
+      c = ProviderContainer(
+        overrides: [forgeProvider.overrideWith((ref, p) async => forge)],
+      );
       forge.jobLogs['11'] = const JobLog(text: 'one\n');
       final key = jobLogProvider((repo: _repo, jobId: '11', active: true));
       final sub = c.listen(key, (_, _) {});
@@ -159,7 +192,29 @@ void main() {
       expect(forge.jobLogReads, ['11']);
     }, timeout: const Timeout(Duration(seconds: 30)));
 
+    test('a running GitHub job is not asked for its log', () async {
+      // GitHub's log endpoint is not a live view, and asking every few
+      // seconds would spend the hourly budget on nothing.
+      forge.jobLogs['11'] = const JobLog(text: 'partial\n');
+      final key = jobLogProvider((repo: _repo, jobId: '11', active: true));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+
+      final view = await c.read(key.future);
+      await Future<void>.delayed(
+        jobLogPoll + const Duration(milliseconds: 300),
+      );
+
+      expect(view!.afterFinish, isTrue);
+      expect(forge.jobLogReads, isEmpty);
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
     test('a running job with no log yet is empty, not an error', () async {
+      forge = FakeForge(host: _gitlab);
+      c.dispose();
+      c = ProviderContainer(
+        overrides: [forgeProvider.overrideWith((ref, p) async => forge)],
+      );
       final key = jobLogProvider((repo: _repo, jobId: '11', active: true));
       final sub = c.listen(key, (_, _) {});
       addTearDown(sub.close);

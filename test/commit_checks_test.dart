@@ -183,6 +183,18 @@ void main() {
     expect(find.text('No output yet'), findsOneWidget);
   });
 
+  testWidgets('a running job whose log comes later says so', (tester) async {
+    await pump(tester, logs: {'12': const CiLogView([], afterFinish: true)});
+
+    await tester.tap(find.text('lint'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('The log appears here once the job finishes.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a cut log says so and links the full one', (tester) async {
     await pump(
       tester,

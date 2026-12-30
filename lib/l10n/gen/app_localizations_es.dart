@@ -3941,6 +3941,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get ciLogNoOutput => 'Aún no hay salida';
 
   @override
+  String get ciLogAfterFinish =>
+      'El registro aparecerá aquí cuando termine el trabajo.';
+
+  @override
   String get ciLogTruncated => 'Se muestra el final de un registro largo.';
 
   @override

@@ -3947,6 +3947,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ciLogNoOutput => 'Pas encore de sortie';
 
   @override
+  String get ciLogAfterFinish =>
+      'Le journal apparaîtra ici une fois la tâche terminée.';
+
+  @override
   String get ciLogTruncated => 'Affichage de la fin d’un long journal.';
 
   @override

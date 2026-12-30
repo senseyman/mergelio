@@ -3924,6 +3924,9 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ciLogNoOutput => 'अभी कोई आउटपुट नहीं';
 
   @override
+  String get ciLogAfterFinish => 'जॉब पूरा होते ही लॉग यहाँ दिखेगा।';
+
+  @override
   String get ciLogTruncated => 'लंबे लॉग का अंत दिखाया जा रहा है।';
 
   @override

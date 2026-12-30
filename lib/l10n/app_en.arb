@@ -2458,6 +2458,7 @@
   "ciShowLog": "Show log",
   "ciLogLive": "Live",
   "ciLogNoOutput": "No output yet",
+  "ciLogAfterFinish": "The log appears here once the job finishes.",
   "ciLogTruncated": "Showing the end of a long log.",
   "ciOpenFullLog": "Open full log",
   "ciCouldNotOpen": "Could not open the page",

@@ -3973,6 +3973,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get ciLogNoOutput => 'Ще немає виводу';
 
   @override
+  String get ciLogAfterFinish =>
+      'Журнал з’явиться тут, щойно завдання завершиться.';
+
+  @override
   String get ciLogTruncated => 'Показано кінець довгого журналу.';
 
   @override

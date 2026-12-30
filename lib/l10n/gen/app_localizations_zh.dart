@@ -3821,6 +3821,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ciLogNoOutput => '暂无输出';
 
   @override
+  String get ciLogAfterFinish => '作业完成后，日志将显示在此处。';
+
+  @override
   String get ciLogTruncated => '正在显示长日志的末尾。';
 
   @override

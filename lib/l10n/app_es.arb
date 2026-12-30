@@ -1079,6 +1079,7 @@
   "ciShowLog": "Ver registro",
   "ciLogLive": "En vivo",
   "ciLogNoOutput": "Aún no hay salida",
+  "ciLogAfterFinish": "El registro aparecerá aquí cuando termine el trabajo.",
   "ciLogTruncated": "Se muestra el final de un registro largo.",
   "ciOpenFullLog": "Abrir registro completo",
   "ciCouldNotOpen": "No se pudo abrir la página",
