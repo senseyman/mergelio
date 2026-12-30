@@ -23,13 +23,16 @@ import 'tag_info.dart';
 import 'worktree.dart';
 
 /// One page of the graph's history walk. [hidden] are the stash snapshots the
-/// walk dropped, and [layout] the lane layout continued through [commits] when
-/// the page was asked to be laid out (their lanes are then filled in).
+/// walk dropped. When the page was asked to be laid out, [layout] is the lane
+/// layout continued through [commits] (their lanes are then filled in) and
+/// [branchColors] the lane colour of each local branch the page carries
+/// ([branchLaneColors]); both are null otherwise.
 typedef CommitPage = ({
   List<Commit> commits,
   bool truncated,
   Set<String> hidden,
   LaneLayout? layout,
+  Map<String, int>? branchColors,
 });
 
 /// Context-line count that makes git emit every unchanged line of a file, so
@@ -246,6 +249,7 @@ class GitReader {
           truncated: false,
           hidden: const <String>{},
           layout: layout?.copy(),
+          branchColors: layout == null ? null : const <String, int>{},
         );
       }
       throw GitException('git log failed', r);
@@ -292,11 +296,15 @@ class GitReader {
     // A copy, so the caller's layout — usually one a cache still holds — is
     // never moved by a page it may yet throw away.
     final continued = layout?.copy();
+    final commits = continued == null
+        ? out
+        : continued.add(out, hidden: auxShas);
     return (
-      commits: continued == null ? out : continued.add(out, hidden: auxShas),
+      commits: commits,
       truncated: maxCount != null && records >= maxCount,
       hidden: auxShas,
       layout: continued,
+      branchColors: continued == null ? null : branchLaneColors(commits),
     );
   }
 
@@ -327,9 +335,12 @@ class GitReader {
   /// it names is gone.
   ///
   /// Given a [layout] — the one the shown commits were laid out with — the
-  /// page comes back laid out, continuing a copy of it, as for [commitPage].
+  /// page comes back laid out, continuing a copy of it, as for [commitPage],
+  /// and walks from that layout's frontier. Without one, [frontier] names it.
+  /// The two cannot disagree: a walk from one frontier laid out from another
+  /// would join lanes to commits they never waited for.
   Future<CommitPage?> commitPageAfter({
-    required Set<String> frontier,
+    Set<String>? frontier,
     required Set<String> loaded,
     required List<String> stashShas,
     required Set<String> hidden,
@@ -337,6 +348,18 @@ class GitReader {
     GraphRefFilter filter = GraphRefFilter.none,
     LaneLayout? layout,
   }) async {
+    assert(
+      (frontier ?? layout) != null,
+      'name the frontier, or the layout it comes from',
+    );
+    assert(
+      frontier == null ||
+          layout == null ||
+          (frontier.length == layout.frontier.length &&
+              frontier.containsAll(layout.frontier)),
+      'a frontier that is not the layout\'s',
+    );
+    final from = layout?.frontier ?? frontier!;
     final start = filter.walkStart(
       liveSolo: filter.solo.isEmpty
           ? const <String>{}
@@ -353,7 +376,7 @@ class GitReader {
     ], timeout: _historyTimeout);
     if (!tips.ok) return null;
     final roots = <String>{
-      ...frontier,
+      ...from,
       for (final t in const LineSplitter().convert(tips.stdout))
         if (t.isNotEmpty && !loaded.contains(t)) t,
     };
@@ -363,6 +386,7 @@ class GitReader {
         truncated: false,
         hidden: hidden,
         layout: layout?.copy(),
+        branchColors: layout == null ? null : const <String, int>{},
       );
     }
 

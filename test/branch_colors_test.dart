@@ -47,4 +47,34 @@ void main() {
       expect(out.single.ci, 2);
     });
   });
+
+  group('branchLaneColors', () {
+    test('maps each local branch to the colour of the commit it sits on', () {
+      final commits = [
+        _tip('a', 2, const [
+          GitRef(kind: RefKind.head, name: 'HEAD'),
+          GitRef(kind: RefKind.local, name: 'main'),
+          GitRef(kind: RefKind.tag, name: 'v1'),
+        ]),
+        _tip('b', 5, const [GitRef(kind: RefKind.local, name: 'feature/x')]),
+      ];
+      expect(branchLaneColors(commits), {'main': 2, 'feature/x': 5});
+    });
+
+    test('colouring from the map matches colouring from the commits', () {
+      final commits = [
+        _tip('a', 1, const [GitRef(kind: RefKind.local, name: 'main')]),
+        _tip('b', 4, const [GitRef(kind: RefKind.local, name: 'dev')]),
+      ];
+      const branches = [
+        Branch(name: 'main'),
+        Branch(name: 'dev'),
+        Branch(name: 'ghost', ci: 6),
+      ];
+      expect(
+        colourBranches(branches, branchLaneColors(commits)),
+        assignBranchColors(branches, commits),
+      );
+    });
+  });
 }

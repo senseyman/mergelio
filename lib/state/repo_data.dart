@@ -124,6 +124,10 @@ typedef _History = ({
   int walked,
   LaneLayout layout,
   Set<String> hidden,
+  // Lane colour of every local branch on the loaded commits, gathered page by
+  // page as each is laid out, so colouring the branches on a refresh scans
+  // the branches rather than every commit loaded.
+  Map<String, int> branchColors,
 });
 
 final _commitCache = <String, _History>{};
@@ -181,7 +185,6 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
       // page out from the cached layout — off the UI isolate when it is large
       // — and leaves the cached one as it was.
       final page = await reader.commitPageAfter(
-        frontier: cached.layout.frontier,
         loaded: {for (final c in cached.commits) c.sha},
         stashShas: [for (final s in stashes) s.sha],
         hidden: cached.hidden,
@@ -198,6 +201,7 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
           walked: limit,
           layout: page.layout!,
           hidden: cached.hidden,
+          branchColors: {...cached.branchColors, ...page.branchColors!},
         );
       } else {
         // The refs read above are already stale: a ref moved, or history was
@@ -225,6 +229,7 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
         walked: limit,
         layout: page.layout!,
         hidden: page.hidden,
+        branchColors: page.branchColors!,
       );
     }
     _cacheCommits(path, history); // freshen: this repo is in use
@@ -245,7 +250,10 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
     final tagRefs = results[2] as List<({String name, String tip})>;
     return RepoData(
       commits: commits,
-      branches: assignBranchColors(results[0] as List<Branch>, commits),
+      branches: colourBranches(
+        results[0] as List<Branch>,
+        history.branchColors,
+      ),
       remotes: results[1] as List<String>,
       tags: [for (final t in tagRefs) t.name],
       tagTips: {for (final t in tagRefs) t.name: t.tip},

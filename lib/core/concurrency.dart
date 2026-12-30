@@ -134,6 +134,11 @@ class RefreshCoalescer {
 /// more than the work, so small inputs stay here — which also keeps them
 /// working in widget tests, whose fake clock drives no other isolate.
 ///
+/// The other side of that: work over the threshold never finishes inside a
+/// plain widget test. A widget test with a fixture past [offThreadLogChars] or
+/// [offThreadDiffChars] has to run that part in `tester.runAsync`, or override
+/// the provider doing the parsing.
+///
 /// [work] is sent to the other isolate with everything it captures, so it must
 /// capture plain data only: build it from a top-level or static function, never
 /// from an instance method whose object holds a git service, a ref or a port.

@@ -387,6 +387,44 @@ void main() {
       expect(data.hasMoreCommits, isTrue);
     });
 
+    test(
+      'branches take their lane colour from whichever page holds them',
+      () async {
+        // `old` sits on the oldest commit, which only the second page reaches;
+        // `main` is on the first. Both must be coloured once paged in.
+        final root = await svc.run([
+          'rev-list',
+          '--max-parents=0',
+          'HEAD',
+        ], repoPath: dir.path);
+        await g(['branch', 'old', root.out]);
+        // Sorts first, so `main` is listed with a colour its lane does not have
+        // and only the colouring from the page can put it right.
+        await g(['branch', 'aaa', 'HEAD~1']);
+        final container = ProviderContainer(
+          overrides: [commitLimitProvider(dir.path).overrideWith((_) => 2)],
+        );
+        addTearDown(container.dispose);
+
+        int? ciOf(RepoData d, String name) =>
+            d.branches.firstWhere((b) => b.name == name).ci;
+        int? laneCiOf(RepoData d, String name) => d.commits
+            .where((c) => c.refs.any((r) => r.name == name))
+            .firstOrNull
+            ?.ci;
+
+        final first = await container.read(repoDataProvider(dir.path).future);
+        expect(laneCiOf(first, 'old'), isNull, reason: 'not paged in yet');
+
+        container.read(commitLimitProvider(dir.path).notifier).state = 10;
+        final data = await container.read(repoDataProvider(dir.path).future);
+
+        expect(ciOf(data, 'main'), laneCiOf(data, 'main'));
+        expect(ciOf(data, 'aaa'), laneCiOf(data, 'aaa'));
+        expect(ciOf(data, 'old'), laneCiOf(data, 'old'));
+      },
+    );
+
     test('a ref moving after paging re-reads everything paged in', () async {
       final container = ProviderContainer(
         overrides: [commitLimitProvider(dir.path).overrideWith((_) => 2)],
