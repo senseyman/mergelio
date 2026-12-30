@@ -35,6 +35,28 @@ const kCiRunsKept = 50;
 /// The finished runs kept, oldest first, by the link keeping each alive.
 final _ciRunsKeptProvider = Provider<Map<CiKey, KeepAliveLink>>((ref) => {});
 
+/// How long after a re-run a commit's runs are read as if still going.
+/// Straight after a re-run the forge can still list the old attempt as
+/// finished; read as final, that would be kept and the restart never show.
+const ciRestartGrace = Duration(seconds: 60);
+
+/// How often a commit's runs are read during [ciRestartGrace].
+const ciRestartPoll = Duration(seconds: 5);
+
+/// When each commit's CI was last restarted from here.
+final _ciRestartsProvider = Provider<Map<CiKey, DateTime>>((ref) => {});
+
+/// Notes that CI on [key]'s commit was just restarted, [at] now unless given.
+void noteCiRestart(ProviderContainer container, CiKey key, {DateTime? at}) =>
+    container.read(_ciRestartsProvider)[key] = at ?? DateTime.now();
+
+/// Whether CI on [key]'s commit was restarted within [ciRestartGrace].
+bool ciRestartedRecently(ProviderContainer container, CiKey key) =>
+    _recent(container.read(_ciRestartsProvider)[key]);
+
+bool _recent(DateTime? at) =>
+    at != null && DateTime.now().difference(at) < ciRestartGrace;
+
 /// The CI runs for one commit, or null when the repository has no forge.
 ///
 /// Runs that have all finished cannot change, so they are kept after nobody
@@ -51,8 +73,13 @@ final commitCiRunsProvider = FutureProvider.autoDispose
       // Passed over: the result would go nowhere, so nothing is asked.
       if (!shown) return const [];
       final runs = await forge.ciRuns(key.sha);
+      final restarted = _recent(ref.read(_ciRestartsProvider)[key]);
       if (runs.any((r) => r.active)) {
         final poll = Timer(ciRunsPoll, ref.invalidateSelf);
+        ref.onDispose(poll.cancel);
+      } else if (restarted) {
+        // Not kept, and read again soon: the restart may not show yet.
+        final poll = Timer(ciRestartPoll, ref.invalidateSelf);
         ref.onDispose(poll.cancel);
       } else if (runs.isNotEmpty) {
         final kept = ref.read(_ciRunsKeptProvider);

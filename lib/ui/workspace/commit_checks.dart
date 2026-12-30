@@ -413,9 +413,14 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
     final sameRun =
         runs?.where((r) => r.id == widget.runId).firstOrNull?.jobs ??
         const <CiJob>[];
+    // A re-run can also land its new attempt in a run listed under another
+    // id; the name then still finds it, but only when no other run has a job
+    // by that name to mistake it for.
+    final named = jobs.where((j) => j.name == widget.job.name).toList();
     final job =
         jobs.where((j) => j.id == widget.job.id).firstOrNull ??
         sameRun.where((j) => j.name == widget.job.name).firstOrNull ??
+        (named.length == 1 ? named.single : null) ??
         widget.job;
     final log = ref.watch(
       jobLogProvider((
@@ -719,6 +724,7 @@ class _RerunButtonState<T> extends ConsumerState<_RerunButton<T>> {
     final container = ProviderScope.containerOf(context, listen: false);
     final toast = container.read(toastProvider.notifier);
     void readAgain() {
+      noteCiRestart(container, (repo: widget.repoPath, sha: widget.sha));
       container.invalidate(
         commitCiRunsProvider((repo: widget.repoPath, sha: widget.sha)),
       );

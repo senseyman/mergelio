@@ -205,6 +205,71 @@ void main() {
       expect(toasts(c), contains('Re-running test'));
     });
 
+    testWidgets('the new attempt is found under a run that changed key', (
+      tester,
+    ) async {
+      await pump(tester);
+      await openLog(tester, 'test');
+
+      // The re-run's check runs landed in a new check suite: the job is in a
+      // run with another id, but its name is still unique.
+      current = [
+        const CiRun(
+          id: 'suite:77',
+          name: 'CI',
+          state: CheckState.running,
+          jobs: [
+            CiJob(
+              id: '21',
+              name: 'test',
+              state: CheckState.running,
+              hasLog: true,
+            ),
+          ],
+        ),
+      ];
+      await tester.tap(find.byTooltip('Re-run job'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Live'), findsOneWidget);
+    });
+
+    testWidgets('a name shared by two runs is not guessed at', (tester) async {
+      await pump(tester);
+      await openLog(tester, 'test');
+
+      current = [
+        for (final id in ['suite:1', 'suite:2'])
+          CiRun(
+            id: id,
+            name: id,
+            state: CheckState.running,
+            jobs: [
+              CiJob(
+                id: '$id-t',
+                name: 'test',
+                state: CheckState.running,
+                hasLog: true,
+              ),
+            ],
+          ),
+      ];
+      await tester.tap(find.byTooltip('Re-run job'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Live'), findsNothing);
+    });
+
+    testWidgets('a restart is noted so the runs keep being read', (
+      tester,
+    ) async {
+      final c = await pump(tester);
+      await openLog(tester, 'test');
+      await tester.tap(find.byTooltip('Re-run job'));
+      await tester.pumpAndSettle();
+      expect(ciRestartedRecently(c, (repo: _repo, sha: _sha)), isTrue);
+    });
+
     testWidgets('with writes off it is disabled, saying why', (tester) async {
       await pump(tester, writes: false);
       await openLog(tester, 'test');

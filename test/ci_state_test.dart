@@ -103,6 +103,43 @@ void main() {
       expect(c.read(key).valueOrNull!.single.state, CheckState.success);
     }, timeout: const Timeout(Duration(seconds: 60)));
 
+    test(
+      'after a restart, finished runs are read again until it shows',
+      () async {
+        // Right after a re-run the forge can still list the old attempt as
+        // finished; keeping that would hide the restart until a manual refresh.
+        forge.ciRunsBySha[_sha] = [_run(CheckState.failure)];
+        final key = commitCiRunsProvider((repo: _repo, sha: _sha));
+        final sub = c.listen(key, (_, _) {});
+        addTearDown(sub.close);
+        await c.read(key.future);
+
+        noteCiRestart(c, (repo: _repo, sha: _sha));
+        c.invalidate(key);
+        await c.read(key.future);
+        // The forge catches up a moment later.
+        forge.ciRunsBySha[_sha] = [_run(CheckState.running)];
+        await Future<void>.delayed(ciRestartPoll + ciReadDelay * 2);
+
+        expect(c.read(key).valueOrNull!.single.state, CheckState.running);
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test('a restart long past keeps finished runs as usual', () async {
+      forge.ciRunsBySha[_sha] = [_run(CheckState.success)];
+      noteCiRestart(c, (
+        repo: _repo,
+        sha: _sha,
+      ), at: DateTime.now().subtract(ciRestartGrace * 2));
+      final key = commitCiRunsProvider((repo: _repo, sha: _sha));
+      final sub = c.listen(key, (_, _) {});
+      await c.read(key.future);
+      sub.close();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.exists(key), isTrue, reason: 'kept, as finished runs are');
+    });
+
     test('a commit no CI ran for is not kept: CI may still start', () async {
       final key = commitCiRunsProvider((repo: _repo, sha: _sha));
       final sub = c.listen(key, (_, _) {});
