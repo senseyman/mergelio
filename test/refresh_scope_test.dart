@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +15,10 @@ class _Recording implements GitService {
   final GitService _inner;
   final calls = <String>[];
 
+  /// Holds the next `git status` until completed: a load overtaken by a newer
+  /// one while it waits on git.
+  Completer<void>? holdNextStatus;
+
   _Recording(this._inner);
 
   @override
@@ -24,8 +29,13 @@ class _Recording implements GitService {
     Map<String, String>? environment,
     GitCancel? cancel,
     String? stdin,
-  }) {
+  }) async {
     calls.add(args.first);
+    final hold = holdNextStatus;
+    if (hold != null && args.first == 'status') {
+      holdNextStatus = null;
+      await hold.future;
+    }
     return _inner.run(
       args,
       repoPath: repoPath,
@@ -75,6 +85,16 @@ void main() {
       ]) {
         expect(of(p), RefreshScope.full, reason: p);
       }
+    });
+
+    test("a nested repository's own .git changes everything", () {
+      // A submodule cloned in place keeps its git dir in the working tree; a
+      // commit there moves what the submodule list reports.
+      expect(of('sub/.git/HEAD'), RefreshScope.full);
+      expect(of('sub/.git/refs/heads/main'), RefreshScope.full);
+      expect(of('sub/.git'), RefreshScope.full, reason: 'its pointer file');
+      expect(of('sub/src/a.dart'), RefreshScope.workingTree);
+      expect(of('notes.git/readme'), RefreshScope.workingTree);
     });
 
     test('submodule and worktree pointers change everything', () {
@@ -217,6 +237,56 @@ void main() {
         expect(after.branches.map((b) => b.name), contains('topic'));
       },
     );
+
+    test('a full load overtaken by another leaves no refs behind', () async {
+      final (c, git) = await loaded();
+      final sub = c.listen(repoDataProvider(dir.path), (_, _) {});
+      addTearDown(sub.close);
+
+      // A full load reads the refs, then stalls on git status ...
+      final held = Completer<void>();
+      git.holdNextStatus = held;
+      reloadRepoData(c.invalidate, dir.path, RefreshScope.full);
+      c.read(repoDataProvider(dir.path));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      // ... while a branch is made and a second full load reads it.
+      await g(['branch', 'topic']);
+      reloadRepoData(c.invalidate, dir.path, RefreshScope.full);
+      await c.read(repoDataProvider(dir.path).future);
+      // The first finishes last, holding refs read before the branch.
+      held.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      reloadRepoData(c.invalidate, dir.path, RefreshScope.workingTree);
+      final after = await c.read(repoDataProvider(dir.path).future);
+
+      expect(after.branches.map((b) => b.name), contains('topic'));
+    });
+
+    test('a load overtaken by a newer one leaves no refs behind', () async {
+      final (c, git) = await loaded();
+      final sub = c.listen(repoDataProvider(dir.path), (_, _) {});
+      addTearDown(sub.close);
+
+      // A working-tree load stalls on git status ...
+      final held = Completer<void>();
+      git.holdNextStatus = held;
+      reloadRepoData(c.invalidate, dir.path, RefreshScope.workingTree);
+      c.read(repoDataProvider(dir.path));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // ... while a branch is made and a full load reads it and finishes.
+      await g(['branch', 'topic']);
+      reloadRepoData(c.invalidate, dir.path, RefreshScope.full);
+      await c.read(repoDataProvider(dir.path).future);
+      // Only now does the overtaken load get its status and finish.
+      held.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      reloadRepoData(c.invalidate, dir.path, RefreshScope.workingTree);
+      final after = await c.read(repoDataProvider(dir.path).future);
+
+      expect(after.branches.map((b) => b.name), contains('topic'));
+    });
 
     test(
       'with nothing read yet a working-tree reload reads everything',

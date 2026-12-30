@@ -167,6 +167,11 @@ void _cacheRefs(String path, _Refs refs) {
   }
 }
 
+/// The latest load started for each repository. A load overtaken by a newer
+/// one runs on to the end, but Riverpod drops its result, and its refs — read
+/// before the newer load's — must not replace what that one caches.
+final _loadGeneration = <String, int>{};
+
 /// Scopes asked for since each repository's last load, widened as more come
 /// in. Taken by the next load; a load nobody asked for a scope reads in full.
 final _pendingScopes = <String, RefreshScope>{};
@@ -194,6 +199,7 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
     // Taken before anything is awaited: a request arriving while this load
     // runs restarts it, and that next run must find its own scope.
     final scope = _pendingScopes.remove(path) ?? RefreshScope.full;
+    final generation = _loadGeneration[path] = (_loadGeneration[path] ?? 0) + 1;
     final reader = GitReader(ref.watch(gitServiceProvider), path);
     final limit = ref.watch(commitLimitProvider(path));
     final refFilter = await ref.watch(graphRefFilterProvider(path).future);
@@ -238,7 +244,11 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
       );
       working = results[4] as List<WorkingFile>;
     }
-    _cacheRefs(path, refs);
+    // Only while this load is still the latest: an overtaken load's refs are
+    // older than whatever the load that overtook it reads.
+    if (_loadGeneration[path] == generation) {
+      _cacheRefs(path, refs);
+    }
     final refsDone = DateTime.now();
     final stashes = refs.stashes;
     // The walk starts from every ref plus the stash entries, and returns a

@@ -52,8 +52,8 @@ enum RefreshScope {
 /// Only what plainly cannot move a ref counts as the working tree: a file in
 /// it, or `.git/index`. Everything under `.git` besides the index, the `.git`
 /// file of a linked worktree, `.gitmodules` (it decides the submodule list),
-/// and anything outside the working tree — a linked worktree's git dir —
-/// widens to [RefreshScope.full]. Erring wide costs a slower refresh; erring
+/// a nested repository's own `.git`, and anything outside the working tree —
+/// a linked worktree's git dir — widens to [RefreshScope.full]. Erring wide costs a slower refresh; erring
 /// narrow would leave a stale branch list.
 RefreshScope refreshScopeOf(String repoPath, String eventPath) {
   final repo = _normalize(repoPath);
@@ -64,7 +64,11 @@ RefreshScope refreshScopeOf(String repoPath, String eventPath) {
   if (rel.isEmpty ||
       rel == '.git' ||
       rel.startsWith('.git/') ||
-      rel == '.gitmodules') {
+      rel == '.gitmodules' ||
+      // A nested repository's own git dir or pointer file: a submodule cloned
+      // in place records its commits there, which moves the submodule list.
+      rel.endsWith('/.git') ||
+      rel.contains('/.git/')) {
     return RefreshScope.full;
   }
   return RefreshScope.workingTree;
