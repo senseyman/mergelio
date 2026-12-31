@@ -76,9 +76,18 @@ class _Seen {
   late ProviderContainer container;
 }
 
+/// [_pump], with the commit's runs given as they are rather than as a
+/// summary.
+Future<_Seen> _pumpRuns(
+  WidgetTester tester, {
+  required FakeWritableForge forge,
+  required List<CiRun> runs,
+}) => _pump(tester, forge: forge, runs: runs);
+
 Future<_Seen> _pump(
   WidgetTester tester, {
   required FakeWritableForge forge,
+  List<CiRun>? runs,
   PullRequestState state = PullRequestState.open,
   String? forgeHead,
   bool writes = true,
@@ -99,9 +108,9 @@ Future<_Seen> _pump(
         seen.details++;
         return _detail(state, head: forgeHead);
       }),
-      pullRequestChecksProvider.overrideWith((ref, k) async {
+      commitCiRunsProvider.overrideWith((ref, k) async {
         seen.checks++;
-        return checks ?? const ChecksSummary(overall: ChecksOverall.none);
+        return runs ?? runsFromSummary(checks);
       }),
       pullRequestPanelProvider.overrideWith((ref, p) async {
         seen.panels++;
@@ -392,6 +401,27 @@ void main() {
           CheckRun(name: 'docs', state: CheckState.cancelled),
         ]),
       );
+      expect(find.byTooltip('Re-run failed'), findsNothing);
+    });
+
+    testWidgets('not offered when only an outside app\'s check failed', (
+      tester,
+    ) async {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      await _pumpRuns(
+        tester,
+        forge: _forge(),
+        runs: const [
+          CiRun(
+            id: 'suite:9',
+            name: 'Codecov',
+            state: CheckState.failure,
+            jobs: [CiJob(id: '9', name: 'coverage', state: CheckState.failure)],
+          ),
+        ],
+      );
+      expect(find.text('coverage'), findsOneWidget);
       expect(find.byTooltip('Re-run failed'), findsNothing);
     });
 

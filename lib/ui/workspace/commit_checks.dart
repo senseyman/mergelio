@@ -125,12 +125,10 @@ class CommitChecksSection extends ConsumerWidget {
               AsyncValue(valueOrNull: final value?) when value.isEmpty => _Note(
                 l.rvPrNoChecks,
               ),
-              AsyncValue(valueOrNull: final value?) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final run in value)
-                    _RunBlock(repoPath: repoPath, sha: sha, run: run),
-                ],
+              AsyncValue(valueOrNull: final value?) => CiRunsList(
+                repoPath: repoPath,
+                sha: sha,
+                runs: value,
               ),
               AsyncError(:final error) => _Note(
                 forgePanelMessage(error, l, server),
@@ -150,6 +148,30 @@ class CommitChecksSection extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A commit's [runs] and their jobs, each job opening its log in the app or
+/// its page on the forge. Shared by the commit details panel and a request
+/// review, so CI reads the same wherever it is shown.
+class CiRunsList extends StatelessWidget {
+  final String repoPath;
+  final String sha;
+  final List<CiRun> runs;
+
+  const CiRunsList({
+    super.key,
+    required this.repoPath,
+    required this.sha,
+    required this.runs,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final run in runs) _RunBlock(repoPath: repoPath, sha: sha, run: run),
+    ],
+  );
 }
 
 class _Note extends StatelessWidget {
@@ -282,9 +304,12 @@ class _JobRow extends ConsumerWidget {
         : url != null
         ? () => _launch(ref, l, url)
         : null;
+    // One node per job, read as name and outcome: the icon carries the
+    // outcome only for someone who can see it.
     return Semantics(
       container: true,
       button: onTap != null,
+      excludeSemantics: true,
       label: '${job.name}, ${look.label}',
       child: InkWell(
         onTap: onTap,
@@ -296,13 +321,24 @@ class _JobRow extends ConsumerWidget {
                 child: Icon(look.icon, size: 13, color: look.color),
               ),
               const SizedBox(width: 6),
-              Expanded(
+              Flexible(
                 child: Text(
                   job.name,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: t.textPrimary, fontSize: 12),
                 ),
               ),
+              if (job.hint.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    job.hint,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: t.textFaint, fontSize: 11),
+                  ),
+                ),
+              ],
+              const Spacer(),
               if (duration != null) ...[
                 const SizedBox(width: 6),
                 Text(

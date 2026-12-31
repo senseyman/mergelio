@@ -403,3 +403,26 @@ class FakeWritableForge extends FakeForge implements ForgeActions {
     String body = '',
   }) => _write(() => lineReviews.add((number, diff, comments, decision, body)));
 }
+
+/// [summary]'s checks as the one run a review lists them under, each job
+/// with a log, numbered from 1.
+List<CiRun> runsFromSummary(ChecksSummary? summary) =>
+    summary == null || summary.runs.isEmpty
+    ? const []
+    : [
+        CiRun(
+          id: '1',
+          name: 'CI',
+          state: ciStateOf(summary.runs.map((r) => r.state)),
+          jobs: [
+            for (var i = 0; i < summary.runs.length; i++)
+              CiJob(
+                id: '${i + 1}',
+                name: summary.runs[i].name,
+                state: summary.runs[i].state,
+                hint: summary.runs[i].detailsHint,
+                hasLog: true,
+              ),
+          ],
+        ),
+      ];

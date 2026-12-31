@@ -44,6 +44,7 @@ final _checkRuns = jsonEncode({
       'conclusion': 'failure',
       'started_at': '2026-12-30T10:00:00Z',
       'completed_at': '2026-12-30T10:03:30Z',
+      'output': {'title': '3 tests failed'},
       'html_url': 'https://github.com/o/r/actions/runs/500/job/11',
       'app': {'slug': 'github-actions', 'name': 'GitHub Actions'},
       'check_suite': {'id': 900},
@@ -132,6 +133,7 @@ void main() {
         expect(ci.jobs.map((j) => j.name), ['test (ubuntu)', 'lint']);
         final job = ci.jobs.first;
         expect(job.id, '11');
+        expect(job.hint, '3 tests failed');
         expect(job.state, CheckState.failure);
         expect(job.hasLog, isTrue);
         expect(job.finishedAt!.difference(job.startedAt!).inSeconds, 210);
