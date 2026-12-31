@@ -14,6 +14,7 @@ import 'package:mergelio/domain/git/diff.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/domain/git/review.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/merge_prediction.dart';
 import 'package:mergelio/state/ci.dart';
 import 'package:mergelio/state/feedback.dart';
 import 'package:mergelio/state/forge.dart';
@@ -116,6 +117,7 @@ Future<ProviderContainer> _pump(
   final f = forge ?? _forge();
   final container = ProviderContainer(
     overrides: [
+      reviewMergeForecastProvider.overrideWith((ref, k) async => null),
       reviewSummaryProvider.overrideWith((ref, t) async => _summary),
       reviewFileDiffProvider.overrideWith((ref, k) async => diff),
       reviewPrQueryProvider.overrideWith((ref, t) async => null),

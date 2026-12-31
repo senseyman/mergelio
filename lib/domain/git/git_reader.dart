@@ -12,6 +12,7 @@ import 'git_service.dart';
 import 'graph_ref_filter.dart';
 import 'lane_layout.dart';
 import 'line_history.dart';
+import 'merge_prediction.dart';
 import 'models.dart';
 import 'reflog.dart';
 import 'repo_config.dart';
@@ -523,6 +524,64 @@ class GitReader {
     }
     return out;
   }
+
+  /// What merging each pair's `theirs` into its `ours` would come to, in the
+  /// order given, without touching the working tree or the index; null for a
+  /// pair git will not merge (unrelated histories, a revision it cannot
+  /// resolve). Needs git 2.40.
+  ///
+  /// All pairs go through one `git merge-tree --stdin`. A pair git refuses
+  /// ends that run, so the run is resumed after it: each refused pair costs
+  /// one more process, the rest none.
+  Future<List<MergePrediction?>> predictMerges(
+    List<({String ours, String theirs})> pairs,
+  ) async {
+    final out = List<MergePrediction?>.filled(pairs.length, null);
+    // A revision is one whitespace-free token on a line; anything that is not,
+    // or that git could read as an option, is left unknown.
+    bool usable(String rev) =>
+        rev.isNotEmpty && !rev.startsWith('-') && !rev.contains(RegExp(r'\s'));
+    final todo = [
+      for (var i = 0; i < pairs.length; i++)
+        if (usable(pairs[i].ours) && usable(pairs[i].theirs)) i,
+    ];
+    var from = 0;
+    while (from < todo.length) {
+      final batch = todo.sublist(from);
+      final GitResult r;
+      try {
+        r = await _run(
+          ['merge-tree', '--stdin', '--name-only', '--no-messages', '-z'],
+          // Distant branches in a large repository take seconds each.
+          timeout: _forecastTimeout,
+          stdin: [
+            for (final i in batch) '${pairs[i].ours} ${pairs[i].theirs}\n',
+          ].join(),
+        );
+      } on GitException {
+        // Timed out or could not start: what is not answered stays unknown.
+        break;
+      }
+      final results = parseMergePredictions(r.stdout);
+      for (var k = 0; k < results.length && k < batch.length; k++) {
+        out[batch[k]] = results[k];
+      }
+      if (results.length >= batch.length) break;
+      // Only a pair git refused is skipped and the rest run again. Git ends a
+      // --stdin run with status 1 or 128 at a line it will not merge —
+      // unrelated histories, a revision it cannot resolve — and that is read
+      // by status, not message, since a translated git words it otherwise.
+      // Any other failure would fail the same way again, once per pair left,
+      // so the rest stay unknown.
+      final refused = r.exitCode == 1 || r.exitCode == 128;
+      if (!refused) break;
+      // The pair after the last answered one is the one git refused.
+      from += results.length + 1;
+    }
+    return out;
+  }
+
+  static const _forecastTimeout = Duration(minutes: 2);
 
   /// Paths with unresolved merge conflicts (status filter U).
   Future<List<String>> conflictedFiles() async {

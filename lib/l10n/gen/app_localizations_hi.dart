@@ -3933,6 +3933,31 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ciOpenFullLog => 'पूरा लॉग खोलें';
 
   @override
+  String cpBranchConflicts(String into, int count) {
+    return '$into में मर्ज करने पर इतनी फ़ाइलों में टकराव होगा: $count';
+  }
+
+  @override
+  String cpPullConflicts(int count) {
+    return 'पुल करने पर इतनी फ़ाइलों में टकराव होगा: $count';
+  }
+
+  @override
+  String cpReviewConflicts(String target, int count) {
+    return '$target में मर्ज करने पर इतनी फ़ाइलों में टकराव होगा: $count (स्थानीय रूप से जाँचा गया)';
+  }
+
+  @override
+  String cpReviewClean(String target) {
+    return '$target में बिना टकराव के मर्ज होता है (स्थानीय रूप से जाँचा गया)';
+  }
+
+  @override
+  String cpMoreFiles(int count) {
+    return 'और $count';
+  }
+
+  @override
   String get ciBadgeFailed => 'CI विफल';
 
   @override

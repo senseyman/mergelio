@@ -6,6 +6,7 @@ import 'package:mergelio/core/tokens.dart';
 import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/domain/git/worktree.dart';
+import 'package:mergelio/state/merge_prediction.dart';
 import 'package:mergelio/state/shallow.dart';
 import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/state/settings.dart';
@@ -134,6 +135,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            mergeForecastProvider.overrideWith(
+              (ref, p) async => const MergeForecast(),
+            ),
             repoDataProvider(repoPath).overrideWith(
               (ref) async =>
                   const RepoData(branches: [Branch(name: 'feat/login')]),

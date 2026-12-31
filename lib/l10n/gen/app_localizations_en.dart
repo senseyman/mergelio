@@ -3927,6 +3927,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ciOpenFullLog => 'Open full log';
 
   @override
+  String cpBranchConflicts(String into, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return 'Merging into $into would conflict in $_temp0';
+  }
+
+  @override
+  String cpPullConflicts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return 'Pulling would conflict in $_temp0';
+  }
+
+  @override
+  String cpReviewConflicts(String target, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return 'Merging into $target would conflict in $_temp0 (checked locally)';
+  }
+
+  @override
+  String cpReviewClean(String target) {
+    return 'Merges cleanly into $target (checked locally)';
+  }
+
+  @override
+  String cpMoreFiles(int count) {
+    return 'and $count more';
+  }
+
+  @override
   String get ciBadgeFailed => 'CI failed';
 
   @override

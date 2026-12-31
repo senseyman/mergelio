@@ -7,6 +7,8 @@ import 'package:mergelio/domain/git/git_providers.dart';
 import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/state/feedback.dart';
+import 'package:mergelio/domain/git/merge_prediction.dart';
+import 'package:mergelio/state/merge_prediction.dart';
 import 'package:mergelio/state/settings.dart';
 import 'package:mergelio/state/settings_controller.dart';
 import 'package:mergelio/state/workspace.dart';
@@ -46,9 +48,11 @@ Future<ProviderContainer> _pump(
   WidgetTester tester,
   _FakeGit git, {
   AppSettings settings = const AppSettings(),
+  MergeForecast forecast = const MergeForecast(),
 }) async {
   final widget = ProviderScope(
     overrides: [
+      mergeForecastProvider('/r').overrideWith((ref) async => forecast),
       gitServiceProvider.overrideWithValue(git),
       settingsProvider.overrideWith(
         (ref) => SettingsController(InMemorySettingsRepository(), settings),
@@ -71,6 +75,37 @@ Future<ProviderContainer> _pump(
 }
 
 void main() {
+  testWidgets('a pull that would conflict warns before it starts', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeGit(),
+      forecast: const MergeForecast(
+        into: 'main',
+        pull: MergePrediction(conflicts: ['a.txt', 'b.txt']),
+      ),
+    );
+
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(
+      find.byTooltip('Pulling would conflict in 2 files:\na.txt\nb.txt'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a pull that merges cleanly shows no warning', (tester) async {
+    await _pump(
+      tester,
+      _FakeGit(),
+      forecast: const MergeForecast(
+        into: 'main',
+        pull: MergePrediction(conflicts: []),
+      ),
+    );
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+  });
+
   testWidgets('Fetch menu runs git fetch for the chosen remote', (
     tester,
   ) async {

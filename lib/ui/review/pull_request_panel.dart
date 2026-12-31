@@ -19,6 +19,8 @@ import '../common/forge_writes.dart';
 import 'pull_request_composer.dart';
 import '../../state/ci.dart';
 import '../workspace/commit_checks.dart';
+import '../../state/merge_prediction.dart';
+import '../common/merge_forecast_text.dart';
 
 /// What a review opened from a pull request shows above its commits: the
 /// request itself, the CI jobs the forge reports for the commit on screen
@@ -108,6 +110,12 @@ class ReviewPullRequestPanel extends ConsumerWidget {
                         onOpen: host == null
                             ? null
                             : () => _open(context, ref, host),
+                      ),
+                      _MergeForecastLine(
+                        repoPath: repoPath,
+                        target: target.base,
+                        head: target.head,
+                        targetBranch: pr.targetBranch,
                       ),
                       PullRequestActionsRow(
                         detail: d,
@@ -539,4 +547,73 @@ class _Spinner extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Whether the reviewed head merges cleanly into the target, worked out with
+/// the two commits the review already has. Absent until it answers, on a git
+/// too old to predict, and when git will not merge the two.
+class _MergeForecastLine extends ConsumerWidget {
+  final String repoPath;
+  final String target;
+  final String head;
+  final String targetBranch;
+
+  const _MergeForecastLine({
+    required this.repoPath,
+    required this.target,
+    required this.head,
+    required this.targetBranch,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prediction = ref
+        .watch(
+          reviewMergeForecastProvider((
+            repo: repoPath,
+            target: target,
+            head: head,
+          )),
+        )
+        .valueOrNull;
+    if (prediction == null) return const SizedBox.shrink();
+    final t = context.tokens;
+    final l = AppLocalizations.of(context);
+    final clean = prediction.clean;
+    final text = clean
+        ? l.cpReviewClean(targetBranch)
+        : l.cpReviewConflicts(targetBranch, prediction.conflicts.length);
+    final line = Row(
+      children: [
+        Icon(
+          clean ? Icons.check_circle_outline : Icons.call_merge,
+          size: 13,
+          color: clean ? t.success : t.warning,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            text,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: t.textMuted, fontSize: 12),
+          ),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: clean
+          ? line
+          : Tooltip(
+              message: [
+                ...prediction.conflicts.take(kForecastFilesShown),
+                if (prediction.conflicts.length > kForecastFilesShown)
+                  l.cpMoreFiles(
+                    prediction.conflicts.length - kForecastFilesShown,
+                  ),
+              ].join('\n'),
+              child: line,
+            ),
+    );
+  }
 }

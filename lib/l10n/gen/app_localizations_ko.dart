@@ -3857,6 +3857,31 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ciOpenFullLog => '전체 로그 열기';
 
   @override
+  String cpBranchConflicts(String into, int count) {
+    return '$into(으)로 병합하면 충돌하는 파일: $count';
+  }
+
+  @override
+  String cpPullConflicts(int count) {
+    return '풀하면 충돌하는 파일: $count';
+  }
+
+  @override
+  String cpReviewConflicts(String target, int count) {
+    return '$target(으)로 병합하면 충돌하는 파일: $count (로컬에서 확인)';
+  }
+
+  @override
+  String cpReviewClean(String target) {
+    return '$target(으)로 충돌 없이 병합됩니다 (로컬에서 확인)';
+  }
+
+  @override
+  String cpMoreFiles(int count) {
+    return '외 $count개';
+  }
+
+  @override
   String get ciBadgeFailed => 'CI 실패';
 
   @override

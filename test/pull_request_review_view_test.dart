@@ -12,6 +12,8 @@ import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/domain/git/review.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/domain/git/merge_prediction.dart';
+import 'package:mergelio/state/merge_prediction.dart';
 import 'package:mergelio/state/ci.dart';
 import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/review.dart';
@@ -100,6 +102,7 @@ class _Seen {
   final details = <PullRequestKey>[];
   final checks = <ReviewChecksKey>[];
   final launched = <Uri>[];
+  final forecasts = <ReviewForecastKey>[];
   late ProviderContainer container;
 }
 
@@ -113,6 +116,7 @@ Future<_Seen> _pump(
   bool onForge = true,
   FakeForge? forge,
   ReviewPullRequestSections? sections,
+  MergePrediction? forecast,
 }) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
@@ -142,6 +146,10 @@ Future<_Seen> _pump(
                 ),
               ]))(),
         );
+      }),
+      reviewMergeForecastProvider.overrideWith((ref, k) async {
+        seen.forecasts.add(k);
+        return forecast;
       }),
       jobLogProvider.overrideWith(
         (ref, k) async => const CiLogView([
@@ -223,6 +231,35 @@ void main() {
     expect(find.text('build'), findsOneWidget);
     expect(find.text('lint'), findsOneWidget);
     expect(find.text('3 problems'), findsOneWidget);
+  });
+
+  testWidgets('a request that would conflict says so, checked locally', (
+    tester,
+  ) async {
+    final seen = await _pump(
+      tester,
+      forecast: const MergePrediction(conflicts: ['lib/a.dart']),
+    );
+
+    expect(
+      find.text('Merging into main would conflict in 1 file (checked locally)'),
+      findsOneWidget,
+    );
+    expect(seen.forecasts.single.head, _head);
+    expect(find.byTooltip('lib/a.dart'), findsOneWidget);
+  });
+
+  testWidgets('a request that merges cleanly says so', (tester) async {
+    await _pump(tester, forecast: const MergePrediction(conflicts: []));
+    expect(
+      find.text('Merges cleanly into main (checked locally)'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('no prediction, no line', (tester) async {
+    await _pump(tester);
+    expect(find.textContaining('checked locally'), findsNothing);
   });
 
   testWidgets('a job opens its log from the review', (tester) async {

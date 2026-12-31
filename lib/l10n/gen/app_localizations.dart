@@ -6610,6 +6610,36 @@ abstract class AppLocalizations {
   /// **'Open full log'**
   String get ciOpenFullLog;
 
+  /// No description provided for @cpBranchConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging into {into} would conflict in {count, plural, =1{1 file} other{{count} files}}'**
+  String cpBranchConflicts(String into, int count);
+
+  /// No description provided for @cpPullConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulling would conflict in {count, plural, =1{1 file} other{{count} files}}'**
+  String cpPullConflicts(int count);
+
+  /// No description provided for @cpReviewConflicts.
+  ///
+  /// In en, this message translates to:
+  /// **'Merging into {target} would conflict in {count, plural, =1{1 file} other{{count} files}} (checked locally)'**
+  String cpReviewConflicts(String target, int count);
+
+  /// No description provided for @cpReviewClean.
+  ///
+  /// In en, this message translates to:
+  /// **'Merges cleanly into {target} (checked locally)'**
+  String cpReviewClean(String target);
+
+  /// No description provided for @cpMoreFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'and {count} more'**
+  String cpMoreFiles(int count);
+
   /// No description provided for @ciBadgeFailed.
   ///
   /// In en, this message translates to:

@@ -3951,6 +3951,31 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ciOpenFullLog => 'Vollständiges Log öffnen';
 
   @override
+  String cpBranchConflicts(String into, int count) {
+    return 'Zusammenführen in $into würde Konflikte in Dateien erzeugen: $count';
+  }
+
+  @override
+  String cpPullConflicts(int count) {
+    return 'Pull würde Konflikte in Dateien erzeugen: $count';
+  }
+
+  @override
+  String cpReviewConflicts(String target, int count) {
+    return 'Zusammenführen in $target würde Konflikte in Dateien erzeugen: $count (lokal geprüft)';
+  }
+
+  @override
+  String cpReviewClean(String target) {
+    return 'Lässt sich konfliktfrei in $target zusammenführen (lokal geprüft)';
+  }
+
+  @override
+  String cpMoreFiles(int count) {
+    return 'und $count weitere';
+  }
+
+  @override
   String get ciBadgeFailed => 'CI fehlgeschlagen';
 
   @override

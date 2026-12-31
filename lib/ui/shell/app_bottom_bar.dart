@@ -18,6 +18,8 @@ import 'lfs_prune_flow.dart';
 import 'lfs_push_guard.dart';
 import 'repo_op_dialogs.dart';
 import 'shell_widgets.dart';
+import '../../state/merge_prediction.dart';
+import '../common/merge_forecast_text.dart';
 
 /// Bottom action bar: undo/redo pinned left, git operations centred with a
 /// single divider between the network and branch-ops groups. The network
@@ -57,6 +59,18 @@ class AppBottomBar extends ConsumerWidget {
     final fetchNotes = ref.watch(
       settingsProvider.select((s) => s.fetchNotesWithFetch),
     );
+    // Pulling merges here, and merging would conflict: said on the button,
+    // before the pull starts, rather than after.
+    final pullForecast = path == null
+        ? null
+        : ref.watch(mergeForecastProvider(path)).valueOrNull?.pull;
+    final pullWarning = pullForecast == null || pullForecast.clean
+        ? null
+        : forecastTooltip(
+            l.cpPullConflicts(pullForecast.conflicts.length),
+            pullForecast,
+            l,
+          );
     final undo = path == null
         ? const UndoState()
         : ref.watch(undoProvider(path));
@@ -153,6 +167,7 @@ class AppBottomBar extends ConsumerWidget {
                         _OpButton(
                           icon: Icons.south_west,
                           label: l.opPull,
+                          warning: pullWarning,
                           enabled: hasRemote && !busy,
                           onDisabledTap: () => whyDisabled(running: busy),
                           items: () => [
@@ -301,12 +316,17 @@ class _OpButton extends StatelessWidget {
   final VoidCallback onDisabledTap;
   final List<_Op> Function() items;
 
+  /// A warning about what the button would do, shown as a mark on it with
+  /// the warning as its tooltip.
+  final String? warning;
+
   const _OpButton({
     required this.icon,
     required this.label,
     required this.enabled,
     required this.onDisabledTap,
     required this.items,
+    this.warning,
   });
 
   void _open(BuildContext context) {
@@ -371,6 +391,20 @@ class _OpButton extends StatelessWidget {
                   color: enabled ? t.textPrimary : t.textFaint,
                 ),
               ),
+              if (warning != null) ...[
+                const SizedBox(width: 4),
+                Tooltip(
+                  message: warning,
+                  child: Semantics(
+                    label: warning,
+                    child: Icon(
+                      Icons.warning_amber_rounded,
+                      size: 14,
+                      color: t.warning,
+                    ),
+                  ),
+                ),
+              ],
               Icon(Icons.arrow_drop_up, size: 16, color: t.textFaint),
             ],
           ),
