@@ -6,6 +6,7 @@ import 'package:mergelio/state/ci.dart';
 import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/review.dart';
 
+import 'support/ci_timing.dart';
 import 'support/fake_forge.dart';
 
 const _repo = '/r';
@@ -30,7 +31,10 @@ void main() {
       ),
     );
     c = ProviderContainer(
-      overrides: [forgeProvider.overrideWith((ref, p) async => forge)],
+      overrides: [
+        ciTimingProvider.overrideWithValue(fastCiTiming),
+        forgeProvider.overrideWith((ref, p) async => forge),
+      ],
     );
   });
   tearDown(() => c.dispose());
@@ -60,7 +64,7 @@ void main() {
         CheckState.queued,
       ]);
       await Future<void>.delayed(
-        ciRestartPoll + const Duration(milliseconds: 300),
+        fastCiTiming.restartPoll + const Duration(milliseconds: 300),
       );
 
       expect(c.read(key).valueOrNull!.runs, hasLength(2));
@@ -75,7 +79,9 @@ void main() {
     await c.read(key.future);
 
     forge.checksBySha[_sha] = _summary([CheckState.success]);
-    await Future<void>.delayed(ciRunsPoll + const Duration(milliseconds: 300));
+    await Future<void>.delayed(
+      fastCiTiming.runsPoll + const Duration(milliseconds: 300),
+    );
 
     expect(c.read(key).valueOrNull!.overall, ChecksOverall.success);
   }, timeout: const Timeout(Duration(seconds: 30)));
@@ -88,7 +94,7 @@ void main() {
     final reads = forge.checksCalls;
 
     await Future<void>.delayed(
-      ciRestartPoll + const Duration(milliseconds: 300),
+      fastCiTiming.restartPoll + const Duration(milliseconds: 300),
     );
 
     expect(forge.checksCalls, reads);

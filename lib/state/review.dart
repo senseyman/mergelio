@@ -334,10 +334,11 @@ final pullRequestChecksProvider = FutureProvider.family
       final forge = await ref.watch(forgeProvider(key.repoPath).future);
       if (forge == null) return null;
       final summary = await forge.checksForRef(key.sha);
+      final timing = ref.read(ciTimingProvider);
       final Duration? again = summary.overall == ChecksOverall.running
-          ? ciRunsPoll
+          ? timing.runsPoll
           : ciRestartedRecentlyFor(ref, (repo: key.repoPath, sha: key.sha))
-          ? ciRestartPoll
+          ? timing.restartPoll
           : null;
       if (again != null) {
         final poll = Timer(again, ref.invalidateSelf);

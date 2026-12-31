@@ -28,7 +28,29 @@ const ciReadDelay = Duration(milliseconds: 400);
 const ciRunsPoll = Duration(seconds: 15);
 
 /// How often a running job's log is read again while it is open.
-const jobLogPoll = Duration(seconds: 5);
+const jobLogPoll = _jobLogPoll;
+const _jobLogPoll = Duration(seconds: 5);
+
+/// The waits CI reads keep, in one place so tests can shorten them instead of
+/// sleeping through the real ones.
+class CiTiming {
+  final Duration readDelay;
+  final Duration runsPoll;
+  final Duration jobLogPoll;
+  final Duration restartGrace;
+  final Duration restartPoll;
+
+  const CiTiming({
+    this.readDelay = ciReadDelay,
+    this.runsPoll = ciRunsPoll,
+    this.jobLogPoll = _jobLogPoll,
+    this.restartGrace = ciRestartGrace,
+    this.restartPoll = ciRestartPoll,
+  });
+}
+
+/// The [CiTiming] in use.
+final ciTimingProvider = Provider<CiTiming>((ref) => const CiTiming());
 
 /// What each commit's CI came to when its checks were last opened, by
 /// repository, so the graph can badge a commit someone has already looked at
@@ -100,10 +122,11 @@ final _ciRestartsProvider = Provider<Map<CiKey, DateTime>>((ref) => {});
 /// Restarts past [ciRestartGrace] are dropped on the way, so the notes stay
 /// as few as the restarts still in their grace.
 void noteCiRestart(ProviderContainer container, CiKey key, {DateTime? at}) {
+  final grace = container.read(ciTimingProvider).restartGrace;
   final notes = container.read(_ciRestartsProvider)
-    ..removeWhere((_, when) => !_recent(when));
+    ..removeWhere((_, when) => !_recent(when, grace));
   final when = at ?? DateTime.now();
-  if (_recent(when)) notes[key] = when;
+  if (_recent(when, grace)) notes[key] = when;
 }
 
 /// How many restarts are noted, for tests.
@@ -123,15 +146,19 @@ void ciRestarted(ProviderContainer container, CiKey key) {
 }
 
 /// Whether CI on [key]'s commit was restarted within [ciRestartGrace].
-bool ciRestartedRecently(ProviderContainer container, CiKey key) =>
-    _recent(container.read(_ciRestartsProvider)[key]);
+bool ciRestartedRecently(ProviderContainer container, CiKey key) => _recent(
+  container.read(_ciRestartsProvider)[key],
+  container.read(ciTimingProvider).restartGrace,
+);
 
 /// [ciRestartedRecently], read from inside a provider.
-bool ciRestartedRecentlyFor(Ref ref, CiKey key) =>
-    _recent(ref.read(_ciRestartsProvider)[key]);
+bool ciRestartedRecentlyFor(Ref ref, CiKey key) => _recent(
+  ref.read(_ciRestartsProvider)[key],
+  ref.read(ciTimingProvider).restartGrace,
+);
 
-bool _recent(DateTime? at) =>
-    at != null && DateTime.now().difference(at) < ciRestartGrace;
+bool _recent(DateTime? at, Duration grace) =>
+    at != null && DateTime.now().difference(at) < grace;
 
 /// The CI runs for one commit, or null when the repository has no forge.
 ///
@@ -145,7 +172,8 @@ final commitCiRunsProvider = FutureProvider.autoDispose
       ref.onDispose(() => shown = false);
       final forge = await ref.watch(forgeProvider(key.repo).future);
       if (forge == null) return null;
-      await Future<void>.delayed(ciReadDelay);
+      final timing = ref.read(ciTimingProvider);
+      await Future<void>.delayed(timing.readDelay);
       // Passed over: the result would go nowhere, so nothing is asked.
       if (!shown) return const [];
       // What was on screen before this read, for the moment just after a
@@ -153,17 +181,20 @@ final commitCiRunsProvider = FutureProvider.autoDispose
       // marked retried, the new ones not created yet.
       final previous = ref.state.valueOrNull;
       final read = await forge.ciRuns(key.sha);
-      final restarted = _recent(ref.read(_ciRestartsProvider)[key]);
+      final restarted = _recent(
+        ref.read(_ciRestartsProvider)[key],
+        timing.restartGrace,
+      );
       final runs = restarted && read.isEmpty && (previous?.isNotEmpty ?? false)
           ? previous!
           : read;
       _noteSeen(ref.read(_ciSeenProvider), key, runs);
       if (runs.any((r) => r.active)) {
-        final poll = Timer(ciRunsPoll, ref.invalidateSelf);
+        final poll = Timer(timing.runsPoll, ref.invalidateSelf);
         ref.onDispose(poll.cancel);
       } else if (restarted) {
         // Not kept, and read again soon: the restart may not show yet.
-        final poll = Timer(ciRestartPoll, ref.invalidateSelf);
+        final poll = Timer(timing.restartPoll, ref.invalidateSelf);
         ref.onDispose(poll.cancel);
       } else if (runs.isNotEmpty) {
         final kept = ref.read(_ciRunsKeptProvider);
@@ -223,7 +254,10 @@ final jobLogProvider = FutureProvider.autoDispose.family<CiLogView?, JobLogKey>(
     ref.onDispose(() => alive = false);
     void pollAgain() {
       if (!key.active || !alive) return;
-      final poll = Timer(jobLogPoll, ref.invalidateSelf);
+      final poll = Timer(
+        ref.read(ciTimingProvider).jobLogPoll,
+        ref.invalidateSelf,
+      );
       ref.onDispose(poll.cancel);
     }
 

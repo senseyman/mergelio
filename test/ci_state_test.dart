@@ -9,6 +9,7 @@ import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/state/ci.dart';
 import 'package:mergelio/state/forge.dart';
 
+import 'support/ci_timing.dart';
 import 'support/fake_forge.dart';
 
 const _repo = '/r';
@@ -41,7 +42,10 @@ void main() {
       ),
     );
     c = ProviderContainer(
-      overrides: [forgeProvider.overrideWith((ref, p) async => forge)],
+      overrides: [
+        ciTimingProvider.overrideWithValue(fastCiTiming),
+        forgeProvider.overrideWith((ref, p) async => forge),
+      ],
     );
   });
   tearDown(() => c.dispose());
@@ -55,7 +59,7 @@ void main() {
       );
       addTearDown(sub.close);
 
-      await Future<void>.delayed(ciReadDelay ~/ 2);
+      await Future<void>.delayed(fastCiTiming.readDelay ~/ 2);
       expect(forge.ciRunReads, isEmpty, reason: 'still within the delay');
       final runs = await c.read(
         commitCiRunsProvider((repo: _repo, sha: _sha)).future,
@@ -69,9 +73,9 @@ void main() {
         commitCiRunsProvider((repo: _repo, sha: _sha)),
         (_, _) {},
       );
-      await Future<void>.delayed(ciReadDelay ~/ 2);
+      await Future<void>.delayed(fastCiTiming.readDelay ~/ 2);
       sub.close();
-      await Future<void>.delayed(ciReadDelay * 2);
+      await Future<void>.delayed(fastCiTiming.readDelay * 2);
       expect(forge.ciRunReads, isEmpty);
     });
 
@@ -97,7 +101,9 @@ void main() {
       await c.read(key.future);
 
       forge.ciRunsBySha[_sha] = [_run(CheckState.success)];
-      await Future<void>.delayed(ciRunsPoll + ciReadDelay * 2);
+      await Future<void>.delayed(
+        fastCiTiming.runsPoll + fastCiTiming.readDelay * 2,
+      );
 
       expect(forge.ciRunReads.length, greaterThanOrEqualTo(2));
       expect(c.read(key).valueOrNull!.single.state, CheckState.success);
@@ -119,7 +125,9 @@ void main() {
         await c.read(key.future);
         // The forge catches up a moment later.
         forge.ciRunsBySha[_sha] = [_run(CheckState.running)];
-        await Future<void>.delayed(ciRestartPoll + ciReadDelay * 2);
+        await Future<void>.delayed(
+          fastCiTiming.restartPoll + fastCiTiming.readDelay * 2,
+        );
 
         expect(c.read(key).valueOrNull!.single.state, CheckState.running);
       },
@@ -131,7 +139,7 @@ void main() {
       noteCiRestart(c, (
         repo: _repo,
         sha: _sha,
-      ), at: DateTime.now().subtract(ciRestartGrace * 2));
+      ), at: DateTime.now().subtract(fastCiTiming.restartGrace * 2));
       final key = commitCiRunsProvider((repo: _repo, sha: _sha));
       final sub = c.listen(key, (_, _) {});
       await c.read(key.future);
@@ -164,7 +172,7 @@ void main() {
         c,
         (repo: _repo, sha: 'old0000'),
         at: DateTime.now().subtract(
-          ciRestartGrace - const Duration(milliseconds: 300),
+          fastCiTiming.restartGrace - const Duration(milliseconds: 300),
         ),
       );
       expect(ciRestartsNoted(c), 1);
@@ -240,7 +248,10 @@ void main() {
 
     test('a repository with no forge has no runs, and asks nothing', () async {
       final none = ProviderContainer(
-        overrides: [forgeProvider.overrideWith((ref, p) async => null)],
+        overrides: [
+          ciTimingProvider.overrideWithValue(fastCiTiming),
+          forgeProvider.overrideWith((ref, p) async => null),
+        ],
       );
       addTearDown(none.dispose);
       final key = commitCiRunsProvider((repo: _repo, sha: _sha));
@@ -268,7 +279,10 @@ void main() {
       forge = FakeForge(host: _gitlab);
       c.dispose();
       c = ProviderContainer(
-        overrides: [forgeProvider.overrideWith((ref, p) async => forge)],
+        overrides: [
+          ciTimingProvider.overrideWithValue(fastCiTiming),
+          forgeProvider.overrideWith((ref, p) async => forge),
+        ],
       );
       forge.jobLogs['11'] = const JobLog(text: 'one\n');
       final key = jobLogProvider((repo: _repo, jobId: '11', active: true));
@@ -278,7 +292,7 @@ void main() {
 
       forge.jobLogs['11'] = const JobLog(text: 'one\ntwo\n');
       await Future<void>.delayed(
-        jobLogPoll + const Duration(milliseconds: 300),
+        fastCiTiming.jobLogPoll + const Duration(milliseconds: 300),
       );
 
       expect(forge.jobLogReads.length, greaterThanOrEqualTo(2));
@@ -289,19 +303,24 @@ void main() {
       final slow = _SlowForge(host: _gitlab);
       c.dispose();
       c = ProviderContainer(
-        overrides: [forgeProvider.overrideWith((ref, p) async => slow)],
+        overrides: [
+          ciTimingProvider.overrideWithValue(fastCiTiming),
+          forgeProvider.overrideWith((ref, p) async => slow),
+        ],
       );
       final key = jobLogProvider((repo: _repo, jobId: '11', active: true));
       final sub = c.listen(key, (_, _) {});
       addTearDown(sub.close);
 
-      await Future<void>.delayed(jobLogPoll + const Duration(seconds: 1));
+      await Future<void>.delayed(
+        fastCiTiming.jobLogPoll + const Duration(seconds: 1),
+      );
       expect(slow.reads, 1, reason: 'polled while the first read ran');
 
+      // Released, the read finishes and only then is the next one scheduled:
+      // one poll later there has been exactly one more.
       slow.release();
-      await Future<void>.delayed(
-        jobLogPoll + const Duration(milliseconds: 500),
-      );
+      await Future<void>.delayed(fastCiTiming.jobLogPoll * 1.5);
       expect(slow.reads, 2);
     }, timeout: const Timeout(Duration(seconds: 30)));
 
@@ -312,7 +331,7 @@ void main() {
       addTearDown(sub.close);
       await c.read(key.future);
       await Future<void>.delayed(
-        jobLogPoll + const Duration(milliseconds: 300),
+        fastCiTiming.jobLogPoll + const Duration(milliseconds: 300),
       );
       expect(forge.jobLogReads, ['11']);
     }, timeout: const Timeout(Duration(seconds: 30)));
@@ -327,7 +346,7 @@ void main() {
 
       final view = await c.read(key.future);
       await Future<void>.delayed(
-        jobLogPoll + const Duration(milliseconds: 300),
+        fastCiTiming.jobLogPoll + const Duration(milliseconds: 300),
       );
 
       expect(view!.afterFinish, isTrue);
@@ -338,7 +357,10 @@ void main() {
       forge = FakeForge(host: _gitlab);
       c.dispose();
       c = ProviderContainer(
-        overrides: [forgeProvider.overrideWith((ref, p) async => forge)],
+        overrides: [
+          ciTimingProvider.overrideWithValue(fastCiTiming),
+          forgeProvider.overrideWith((ref, p) async => forge),
+        ],
       );
       final key = jobLogProvider((repo: _repo, jobId: '11', active: true));
       final sub = c.listen(key, (_, _) {});
