@@ -7,6 +7,7 @@ import 'package:mergelio/core/tokens.dart';
 import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/domain/search.dart';
+import 'package:mergelio/state/ci_badges.dart';
 import 'package:mergelio/state/notes.dart';
 import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
@@ -40,6 +41,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          graphCiBadgesProvider.overrideWith((ref, p) async => const {}),
           workspaceProvider.overrideWith((ref) => workspace),
           noteIndexProvider('/r').overrideWith((ref) async => const {}),
           bisectStateProvider('/r').overrideWith((ref) => null),

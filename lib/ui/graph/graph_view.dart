@@ -48,6 +48,8 @@ import 'pick_bar.dart';
 import 'rail_metrics.dart';
 import 'squash_overlay.dart';
 import 'wip_link.dart';
+import '../../domain/forge/models.dart';
+import '../../state/ci_badges.dart';
 
 /// Centre panel: the commit graph for the active repo. Loads [RepoData] and
 /// hands it to [GraphList]; shows nothing when no repo tab is active.
@@ -304,11 +306,18 @@ class _GraphListState extends ConsumerState<GraphList> {
 
   bool get _hasWip => widget.data.working.isNotEmpty;
 
-  // The (repo, limit) the trailing row has already asked to grow past, so it
-  // requests each page once instead of on every rebuild while it sits on
-  // screen. Keyed by repo as well as limit because this state survives a tab
-  // switch: two repos sitting at the same limit are two separate requests.
+  // The repository and how many commits it showed when the trailing row last
+  // asked for more. The next page is asked for only once the history shown
+  // has grown past that: until the page lands, any rebuild — a badge
+  // arriving, a status refresh — shows the same trailing row again, and
+  // asking on each would page several times for one scroll to the end.
+  // Keyed by repo because this state survives a tab switch.
   (String, int)? _moreRequested;
+
+  // The same, for the search bar's "load older matches": a click is its own
+  // ask, so it pages once even after the trailing row did, but a double
+  // click still pages once.
+  (String, int)? _olderClicked;
 
   /// Extends the loaded history by one page. Called from the trailing row's
   /// builder, so the provider write is deferred past the frame being built.
@@ -316,10 +325,16 @@ class _GraphListState extends ConsumerState<GraphList> {
   /// Each page adds a fixed amount: a raised limit continues the walk and the
   /// lane layout from the last page rather than starting over, so a deep page
   /// walks no more history than the first one did.
-  void _requestMoreCommits(String repo) {
+  void _requestMoreCommits(String repo, {bool clicked = false}) {
     final limit = ref.read(commitLimitProvider(repo));
-    if (_moreRequested == (repo, limit)) return;
-    _moreRequested = (repo, limit);
+    final asked = (repo, widget.data.commits.length);
+    if (clicked) {
+      if (_olderClicked == asked) return;
+      _olderClicked = asked;
+    } else {
+      if (_moreRequested == asked) return;
+      _moreRequested = asked;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final limits = ref.read(commitLimitProvider(repo).notifier);
@@ -570,6 +585,12 @@ class _GraphListState extends ConsumerState<GraphList> {
     final bisectState = repo == null
         ? null
         : ref.watch(bisectStateProvider(repo)).bisect;
+    // Read only where there is a repository; a missing or unreadable forge
+    // costs the rows their badges, never the graph.
+    final ciBadges = repo == null
+        ? const <String, ChecksOverall>{}
+        : ref.watch(graphCiBadgesProvider(repo)).valueOrNull ??
+              const <String, ChecksOverall>{};
     final pathShas = (query == null || query.path.isEmpty || repo == null)
         ? null
         : ref.watch(pathHistoryProvider(PathKey(repo, query.path))).valueOrNull;
@@ -658,10 +679,9 @@ class _GraphListState extends ConsumerState<GraphList> {
             onChanged: (q) => ref.read(searchQueryProvider.notifier).state = q,
             onClose: () => ref.read(searchQueryProvider.notifier).state = null,
             onJump: (forward) => _jumpMatch(d, matchShas, forward, metrics),
-            // Same paging as scrolling to the end, so a double click, or a
-            // click while the trailing row is already loading, asks once.
+            // Same paging as scrolling to the end; a double click asks once.
             onLoadOlder: () {
-              if (repo != null) _requestMoreCommits(repo);
+              if (repo != null) _requestMoreCommits(repo, clicked: true);
             },
           )
         else
@@ -780,6 +800,7 @@ class _GraphListState extends ConsumerState<GraphList> {
                               ? null
                               : matchShas.contains(c.sha),
                           bisectKind: bisectState?.kindOf(c.sha),
+                          ciState: ciBadges[c.sha],
                           onTap: () {
                             _focus.requestFocus();
                             _onRowTap(c.sha, metrics.rowHeight);

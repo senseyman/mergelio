@@ -3860,6 +3860,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ciOpenFullLog => 'ログ全体を開く';
 
   @override
+  String get ciBadgeFailed => 'CI 失敗';
+
+  @override
+  String get ciBadgePassed => 'CI 成功';
+
+  @override
+  String get ciBadgeRunning => 'CI 実行中';
+
+  @override
+  String get ciBadgeMixed => 'CI は混在した結果で終了しました';
+
+  @override
   String get ciStatusesRun => 'コミットステータス';
 
   @override

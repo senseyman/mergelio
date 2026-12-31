@@ -30,6 +30,54 @@ const ciRunsPoll = Duration(seconds: 15);
 /// How often a running job's log is read again while it is open.
 const jobLogPoll = Duration(seconds: 5);
 
+/// What each commit's CI came to when its checks were last opened, by
+/// repository, so the graph can badge a commit someone has already looked at
+/// without asking the forge again.
+final _ciSeenProvider = Provider<Map<String, Map<String, ChecksOverall>>>(
+  (ref) => {},
+);
+
+/// The CI a set of runs comes to, as a badge reads it.
+ChecksOverall overallOfRuns(List<CiRun> runs) {
+  final states = [for (final r in runs) ...r.jobs.map((j) => j.state)];
+  if (states.isEmpty) return ChecksOverall.none;
+  return switch (ciStateOf(states)) {
+    CheckState.failure => ChecksOverall.failure,
+    CheckState.running || CheckState.queued => ChecksOverall.running,
+    CheckState.success => ChecksOverall.success,
+    _ => ChecksOverall.mixed,
+  };
+}
+
+/// Records what [key]'s commit's [runs] came to.
+void noteCiSeen(ProviderContainer container, CiKey key, List<CiRun> runs) =>
+    _noteSeen(container.read(_ciSeenProvider), key, runs);
+
+void _noteSeen(
+  Map<String, Map<String, ChecksOverall>> seen,
+  CiKey key,
+  List<CiRun> runs,
+) {
+  final overall = overallOfRuns(runs);
+  final repo = seen[key.repo] ??= {};
+  repo.remove(key.sha);
+  if (overall != ChecksOverall.none) repo[key.sha] = overall;
+  // Bounded like the kept runs: the oldest seen goes first.
+  while (repo.length > kCiRunsKept) {
+    repo.remove(repo.keys.first);
+  }
+}
+
+/// The CI each commit of [repo] was last seen with.
+Map<String, ChecksOverall> ciSeenFor(
+  ProviderContainer container,
+  String repo,
+) => Map.unmodifiable(container.read(_ciSeenProvider)[repo] ?? const {});
+
+/// [ciSeenFor], read from inside a provider.
+Map<String, ChecksOverall> ciSeenForRef(Ref ref, String repo) =>
+    Map.unmodifiable(ref.read(_ciSeenProvider)[repo] ?? const {});
+
 /// How many commits' finished runs are kept once nobody shows them. Each is
 /// small, but a long session opens many commits.
 const kCiRunsKept = 50;
@@ -101,6 +149,7 @@ final commitCiRunsProvider = FutureProvider.autoDispose
       // Passed over: the result would go nowhere, so nothing is asked.
       if (!shown) return const [];
       final runs = await forge.ciRuns(key.sha);
+      _noteSeen(ref.read(_ciSeenProvider), key, runs);
       final restarted = _recent(ref.read(_ciRestartsProvider)[key]);
       if (runs.any((r) => r.active)) {
         final poll = Timer(ciRunsPoll, ref.invalidateSelf);

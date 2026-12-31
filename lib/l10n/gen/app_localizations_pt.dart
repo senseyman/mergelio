@@ -3945,6 +3945,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ciOpenFullLog => 'Abrir log completo';
 
   @override
+  String get ciBadgeFailed => 'A CI falhou';
+
+  @override
+  String get ciBadgePassed => 'A CI passou';
+
+  @override
+  String get ciBadgeRunning => 'CI em execução';
+
+  @override
+  String get ciBadgeMixed => 'A CI terminou com resultados mistos';
+
+  @override
   String get ciStatusesRun => 'Status do commit';
 
   @override

@@ -6610,6 +6610,30 @@ abstract class AppLocalizations {
   /// **'Open full log'**
   String get ciOpenFullLog;
 
+  /// No description provided for @ciBadgeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'CI failed'**
+  String get ciBadgeFailed;
+
+  /// No description provided for @ciBadgePassed.
+  ///
+  /// In en, this message translates to:
+  /// **'CI passed'**
+  String get ciBadgePassed;
+
+  /// No description provided for @ciBadgeRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'CI running'**
+  String get ciBadgeRunning;
+
+  /// No description provided for @ciBadgeMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'CI finished with mixed results'**
+  String get ciBadgeMixed;
+
   /// No description provided for @ciStatusesRun.
   ///
   /// In en, this message translates to:

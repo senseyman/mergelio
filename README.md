@@ -363,6 +363,11 @@ change never needs a second window.*
   Checks header restarts the commit's failed runs, and **Re-run job** in a
   job's log restarts that one job, failed or not; the log then follows its new
   attempt. Checks posted by outside apps are restarted on those apps.
+- **CI badges in the graph**: a small icon beside the commit message says
+  whether CI passed, failed, is running or finished mixed. Shown for the
+  commits the pull/merge request list already reads, for commits whose checks
+  you have opened, and — with a token — for up to 20 branch tips on `origin`
+  (your upstream and the trunk first), refreshed with the request list.
 - Rows open inside Mergelio; right-click one → **Open in browser** for the
   forge's own page. A pull/merge request opens in the branch review (below).
 - Click an issue row to read the issue in the centre column, in place of the
