@@ -176,6 +176,35 @@ void main() {
       expect(ciRestartedRecently(c, (repo: _repo, sha: _sha)), isTrue);
     });
 
+    test('an empty read just after a restart keeps the jobs shown', () async {
+      // Straight after a retry the forge can list no jobs for a moment;
+      // showing "no checks" then would read as the CI having vanished.
+      forge.ciRunsBySha[_sha] = [_run(CheckState.failure)];
+      final key = commitCiRunsProvider((repo: _repo, sha: _sha));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(key.future);
+
+      forge.ciRunsBySha[_sha] = const [];
+      ciRestarted(c, (repo: _repo, sha: _sha));
+      final during = await c.read(key.future);
+
+      expect(during!.single.jobs.single.state, CheckState.failure);
+    });
+
+    test('an empty read with no restart is shown as empty', () async {
+      forge.ciRunsBySha[_sha] = [_run(CheckState.failure)];
+      final key = commitCiRunsProvider((repo: _repo, sha: _sha));
+      final sub = c.listen(key, (_, _) {});
+      addTearDown(sub.close);
+      await c.read(key.future);
+
+      forge.ciRunsBySha[_sha] = const [];
+      c.invalidate(key);
+
+      expect(await c.read(key.future), isEmpty);
+    });
+
     test('a commit no CI ran for is not kept: CI may still start', () async {
       final key = commitCiRunsProvider((repo: _repo, sha: _sha));
       final sub = c.listen(key, (_, _) {});

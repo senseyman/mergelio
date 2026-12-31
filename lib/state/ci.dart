@@ -148,9 +148,16 @@ final commitCiRunsProvider = FutureProvider.autoDispose
       await Future<void>.delayed(ciReadDelay);
       // Passed over: the result would go nowhere, so nothing is asked.
       if (!shown) return const [];
-      final runs = await forge.ciRuns(key.sha);
-      _noteSeen(ref.read(_ciSeenProvider), key, runs);
+      // What was on screen before this read, for the moment just after a
+      // re-run when the forge lists no jobs at all: the failed ones already
+      // marked retried, the new ones not created yet.
+      final previous = ref.state.valueOrNull;
+      final read = await forge.ciRuns(key.sha);
       final restarted = _recent(ref.read(_ciRestartsProvider)[key]);
+      final runs = restarted && read.isEmpty && (previous?.isNotEmpty ?? false)
+          ? previous!
+          : read;
+      _noteSeen(ref.read(_ciSeenProvider), key, runs);
       if (runs.any((r) => r.active)) {
         final poll = Timer(ciRunsPoll, ref.invalidateSelf);
         ref.onDispose(poll.cancel);
