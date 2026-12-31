@@ -140,6 +140,42 @@ void main() {
       expect(c.exists(key), isTrue, reason: 'kept, as finished runs are');
     });
 
+    test('restarting CI reads a kept commit again', () async {
+      forge.ciRunsBySha[_sha] = [_run(CheckState.failure)];
+      final key = commitCiRunsProvider((repo: _repo, sha: _sha));
+      final sub = c.listen(key, (_, _) {});
+      await c.read(key.future);
+      sub.close();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.exists(key), isTrue);
+
+      forge.ciRunsBySha[_sha] = [_run(CheckState.running)];
+      ciRestarted(c, (repo: _repo, sha: _sha));
+      final again = c.listen(key, (_, _) {});
+      addTearDown(again.close);
+
+      expect((await c.read(key.future))!.single.state, CheckState.running);
+      expect(ciRestartedRecently(c, (repo: _repo, sha: _sha)), isTrue);
+    });
+
+    test('restarts that age past their grace are forgotten', () async {
+      // Noted just inside its grace, then left to age out of it.
+      noteCiRestart(
+        c,
+        (repo: _repo, sha: 'old0000'),
+        at: DateTime.now().subtract(
+          ciRestartGrace - const Duration(milliseconds: 300),
+        ),
+      );
+      expect(ciRestartsNoted(c), 1);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+
+      noteCiRestart(c, (repo: _repo, sha: _sha));
+
+      expect(ciRestartsNoted(c), 1);
+      expect(ciRestartedRecently(c, (repo: _repo, sha: _sha)), isTrue);
+    });
+
     test('a commit no CI ran for is not kept: CI may still start', () async {
       final key = commitCiRunsProvider((repo: _repo, sha: _sha));
       final sub = c.listen(key, (_, _) {});

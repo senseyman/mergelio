@@ -6610,6 +6610,12 @@ abstract class AppLocalizations {
   /// **'Open full log'**
   String get ciOpenFullLog;
 
+  /// No description provided for @ciStatusesRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit statuses'**
+  String get ciStatusesRun;
+
   /// No description provided for @ciRerunJob.
   ///
   /// In en, this message translates to:

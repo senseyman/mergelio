@@ -2461,6 +2461,7 @@
   "ciLogAfterFinish": "The log appears here once the job finishes.",
   "ciLogTruncated": "Showing the end of a long log.",
   "ciOpenFullLog": "Open full log",
+  "ciStatusesRun": "Commit statuses",
   "ciRerunJob": "Re-run job",
   "ciRerunJobDone": "Re-running {job}",
   "@ciRerunJobDone": {

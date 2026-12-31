@@ -1082,6 +1082,7 @@
   "ciLogAfterFinish": "Log pojawi się tutaj po zakończeniu zadania.",
   "ciLogTruncated": "Pokazano koniec długiego logu.",
   "ciOpenFullLog": "Otwórz pełny log",
+  "ciStatusesRun": "Statusy commita",
   "ciRerunJob": "Uruchom zadanie ponownie",
   "ciRerunJobDone": "Ponowne uruchamianie {job}",
   "ciCouldNotOpen": "Nie udało się otworzyć strony",

@@ -3830,6 +3830,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ciOpenFullLog => '打开完整日志';
 
   @override
+  String get ciStatusesRun => '提交状态';
+
+  @override
   String get ciRerunJob => '重新运行作业';
 
   @override

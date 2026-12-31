@@ -277,3 +277,11 @@ List<CiLogSpan> _spans(String row, _Style style) {
 /// parsing it to drop frames — a CI log easily runs to megabytes.
 Future<List<CiLogLine>> parseCiLogOffThread(String raw) =>
     offThreadIf(raw.length > offThreadDiffChars, () => parseCiLog(raw));
+
+/// [tailOfLog], on a background isolate when [text] is long: cutting it means
+/// scanning everything before the cut for the style in force there.
+Future<JobLog> tailOfLogOffThread(String text, {int maxChars = kJobLogTail}) =>
+    offThreadIf(
+      text.length > offThreadDiffChars,
+      () => tailOfLog(text, maxChars: maxChars),
+    );

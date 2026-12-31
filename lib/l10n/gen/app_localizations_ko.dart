@@ -3857,6 +3857,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ciOpenFullLog => '전체 로그 열기';
 
   @override
+  String get ciStatusesRun => '커밋 상태';
+
+  @override
   String get ciRerunJob => '작업 다시 실행';
 
   @override

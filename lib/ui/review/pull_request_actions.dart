@@ -7,6 +7,7 @@ import '../../domain/forge/forge_error.dart';
 import '../../domain/forge/forge_server.dart';
 import '../../domain/forge/models.dart';
 import '../../l10n/gen/app_localizations.dart';
+import '../../state/ci.dart';
 import '../../state/feedback.dart';
 import '../../state/forge.dart';
 import '../../state/forge_actions.dart';
@@ -290,9 +291,9 @@ class _RerunFailedChecksButtonState
           if (r.refused > 0) l.fwRerunRefused(r.refused),
         ].join(' · '),
         write: (a) => a.rerunFailedChecks(key.head),
-        reread: (c) => c.invalidate(
-          pullRequestChecksProvider((repoPath: key.repoPath, sha: key.head)),
-        ),
+        // The commit's own checks follow too, kept as they may be from an
+        // earlier look.
+        reread: (c) => ciRestarted(c, (repo: key.repoPath, sha: key.head)),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

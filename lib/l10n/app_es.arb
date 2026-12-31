@@ -1082,6 +1082,7 @@
   "ciLogAfterFinish": "El registro aparecerá aquí cuando termine el trabajo.",
   "ciLogTruncated": "Se muestra el final de un registro largo.",
   "ciOpenFullLog": "Abrir registro completo",
+  "ciStatusesRun": "Estados del commit",
   "ciRerunJob": "Volver a ejecutar el trabajo",
   "ciRerunJobDone": "Volviendo a ejecutar {job}",
   "ciCouldNotOpen": "No se pudo abrir la página",

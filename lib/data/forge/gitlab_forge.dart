@@ -416,7 +416,7 @@ class GitlabForge implements Forge, ForgeActions {
       throw ArgumentError.value(jobId, 'jobId', 'not a job id');
     }
     final response = await _http.get(_projectApi('/jobs/$jobId/trace'));
-    return tailOfLog(response.body, maxChars: maxChars);
+    return tailOfLogOffThread(response.body, maxChars: maxChars);
   }
 
   // ---------------------------------------------------------------------------

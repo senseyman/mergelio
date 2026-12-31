@@ -15,7 +15,6 @@ import '../common/check_state_look.dart';
 import 'forge_presentation.dart';
 import '../../domain/forge/forge_actions.dart';
 import '../../domain/forge/forge_server.dart';
-import '../../state/review.dart';
 import '../common/forge_writes.dart';
 
 /// The CI that ran for one commit: its runs and their jobs, each job opening
@@ -210,7 +209,9 @@ class _RunBlock extends ConsumerWidget {
       children: [
         Semantics(
           container: true,
-          label: '${run.name}, ${look.label}',
+          label:
+              '${run.id == kStatusesRunId ? l.ciStatusesRun : run.name}, '
+              '${look.label}',
           child: Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Row(
@@ -222,7 +223,7 @@ class _RunBlock extends ConsumerWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    run.name,
+                    run.id == kStatusesRunId ? l.ciStatusesRun : run.name,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: t.textPrimary,
@@ -464,7 +465,8 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
                       ),
                     ),
                   ),
-                  if (job.active)
+                  // Live only where the forge serves the log as it grows.
+                  if (job.active && !(view?.afterFinish ?? false))
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 6,
@@ -723,16 +725,8 @@ class _RerunButtonState<T> extends ConsumerState<_RerunButton<T>> {
     final l = AppLocalizations.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
     final toast = container.read(toastProvider.notifier);
-    void readAgain() {
-      noteCiRestart(container, (repo: widget.repoPath, sha: widget.sha));
-      container.invalidate(
-        commitCiRunsProvider((repo: widget.repoPath, sha: widget.sha)),
-      );
-      // The same commit's badge in the request list and review.
-      container.invalidate(
-        pullRequestChecksProvider((repoPath: widget.repoPath, sha: widget.sha)),
-      );
-    }
+    void readAgain() =>
+        ciRestarted(container, (repo: widget.repoPath, sha: widget.sha));
 
     setState(() => _busy = true);
     try {

@@ -1082,6 +1082,7 @@
   "ciLogAfterFinish": "Le journal apparaîtra ici une fois la tâche terminée.",
   "ciLogTruncated": "Affichage de la fin d’un long journal.",
   "ciOpenFullLog": "Ouvrir le journal complet",
+  "ciStatusesRun": "Statuts du commit",
   "ciRerunJob": "Relancer la tâche",
   "ciRerunJobDone": "Relance de {job}",
   "ciCouldNotOpen": "Impossible d’ouvrir la page",

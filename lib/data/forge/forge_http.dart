@@ -227,7 +227,9 @@ class ForgeHttp {
     }
     return ForgeHttpResponse(
       status: response.statusCode,
-      body: response.body,
+      // Forge APIs answer in UTF-8, but a trace or an error page may name no
+      // charset, which the http package would read as Latin-1.
+      body: _utf8Text(response.bodyBytes),
       headers: response.headers,
     );
   }

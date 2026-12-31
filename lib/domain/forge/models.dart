@@ -138,6 +138,10 @@ abstract class CiJob with _$CiJob {
           state == CheckState.success);
 }
 
+/// The [CiRun.id] of the run gathering a commit's legacy commit statuses.
+/// It has no name of its own: the interface names it in its own language.
+const kStatusesRunId = 'statuses';
+
 /// One CI run for a commit — a GitHub workflow run (or the check runs one app
 /// posted), a GitLab pipeline — and its jobs.
 @freezed

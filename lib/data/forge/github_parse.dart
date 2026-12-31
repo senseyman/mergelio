@@ -529,8 +529,8 @@ List<CiRun> parseCiRuns({
     if (statusJobs.isNotEmpty) {
       runs.add(
         CiRun(
-          id: 'statuses',
-          name: 'Statuses',
+          id: kStatusesRunId,
+          name: '',
           state: ciStateOf(statusJobs.map((j) => j.state)),
           jobs: List.unmodifiable(statusJobs),
         ),

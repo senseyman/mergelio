@@ -181,6 +181,30 @@ void main() {
     expect(launched, isEmpty);
   });
 
+  testWidgets('legacy commit statuses are labelled in the app\'s language', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      runs: () async => [
+        const CiRun(
+          id: kStatusesRunId,
+          name: '',
+          state: CheckState.success,
+          jobs: [CiJob(id: '1', name: 'ci/jenkins', state: CheckState.success)],
+        ),
+      ],
+    );
+    expect(find.text('Commit statuses'), findsOneWidget);
+  });
+
+  testWidgets('a running GitHub job is not shown as live', (tester) async {
+    await pump(tester, logs: {'12': const CiLogView([], afterFinish: true)});
+    await tester.tap(find.text('lint'));
+    await tester.pumpAndSettle();
+    expect(find.text('Live'), findsNothing);
+  });
+
   testWidgets('a running job is read live', (tester) async {
     await pump(tester, logs: {'12': const CiLogView([])});
 

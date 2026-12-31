@@ -3945,6 +3945,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ciOpenFullLog => 'Abrir log completo';
 
   @override
+  String get ciStatusesRun => 'Status do commit';
+
+  @override
   String get ciRerunJob => 'Executar job novamente';
 
   @override

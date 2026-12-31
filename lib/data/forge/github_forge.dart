@@ -237,7 +237,7 @@ class GitHubForge implements Forge, ForgeActions {
     }
     // Three reads, each optional: a repository can have Actions off, no
     // apps, or no legacy statuses, and a missing one costs only its share.
-    final checkRuns = await _optionalObject(
+    final checkRuns = await _checkRunPages(
       _repoUrl('/commits/$sha/check-runs', const {}, 100),
     );
     final workflowRuns = await _optionalObject(
@@ -265,6 +265,43 @@ class GitHubForge implements Forge, ForgeActions {
     );
   }
 
+  /// A commit's check runs across their pages, at most [maxPages] of them,
+  /// as one `check_runs` object; null when they cannot be read. A commit can
+  /// have more check runs than one page holds, and a failure on a later page
+  /// would otherwise go unseen.
+  Future<Object?> _checkRunPages(Uri url) async {
+    final all = <Object?>[];
+    Uri? next = url;
+    for (var page = 0; page < maxPages && next != null; page++) {
+      final ForgeHttpResponse response;
+      try {
+        response = await _http.get(next, ifNoneMatch: _cache.etagFor(next));
+      } on ForgeNotVisible {
+        if (page == 0) return null;
+        break;
+      }
+      final String body;
+      final String? link;
+      if (response.notModified) {
+        final cached = _cache.bodyFor(next);
+        if (cached == null) {
+          throw const ForgeMalformed('cache miss on a revalidated response');
+        }
+        body = cached;
+        link = response.headers['link'] ?? _cache.linkFor(next);
+      } else {
+        link = response.headers['link'];
+        _cache.store(next, response.etag, response.body, link: link);
+        body = response.body;
+      }
+      final decoded = _decode(body);
+      final runs = decoded is Map ? decoded['check_runs'] : null;
+      if (runs is List) all.addAll(runs);
+      next = nextPageUrl(link, requestedFrom: next);
+    }
+    return {'check_runs': all};
+  }
+
   /// The most workflow runs whose jobs are read on their own for one commit.
   static const _maxWorkflowsRead = 10;
 
@@ -280,7 +317,7 @@ class GitHubForge implements Forge, ForgeActions {
         '/repos/${host.owner}/${host.repo}/actions/jobs/$jobId/logs',
       ),
     );
-    return tailOfLog(text, maxChars: maxChars);
+    return tailOfLogOffThread(text, maxChars: maxChars);
   }
 
   /// Reads one object, treating "not visible" as "not configured".

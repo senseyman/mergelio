@@ -3860,6 +3860,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ciOpenFullLog => 'ログ全体を開く';
 
   @override
+  String get ciStatusesRun => 'コミットステータス';
+
+  @override
   String get ciRerunJob => 'ジョブを再実行';
 
   @override

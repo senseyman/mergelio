@@ -123,12 +123,8 @@ void main() {
       () async {
         final runs = await github(answering([])).ciRuns(_sha);
 
-        expect(runs.map((r) => r.name), [
-          'CI',
-          'Release',
-          'Codecov',
-          'Statuses',
-        ]);
+        expect(runs.map((r) => r.name), ['CI', 'Release', 'Codecov', '']);
+        expect(runs.last.id, kStatusesRunId);
         final ci = runs.first;
         expect(ci.id, '500');
         expect(ci.webUrl, Uri.parse('https://github.com/o/r/actions/runs/500'));
@@ -146,6 +142,50 @@ void main() {
         expect(runs[3].jobs.single.hasLog, isFalse);
       },
     );
+
+    test('check runs past the first page are read too', () async {
+      String page(int from) => jsonEncode({
+        'check_runs': [
+          for (var i = from; i < from + 2; i++)
+            {
+              'id': i,
+              'name': 'job $i',
+              'status': 'completed',
+              'conclusion': 'success',
+              'app': {'slug': 'github-actions', 'name': 'GitHub Actions'},
+              'check_suite': {'id': 900},
+            },
+        ],
+      });
+      final forge = github(
+        MockClient((req) async {
+          final p = req.url.path;
+          if (p.endsWith('/check-runs')) {
+            final n = int.parse(req.url.queryParameters['page'] ?? '1');
+            final next = req.url.replace(
+              queryParameters: {...req.url.queryParameters, 'page': '${n + 1}'},
+            );
+            return http.Response(
+              page(n * 10),
+              200,
+              headers: n < 3 ? {'link': '<$next>; rel="next"'} : {},
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+
+      final runs = await forge.ciRuns(_sha);
+
+      expect(runs.single.jobs.map((j) => j.name), [
+        'job 10',
+        'job 11',
+        'job 20',
+        'job 21',
+        'job 30',
+        'job 31',
+      ]);
+    });
 
     test('costs three requests, all for this commit', () async {
       final seen = <Uri>[];
@@ -435,6 +475,19 @@ void main() {
   });
 
   group('GitLab jobLog', () {
+    test('a trace served without a charset is read as UTF-8', () async {
+      final forge = gitlab(
+        MockClient(
+          (req) async => http.Response.bytes(
+            utf8.encode('café ✓\n'),
+            200,
+            headers: {'content-type': 'text/plain'},
+          ),
+        ),
+      );
+      expect((await forge.jobLog('311')).text, 'café ✓\n');
+    });
+
     test('reads the job trace', () async {
       late Uri called;
       final forge = gitlab(

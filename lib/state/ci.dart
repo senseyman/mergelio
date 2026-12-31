@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/forge/ci_log.dart';
@@ -7,6 +8,7 @@ import '../domain/forge/forge_error.dart';
 import '../domain/forge/forge_host.dart';
 import '../domain/forge/models.dart';
 import 'forge.dart';
+import 'review.dart';
 
 /// Which commit of which repository a CI read is for.
 typedef CiKey = ({String repo, String sha});
@@ -47,8 +49,30 @@ const ciRestartPoll = Duration(seconds: 5);
 final _ciRestartsProvider = Provider<Map<CiKey, DateTime>>((ref) => {});
 
 /// Notes that CI on [key]'s commit was just restarted, [at] now unless given.
-void noteCiRestart(ProviderContainer container, CiKey key, {DateTime? at}) =>
-    container.read(_ciRestartsProvider)[key] = at ?? DateTime.now();
+/// Restarts past [ciRestartGrace] are dropped on the way, so the notes stay
+/// as few as the restarts still in their grace.
+void noteCiRestart(ProviderContainer container, CiKey key, {DateTime? at}) {
+  final notes = container.read(_ciRestartsProvider)
+    ..removeWhere((_, when) => !_recent(when));
+  final when = at ?? DateTime.now();
+  if (_recent(when)) notes[key] = when;
+}
+
+/// How many restarts are noted, for tests.
+@visibleForTesting
+int ciRestartsNoted(ProviderContainer container) =>
+    container.read(_ciRestartsProvider).length;
+
+/// What follows restarting CI on [key]'s commit, from wherever it was
+/// restarted: the restart noted, and the commit's runs and its request badge
+/// read again so the restarted work shows as running.
+void ciRestarted(ProviderContainer container, CiKey key) {
+  noteCiRestart(container, key);
+  container.invalidate(commitCiRunsProvider(key));
+  container.invalidate(
+    pullRequestChecksProvider((repoPath: key.repo, sha: key.sha)),
+  );
+}
 
 /// Whether CI on [key]'s commit was restarted within [ciRestartGrace].
 bool ciRestartedRecently(ProviderContainer container, CiKey key) =>
