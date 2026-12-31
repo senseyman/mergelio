@@ -3851,6 +3851,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ciLogNoOutput => 'まだ出力はありません';
 
   @override
+  String ciLogNeedsToken(String forge) {
+    return '$forge はジョブのログを接続済みのアカウントにのみ表示します。設定 → 認証情報 で接続してください。';
+  }
+
+  @override
   String get ciLogAfterFinish => 'ジョブが終了すると、ここにログが表示されます。';
 
   @override

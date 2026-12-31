@@ -6592,6 +6592,12 @@ abstract class AppLocalizations {
   /// **'No output yet'**
   String get ciLogNoOutput;
 
+  /// No description provided for @ciLogNeedsToken.
+  ///
+  /// In en, this message translates to:
+  /// **'{forge} shows job logs only to a connected account. Connect in Preferences → Credentials.'**
+  String ciLogNeedsToken(String forge);
+
   /// No description provided for @ciLogAfterFinish.
   ///
   /// In en, this message translates to:

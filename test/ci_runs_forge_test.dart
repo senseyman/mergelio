@@ -130,14 +130,14 @@ void main() {
         expect(ci.id, '500');
         expect(ci.webUrl, Uri.parse('https://github.com/o/r/actions/runs/500'));
         expect(ci.state, CheckState.failure);
-        expect(ci.jobs.map((j) => j.name), ['test (ubuntu)', 'lint']);
-        final job = ci.jobs.first;
+        expect(ci.jobs.map((j) => j.name), ['lint', 'test (ubuntu)']);
+        final job = ci.jobs[1];
         expect(job.id, '11');
         expect(job.hint, '3 tests failed');
         expect(job.state, CheckState.failure);
         expect(job.hasLog, isTrue);
         expect(job.finishedAt!.difference(job.startedAt!).inSeconds, 210);
-        expect(ci.jobs[1].state, CheckState.running);
+        expect(ci.jobs.first.state, CheckState.running);
         expect(runs[2].jobs.single.hasLog, isFalse, reason: 'third-party app');
         expect(runs[2].jobs.single.webUrl, Uri.parse('https://codecov.io/x'));
         expect(runs[3].jobs.single.name, 'ci/jenkins');
@@ -507,6 +507,37 @@ void main() {
       final forge = gitlab(MockClient((_) async => http.Response('', 200)));
       await expectLater(forge.jobLog('a/b'), throwsA(isA<ArgumentError>()));
     });
+  });
+
+  test('a workflow\'s jobs are listed by name, numbers in numeric order', () {
+    Map<String, Object?> run(int id, String name) => {
+      'id': id,
+      'name': name,
+      'status': 'completed',
+      'conclusion': 'success',
+      'app': {'slug': 'github-actions', 'name': 'GitHub Actions'},
+      'check_suite': {'id': 900},
+    };
+    final runs = parseCiRuns(
+      checkRuns: {
+        'check_runs': [
+          run(1, 'Tests'),
+          run(2, 'Tests (4/4)'),
+          run(3, 'Lint (format + analyze)'),
+          run(4, 'Tests (10/12)'),
+          run(5, 'Tests (1/4)'),
+          run(6, 'tests (2/4)'),
+        ],
+      },
+    );
+    expect(runs.single.jobs.map((j) => j.name), [
+      'Lint (format + analyze)',
+      'Tests',
+      'Tests (1/4)',
+      'tests (2/4)',
+      'Tests (4/4)',
+      'Tests (10/12)',
+    ]);
   });
 
   test('jobs read for a workflow the check runs already cover are ignored', () {

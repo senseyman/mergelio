@@ -1079,6 +1079,7 @@
   "ciShowLog": "显示日志",
   "ciLogLive": "实时",
   "ciLogNoOutput": "暂无输出",
+  "ciLogNeedsToken": "{forge} 只向已连接的账户显示作业日志。请在“偏好设置 → 凭据”中连接。",
   "ciLogAfterFinish": "作业完成后，日志将显示在此处。",
   "ciLogTruncated": "正在显示长日志的末尾。",
   "ciOpenFullLog": "打开完整日志",

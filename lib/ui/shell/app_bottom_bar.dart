@@ -369,7 +369,7 @@ class _OpButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Material(
+    final button = Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(t.rButton),
       child: InkWell(
@@ -393,15 +393,12 @@ class _OpButton extends StatelessWidget {
               ),
               if (warning != null) ...[
                 const SizedBox(width: 4),
-                Tooltip(
-                  message: warning,
-                  child: Semantics(
-                    label: warning,
-                    child: Icon(
-                      Icons.warning_amber_rounded,
-                      size: 14,
-                      color: t.warning,
-                    ),
+                Semantics(
+                  label: warning,
+                  child: Icon(
+                    Icons.warning_amber_rounded,
+                    size: 14,
+                    color: t.warning,
                   ),
                 ),
               ],
@@ -411,5 +408,8 @@ class _OpButton extends StatelessWidget {
         ),
       ),
     );
+    // The whole button explains its warning: the mark alone is too small a
+    // target to find the explanation by.
+    return warning == null ? button : Tooltip(message: warning, child: button);
   }
 }

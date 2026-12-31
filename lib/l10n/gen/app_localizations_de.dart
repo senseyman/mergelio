@@ -3941,6 +3941,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ciLogNoOutput => 'Noch keine Ausgabe';
 
   @override
+  String ciLogNeedsToken(String forge) {
+    return '$forge zeigt Job-Logs nur einem verbundenen Konto. Verbinden unter Einstellungen → Zugangsdaten.';
+  }
+
+  @override
   String get ciLogAfterFinish =>
       'Das Log erscheint hier, sobald der Job fertig ist.';
 

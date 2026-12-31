@@ -3821,6 +3821,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ciLogNoOutput => '暂无输出';
 
   @override
+  String ciLogNeedsToken(String forge) {
+    return '$forge 只向已连接的账户显示作业日志。请在“偏好设置 → 凭据”中连接。';
+  }
+
+  @override
   String get ciLogAfterFinish => '作业完成后，日志将显示在此处。';
 
   @override

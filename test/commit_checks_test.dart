@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mergelio/data/forge/forge_credentials.dart';
 import 'package:mergelio/core/tokens.dart';
 import 'package:mergelio/domain/forge/ci_log.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
@@ -76,6 +77,7 @@ void main() {
     bool forge = true,
     Future<List<CiRun>?> Function()? runs,
     Map<String, CiLogView> logs = const {},
+    bool signedIn = true,
   }) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
@@ -87,6 +89,9 @@ void main() {
             (ref, p) async => forge ? FakeForge(host: _host) : null,
           ),
           forgeHostProvider.overrideWith((ref, p) async => _host),
+          forgeTokenProvider.overrideWith(
+            (ref, p) async => signedIn ? const ForgeToken('t') : null,
+          ),
           settingsProvider.overrideWith(
             (ref) => SettingsController(
               InMemorySettingsRepository(),
@@ -179,6 +184,33 @@ void main() {
     expect(find.textContaining('boom', findRichText: true), findsOneWidget);
     expect(logReads.single, (repo: _repo, jobId: '11', active: false));
     expect(launched, isEmpty);
+  });
+
+  testWidgets('a log refused for want of a token asks to connect', (
+    tester,
+  ) async {
+    await pump(tester, signedIn: false);
+    await tester.tap(find.text('test (ubuntu)'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'GitHub shows job logs only to a connected account. '
+        'Connect in Preferences → Credentials.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a log refused despite a token blames the token', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('test (ubuntu)'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('This repository is not visible to the current GitHub token.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('legacy commit statuses are labelled in the app\'s language', (

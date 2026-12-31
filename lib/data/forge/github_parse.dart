@@ -507,7 +507,11 @@ List<CiRun> parseCiRuns({
         name: names[key]!,
         state: ciStateOf(jobs[key]!.map((j) => j.state)),
         webUrl: urls[key],
-        jobs: List.unmodifiable(jobs[key]!),
+        // The API lists check runs in no useful order; by name, shards and
+        // matrix entries line up the way their names count.
+        jobs: List.unmodifiable(
+          [...jobs[key]!]..sort((x, y) => compareJobNames(x.name, y.name)),
+        ),
       ),
   ];
 
@@ -540,6 +544,22 @@ List<CiRun> parseCiRuns({
     }
   }
   return List.unmodifiable(runs);
+}
+
+/// Orders two job names case-insensitively, reading each run of digits as
+/// one number, so `Tests (2/4)` comes before `Tests (10/12)`.
+int compareJobNames(String a, String b) {
+  final digits = RegExp(r'\d+|\D+');
+  final xs = digits.allMatches(a.toLowerCase()).map((m) => m[0]!).toList();
+  final ys = digits.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  for (var i = 0; i < xs.length && i < ys.length; i++) {
+    final x = xs[i], y = ys[i];
+    final nx = int.tryParse(x), ny = int.tryParse(y);
+    final c = nx != null && ny != null ? nx.compareTo(ny) : x.compareTo(y);
+    if (c != 0) return c;
+  }
+  final c = xs.length.compareTo(ys.length);
+  return c != 0 ? c : a.compareTo(b);
 }
 
 /// The workflow runs in a `/actions/runs` answer that none of the check runs

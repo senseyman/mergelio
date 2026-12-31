@@ -3994,6 +3994,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get ciLogNoOutput => 'Brak wyjścia';
 
   @override
+  String ciLogNeedsToken(String forge) {
+    return '$forge pokazuje logi zadań tylko połączonemu kontu. Połącz w Preferencje → Poświadczenia.';
+  }
+
+  @override
   String get ciLogAfterFinish => 'Log pojawi się tutaj po zakończeniu zadania.';
 
   @override

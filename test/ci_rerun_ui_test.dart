@@ -68,6 +68,7 @@ void main() {
         overrides: [
           forgeProvider.overrideWith((ref, p) async => forge),
           forgeHostProvider.overrideWith((ref, p) async => _host),
+          forgeTokenProvider.overrideWith((ref, p) async => null),
           commitCiRunsProvider.overrideWith((ref, key) async {
             runReads++;
             return current;

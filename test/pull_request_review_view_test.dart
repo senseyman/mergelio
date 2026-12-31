@@ -128,6 +128,7 @@ Future<_Seen> _pump(
       reviewFileDiffProvider.overrideWith((ref, k) async => null),
       reviewPrQueryProvider.overrideWith((ref, t) async => null),
       forgeHostProvider.overrideWith((ref, p) async => onForge ? _host : null),
+      forgeTokenProvider.overrideWith((ref, p) async => null),
       forgeProvider.overrideWith((ref, p) async => forge),
       pullRequestDetailProvider.overrideWith((ref, k) async {
         seen.details.add(k);

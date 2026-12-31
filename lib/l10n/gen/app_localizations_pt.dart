@@ -3936,6 +3936,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ciLogNoOutput => 'Ainda sem saída';
 
   @override
+  String ciLogNeedsToken(String forge) {
+    return '$forge mostra os logs dos jobs apenas para uma conta conectada. Conecte em Preferências → Credenciais.';
+  }
+
+  @override
   String get ciLogAfterFinish => 'O log aparecerá aqui quando o job terminar.';
 
   @override

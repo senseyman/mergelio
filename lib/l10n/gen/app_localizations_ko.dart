@@ -3848,6 +3848,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ciLogNoOutput => '아직 출력이 없습니다';
 
   @override
+  String ciLogNeedsToken(String forge) {
+    return '$forge는 연결된 계정에만 작업 로그를 보여 줍니다. 환경설정 → 자격 증명에서 연결하세요.';
+  }
+
+  @override
   String get ciLogAfterFinish => '작업이 끝나면 여기에 로그가 표시됩니다.';
 
   @override

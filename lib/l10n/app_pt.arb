@@ -1079,6 +1079,7 @@
   "ciShowLog": "Mostrar log",
   "ciLogLive": "Ao vivo",
   "ciLogNoOutput": "Ainda sem saída",
+  "ciLogNeedsToken": "{forge} mostra os logs dos jobs apenas para uma conta conectada. Conecte em Preferências → Credenciais.",
   "ciLogAfterFinish": "O log aparecerá aqui quando o job terminar.",
   "ciLogTruncated": "Mostrando o fim de um log longo.",
   "ciOpenFullLog": "Abrir log completo",

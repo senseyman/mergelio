@@ -3947,6 +3947,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ciLogNoOutput => 'Pas encore de sortie';
 
   @override
+  String ciLogNeedsToken(String forge) {
+    return '$forge n\'affiche les journaux des jobs qu\'à un compte connecté. Connectez-vous dans Préférences → Identifiants.';
+  }
+
+  @override
   String get ciLogAfterFinish =>
       'Le journal apparaîtra ici une fois la tâche terminée.';
 
