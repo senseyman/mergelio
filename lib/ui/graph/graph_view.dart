@@ -589,8 +589,7 @@ class _GraphListState extends ConsumerState<GraphList> {
     // costs the rows their badges, never the graph.
     final ciBadges = repo == null
         ? const <String, ChecksOverall>{}
-        : ref.watch(graphCiBadgesProvider(repo)).valueOrNull ??
-              const <String, ChecksOverall>{};
+        : ref.watch(graphBadgesProvider(repo));
     final pathShas = (query == null || query.path.isEmpty || repo == null)
         ? null
         : ref.watch(pathHistoryProvider(PathKey(repo, query.path))).valueOrNull;

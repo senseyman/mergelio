@@ -52,6 +52,15 @@ void main() {
       expect(badgeTips(data), [_sha(2), _sha(1)]);
     });
 
+    test('branches of one kind keep the order git lists them in', () {
+      // A sort that is not stable reshuffles long lists; the rest must stay
+      // in git's order so the same tips are picked every refresh.
+      final data = RepoData(
+        remoteBranches: [for (var i = 0; i < 40; i++) _remote('b$i', 100 + i)],
+      );
+      expect(badgeTips(data), [for (var i = 0; i < 20; i++) _sha(100 + i)]);
+    });
+
     test('only origin, each commit once, at most the cap', () {
       final data = RepoData(
         remoteBranches: [
@@ -113,6 +122,21 @@ void main() {
       expect(forge.checkedRefs, [_sha(2)], reason: 'read a tip twice');
     });
 
+    test('a tip whose CI finished is not read again', () async {
+      forge.checksBySha[_sha(1)] = _checks(CheckState.success);
+      forge.checksBySha[_sha(2)] = _checks(CheckState.running);
+      final c = container();
+      await _badges(c);
+      expect(forge.checkedRefs, [_sha(1), _sha(2)]);
+
+      // The request list refreshes on the forge poll.
+      c.invalidate(pullRequestPanelProvider(_repo));
+      final badges = await _badges(c);
+
+      expect(forge.checkedRefs, [_sha(1), _sha(2), _sha(2)]);
+      expect(badges[_sha(1)], ChecksOverall.success);
+    });
+
     test('with no token only what is already known is shown', () async {
       token = null;
       panel = ForgePanel(checksBySha: {_sha(1): _checks(CheckState.success)});
@@ -123,6 +147,37 @@ void main() {
       expect(badges.keys, [_sha(1)]);
       expect(forge.checkedRefs, isEmpty);
     });
+
+    test(
+      'a commit opened later shows its badge without another read',
+      () async {
+        final c = container();
+        final sub = c.listen(graphBadgesProvider(_repo), (_, _) {});
+        addTearDown(sub.close);
+        await c.read(graphCiBadgesProvider(_repo).future);
+        final reads = forge.checkedRefs.length;
+
+        noteCiSeen(
+          c,
+          (repo: _repo, sha: _sha(9)),
+          [
+            const CiRun(
+              id: '1',
+              name: 'CI',
+              state: CheckState.failure,
+              jobs: [CiJob(id: '2', name: 'j', state: CheckState.failure)],
+            ),
+          ],
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          c.read(graphBadgesProvider(_repo))[_sha(9)],
+          ChecksOverall.failure,
+        );
+        expect(forge.checkedRefs, hasLength(reads));
+      },
+    );
 
     test('commits whose checks were opened show what they said', () async {
       final c = container();
@@ -139,7 +194,9 @@ void main() {
         ],
       );
 
-      final badges = await _badges(c);
+      final sub = c.listen(graphBadgesProvider(_repo), (_, _) {});
+      addTearDown(sub.close);
+      final badges = c.read(graphBadgesProvider(_repo));
 
       expect(badges[_sha(9)], ChecksOverall.running);
     });

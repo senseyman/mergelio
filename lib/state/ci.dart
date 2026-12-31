@@ -55,9 +55,17 @@ final ciTimingProvider = Provider<CiTiming>((ref) => const CiTiming());
 /// What each commit's CI came to when its checks were last opened, by
 /// repository, so the graph can badge a commit someone has already looked at
 /// without asking the forge again.
-final _ciSeenProvider = Provider<Map<String, Map<String, ChecksOverall>>>(
-  (ref) => {},
+final _ciSeenProvider = StateProvider<Map<String, Map<String, ChecksOverall>>>(
+  (ref) => const {},
 );
+
+/// The CI each commit of one repository was last seen with, watched by the
+/// graph so a commit whose checks were just opened gains its badge at once.
+final ciSeenProvider = Provider.autoDispose
+    .family<Map<String, ChecksOverall>, String>(
+      (ref, repo) =>
+          ref.watch(_ciSeenProvider.select((all) => all[repo] ?? const {})),
+    );
 
 /// The CI a set of runs comes to, as a badge reads it.
 ChecksOverall overallOfRuns(List<CiRun> runs) {
@@ -72,22 +80,26 @@ ChecksOverall overallOfRuns(List<CiRun> runs) {
 }
 
 /// Records what [key]'s commit's [runs] came to.
-void noteCiSeen(ProviderContainer container, CiKey key, List<CiRun> runs) =>
-    _noteSeen(container.read(_ciSeenProvider), key, runs);
+void noteCiSeen(ProviderContainer container, CiKey key, List<CiRun> runs) {
+  final seen = container.read(_ciSeenProvider.notifier);
+  seen.state = _withSeen(seen.state, key, runs);
+}
 
-void _noteSeen(
-  Map<String, Map<String, ChecksOverall>> seen,
+/// [all] with [key]'s commit recorded as what [runs] came to: a new map, so
+/// whatever watches it sees the change.
+Map<String, Map<String, ChecksOverall>> _withSeen(
+  Map<String, Map<String, ChecksOverall>> all,
   CiKey key,
   List<CiRun> runs,
 ) {
   final overall = overallOfRuns(runs);
-  final repo = seen[key.repo] ??= {};
-  repo.remove(key.sha);
+  final repo = {...?all[key.repo]}..remove(key.sha);
   if (overall != ChecksOverall.none) repo[key.sha] = overall;
   // Bounded like the kept runs: the oldest seen goes first.
   while (repo.length > kCiRunsKept) {
     repo.remove(repo.keys.first);
   }
+  return {...all, key.repo: repo};
 }
 
 /// The CI each commit of [repo] was last seen with.
@@ -95,10 +107,6 @@ Map<String, ChecksOverall> ciSeenFor(
   ProviderContainer container,
   String repo,
 ) => Map.unmodifiable(container.read(_ciSeenProvider)[repo] ?? const {});
-
-/// [ciSeenFor], read from inside a provider.
-Map<String, ChecksOverall> ciSeenForRef(Ref ref, String repo) =>
-    Map.unmodifiable(ref.read(_ciSeenProvider)[repo] ?? const {});
 
 /// How many commits' finished runs are kept once nobody shows them. Each is
 /// small, but a long session opens many commits.
@@ -188,7 +196,8 @@ final commitCiRunsProvider = FutureProvider.autoDispose
       final runs = restarted && read.isEmpty && (previous?.isNotEmpty ?? false)
           ? previous!
           : read;
-      _noteSeen(ref.read(_ciSeenProvider), key, runs);
+      final seen = ref.read(_ciSeenProvider.notifier);
+      seen.state = _withSeen(seen.state, key, runs);
       if (runs.any((r) => r.active)) {
         final poll = Timer(timing.runsPoll, ref.invalidateSelf);
         ref.onDispose(poll.cancel);
