@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/git/git_providers.dart';
 import '../domain/git/git_reader.dart';
+import '../domain/git/git_service.dart';
 import '../domain/git/git_toolchain.dart';
 import '../domain/git/merge_prediction.dart';
 import 'repo_data.dart';
@@ -54,8 +57,13 @@ class MergeForecast {
 /// for as long as git takes. So answers about tips that have since moved are
 /// dropped: everything after a checkout or a commit on the current branch,
 /// one branch's answer when only that branch moved, the pull warning once
-/// the branch no longer diverges from the upstream it was worked out for.
-MergeForecast liveForecast(MergeForecast forecast, RepoData? data) {
+/// the branch no longer diverges from the upstream it was worked out for or
+/// once pulling no longer merges ([merges]).
+MergeForecast liveForecast(
+  MergeForecast forecast,
+  RepoData? data, {
+  bool merges = true,
+}) {
   final now = _inputOf(data);
   if (now == null ||
       now.into == null ||
@@ -63,33 +71,82 @@ MergeForecast liveForecast(MergeForecast forecast, RepoData? data) {
       now.intoTip != forecast.intoTip) {
     return const MergeForecast();
   }
-  final tips = {for (final (n, t) in now.branches) n: t};
+  // Every branch, not only the ones under the cap: a branch that slipped
+  // past it is not predicted next time, but its answer is still true.
+  final tips = {for (final b in data!.branches) b.name: b.tip};
   return MergeForecast(
     into: forecast.into,
     intoTip: forecast.intoTip,
     branches: {
       for (final MapEntry(:key, :value) in forecast.branches.entries)
-        if (tips[key] != null &&
-            tips[key] == (forecast.branchTips[key] ?? tips[key]))
+        if (tips[key] != null && tips[key] == forecast.branchTips[key])
           key: value,
     },
     branchTips: forecast.branchTips,
-    pull: now.upstreamTip == forecast.upstreamTip ? forecast.pull : null,
+    pull: merges && now.upstreamTip == forecast.upstreamTip
+        ? forecast.pull
+        : null,
     upstreamTip: forecast.upstreamTip,
   );
 }
 
-/// [mergeForecastProvider] as far as it is still true of the repository:
-/// what the sidebar and the Pull button show.
+/// What the sidebar and the Pull button show: the branch forecast and the
+/// pull forecast, each as far as it is still true of the repository.
 final liveMergeForecastProvider = Provider.autoDispose
     .family<MergeForecast, String>((ref, path) {
-      final forecast = ref.watch(mergeForecastProvider(path)).valueOrNull;
-      if (forecast == null) return const MergeForecast();
-      return liveForecast(
-        forecast,
-        ref.watch(repoDataProvider(path)).valueOrNull,
+      final data = ref.watch(repoDataProvider(path)).valueOrNull;
+      final merges = ref.watch(
+        settingsProvider.select((s) => !pullDefaults(s).rebase),
+      );
+      final branches = ref.watch(mergeForecastProvider(path)).valueOrNull;
+      final pull = ref.watch(pullForecastProvider(path)).valueOrNull;
+      final liveBranches = branches == null
+          ? const MergeForecast()
+          : liveForecast(branches, data);
+      final livePull = pull == null
+          ? null
+          : liveForecast(pull, data, merges: merges).pull;
+      return MergeForecast(
+        into: liveBranches.into,
+        intoTip: liveBranches.intoTip,
+        branches: liveBranches.branches,
+        branchTips: liveBranches.branchTips,
+        pull: livePull,
+        upstreamTip: livePull == null ? null : pull?.upstreamTip,
       );
     });
+
+/// How long after a forecast that git could not give — a timeout, a git
+/// that would not start — it is tried again. Without this it would wait for
+/// the next tip to move, which on a quiet repository may be never.
+final forecastRetryProvider = Provider<Duration>(
+  (ref) => const Duration(minutes: 1),
+);
+
+/// Runs [pairs] for a forecast provider: cancelled when the provider is
+/// rebuilt or dropped, so a superseded run does not hold a git slot until
+/// its timeout, and tried again after [forecastRetryProvider] when git
+/// gave no answer.
+Future<List<MergePrediction?>> _predict(
+  Ref ref,
+  String path,
+  List<({String ours, String theirs})> pairs,
+) async {
+  final cancel = GitCancel();
+  ref.onDispose(cancel.cancel);
+  try {
+    return await GitReader(
+      ref.read(gitServiceProvider),
+      path,
+    ).predictMerges(pairs, cancel: cancel);
+  } on GitException {
+    if (!cancel.isCancelled) {
+      final retry = Timer(ref.read(forecastRetryProvider), ref.invalidateSelf);
+      ref.onDispose(retry.cancel);
+    }
+    rethrow;
+  }
+}
 
 /// The tips a forecast depends on, as one string so a reload that leaves
 /// every branch where it was asks git nothing again.
@@ -126,23 +183,24 @@ _ForecastInput? _inputOf(RepoData? data) {
   );
 }
 
-String _keyOf(_ForecastInput? i) => i == null
-    ? ''
-    : [
-        i.into ?? '',
-        i.intoTip,
-        for (final (n, t) in i.branches) '$n=$t',
-        'up=${i.upstreamTip ?? ''}',
-      ].join('\n');
-
-/// The [MergeForecast] for the repository at [path]: every local branch, and
-/// the upstream when pulling would merge, checked against the current branch
-/// in one `git merge-tree --stdin`. Run again only when a tip it depends on
-/// moves. Empty on a git too old to predict, or a detached HEAD.
+/// The branch forecast for the repository at [path]: every local branch (up
+/// to [kForecastBranches]) checked against the current one in one
+/// `git merge-tree --stdin`. Run again only when one of those tips moves.
+/// Empty on a git too old to predict, or a detached HEAD; an error, retried
+/// later, when git gave no answer.
 final mergeForecastProvider = FutureProvider.autoDispose
     .family<MergeForecast, String>((ref, path) async {
       final key = ref.watch(
-        repoDataProvider(path).select((d) => _keyOf(_inputOf(d.valueOrNull))),
+        repoDataProvider(path).select((d) {
+          final i = _inputOf(d.valueOrNull);
+          return i == null
+              ? ''
+              : [
+                  i.into ?? '',
+                  i.intoTip,
+                  for (final (n, t) in i.branches) '$n=$t',
+                ].join('\n');
+        }),
       );
       if (key.isEmpty) return const MergeForecast();
       if (!forecastSupported(await ref.watch(gitVersionProvider.future))) {
@@ -150,32 +208,66 @@ final mergeForecastProvider = FutureProvider.autoDispose
       }
       final input = _inputOf(ref.read(repoDataProvider(path)).valueOrNull);
       if (input == null || input.into == null) return const MergeForecast();
-      final merges = ref.watch(
-        settingsProvider.select((s) => !pullDefaults(s).rebase),
-      );
-      final upstream = merges ? input.upstreamTip : null;
-      final pairs = [
-        for (final (_, tip) in input.branches)
-          (ours: input.intoTip, theirs: tip),
-        if (upstream != null) (ours: input.intoTip, theirs: upstream),
-      ];
-      if (pairs.isEmpty) {
+      if (input.branches.isEmpty) {
         return MergeForecast(into: input.into, intoTip: input.intoTip);
       }
-      final results = await GitReader(
-        ref.watch(gitServiceProvider),
-        path,
-      ).predictMerges(pairs);
+      final results = await _predict(ref, path, [
+        for (final (_, tip) in input.branches)
+          (ours: input.intoTip, theirs: tip),
+      ]);
       return MergeForecast(
         into: input.into,
         intoTip: input.intoTip,
         branchTips: {for (final (n, t) in input.branches) n: t},
-        upstreamTip: upstream,
         branches: {
           for (var i = 0; i < input.branches.length; i++)
             input.branches[i].$1: ?results[i],
         },
-        pull: upstream == null ? null : results.last,
+      );
+    });
+
+/// The pull forecast for the repository at [path]: what merging the upstream
+/// into the current branch would come to, only when the two have diverged
+/// and pulling merges. Its own single-pair run, so it never waits on the
+/// branch forecast's.
+///
+/// Pulling merges when Mergelio's pull strategy is Merge and git's own
+/// settings leave it at that: Merge passes no strategy, so `pull.rebase` or
+/// `branch.<name>.rebase` decide. A pull that rebases replays commit by
+/// commit and can conflict differently, so it is not predicted.
+final pullForecastProvider = FutureProvider.autoDispose
+    .family<MergeForecast, String>((ref, path) async {
+      final key = ref.watch(
+        repoDataProvider(path).select((d) {
+          final i = _inputOf(d.valueOrNull);
+          return i?.upstreamTip == null
+              ? ''
+              : '${i!.into}\n${i.intoTip}\n${i.upstreamTip}';
+        }),
+      );
+      if (key.isEmpty) return const MergeForecast();
+      final merges = ref.watch(
+        settingsProvider.select((s) => !pullDefaults(s).rebase),
+      );
+      if (!merges) return const MergeForecast();
+      if (!forecastSupported(await ref.watch(gitVersionProvider.future))) {
+        return const MergeForecast();
+      }
+      final input = _inputOf(ref.read(repoDataProvider(path)).valueOrNull);
+      final upstream = input?.upstreamTip;
+      if (input == null || input.into == null || upstream == null) {
+        return const MergeForecast();
+      }
+      final reader = GitReader(ref.read(gitServiceProvider), path);
+      if (await reader.pullRebases(input.into!)) return const MergeForecast();
+      final results = await _predict(ref, path, [
+        (ours: input.intoTip, theirs: upstream),
+      ]);
+      return MergeForecast(
+        into: input.into,
+        intoTip: input.intoTip,
+        pull: results.single,
+        upstreamTip: upstream,
       );
     });
 
@@ -190,9 +282,8 @@ final reviewMergeForecastProvider = FutureProvider.autoDispose
       if (!forecastSupported(await ref.watch(gitVersionProvider.future))) {
         return null;
       }
-      final results = await GitReader(
-        ref.watch(gitServiceProvider),
-        key.repo,
-      ).predictMerges([(ours: key.target, theirs: key.head)]);
+      final results = await _predict(ref, key.repo, [
+        (ours: key.target, theirs: key.head),
+      ]);
       return results.single;
     });

@@ -533,9 +533,13 @@ class GitReader {
   /// All pairs go through one `git merge-tree --stdin`. A pair git refuses
   /// ends that run, so the run is resumed after it: each refused pair costs
   /// one more process, the rest none.
+  ///
+  /// Throws [GitException] when git times out, cannot start or is cancelled
+  /// through [cancel]: that is no answer, and must not read as one.
   Future<List<MergePrediction?>> predictMerges(
-    List<({String ours, String theirs})> pairs,
-  ) async {
+    List<({String ours, String theirs})> pairs, {
+    GitCancel? cancel,
+  }) async {
     final out = List<MergePrediction?>.filled(pairs.length, null);
     // A revision is one whitespace-free token on a line; anything that is not,
     // or that git could read as an option, is left unknown.
@@ -548,20 +552,14 @@ class GitReader {
     var from = 0;
     while (from < todo.length) {
       final batch = todo.sublist(from);
-      final GitResult r;
-      try {
-        r = await _run(
-          ['merge-tree', '--stdin', '--name-only', '--no-messages', '-z'],
-          // Distant branches in a large repository take seconds each.
-          timeout: _forecastTimeout,
-          stdin: [
-            for (final i in batch) '${pairs[i].ours} ${pairs[i].theirs}\n',
-          ].join(),
-        );
-      } on GitException {
-        // Timed out or could not start: what is not answered stays unknown.
-        break;
-      }
+      final r = await _run(
+        ['merge-tree', '--stdin', '--name-only', '--no-messages', '-z'],
+        // Distant branches in a large repository take seconds each.
+        timeout: _forecastTimeout,
+        cancel: cancel,
+        stdin: [for (final i in batch) '${pairs[i].ours} ${pairs[i].theirs}\n']
+            .join(),
+      );
       final results = parseMergePredictions(r.stdout);
       for (var k = 0; k < results.length && k < batch.length; k++) {
         out[batch[k]] = results[k];
@@ -582,6 +580,21 @@ class GitReader {
   }
 
   static const _forecastTimeout = Duration(minutes: 2);
+
+  /// Whether a plain `git pull` of [branch] rebases, by the repository's
+  /// git settings ([pullConfigRebases]).
+  Future<bool> pullRebases(String branch) async {
+    Future<String?> get(String key) async {
+      final r = await _run(['config', '--get', key]);
+      // Exit 1 is an unset key; a key with no value prints an empty line.
+      return r.exitCode == 0 ? r.stdout.trim() : null;
+    }
+
+    return pullConfigRebases(
+      branch: await get('branch.$branch.rebase'),
+      pull: await get('pull.rebase'),
+    );
+  }
 
   /// Paths with unresolved merge conflicts (status filter U).
   Future<List<String>> conflictedFiles() async {

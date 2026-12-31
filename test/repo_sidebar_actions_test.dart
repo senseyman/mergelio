@@ -70,6 +70,8 @@ Future<ProviderContainer> _pump(
         ),
         worktreeByBranchProvider('/r').overrideWithValue(heldBy),
         mergeForecastProvider('/r').overrideWith((ref) async => forecast),
+        pullForecastProvider('/r')
+            .overrideWith((ref) async => const MergeForecast()),
         if (data != null)
           repoDataProvider('/r').overrideWith((ref) async => data),
       ],
@@ -109,6 +111,7 @@ void main() {
         forecast: const MergeForecast(
           into: 'main',
           intoTip: 'a1',
+          branchTips: {'topic': 'b2', 'side': 'c3'},
           branches: {
             'topic': MergePrediction(
               conflicts: ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt', 'f.txt'],
@@ -136,6 +139,7 @@ void main() {
         forecast: const MergeForecast(
           into: 'side',
           intoTip: 'c3',
+          branchTips: {'topic': 'b2'},
           branches: {
             'topic': MergePrediction(conflicts: ['a.txt']),
           },
@@ -152,6 +156,7 @@ void main() {
         forecast: const MergeForecast(
           into: 'main',
           intoTip: 'a1',
+          branchTips: {'topic': 'b2', 'side': 'c3'},
           branches: {'topic': MergePrediction(conflicts: [])},
         ),
       );

@@ -135,6 +135,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            pullForecastProvider.overrideWith(
+              (ref, p) async => const MergeForecast(),
+            ),
             mergeForecastProvider.overrideWith(
               (ref, p) async => const MergeForecast(),
             ),

@@ -49,3 +49,15 @@ List<MergePrediction> parseMergePredictions(String out) {
   }
   return results;
 }
+
+/// Whether a plain `git pull` of a branch rebases rather than merges, from
+/// `branch.<name>.rebase` ([branch]) and `pull.rebase` ([pull]) as
+/// `git config --get` prints them; null for one that is unset. The branch's
+/// own setting wins. Every value but git's false spellings rebases —
+/// `true`, `merges`, `interactive` and their short forms — and so does a key
+/// with no value, which git reads as true.
+bool pullConfigRebases({String? branch, String? pull}) {
+  final v = (branch ?? pull)?.trim().toLowerCase();
+  if (v == null) return false;
+  return !const {'false', 'no', 'off', '0'}.contains(v);
+}

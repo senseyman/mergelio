@@ -58,6 +58,7 @@ Future<ProviderContainer> _pump(
       if (data != null)
         repoDataProvider('/r').overrideWith((ref) async => data),
       mergeForecastProvider('/r').overrideWith((ref) async => forecast),
+      pullForecastProvider('/r').overrideWith((ref) async => forecast),
       gitServiceProvider.overrideWithValue(git),
       settingsProvider.overrideWith(
         (ref) => SettingsController(InMemorySettingsRepository(), settings),

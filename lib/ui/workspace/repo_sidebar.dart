@@ -1685,9 +1685,12 @@ class _ConflictMark extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final forecast = ref.watch(liveMergeForecastProvider(repoPath));
-    final prediction = forecast.branches[branch];
-    final into = forecast.into;
+    // Selected: a reload that leaves this branch's answer as it was
+    // rebuilds no row.
+    final (into, prediction) = ref.watch(
+      liveMergeForecastProvider(repoPath)
+          .select((f) => (f.into, f.branches[branch])),
+    );
     if (prediction == null || prediction.clean || into == null) {
       return const SizedBox.shrink();
     }

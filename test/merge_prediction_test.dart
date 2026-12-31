@@ -50,7 +50,7 @@ void main() {
     // fail the same way once per remaining pair.
     var runs = 0;
     final r = GitReader(
-      _Scripted((args, _) {
+      _Scripted((args, _, _) {
         runs++;
         return const GitResult(-1, '1\x00t\x00\x00', 'git timed out');
       }),
@@ -64,19 +64,64 @@ void main() {
     expect(result.skip(1), everyElement(isNull));
   });
 
-  test('a git that times out leaves every pair unknown', () async {
+  test('a git that times out or cannot start says so', () async {
+    // Not an answer: the caller must not keep "nothing conflicts" as one.
     final r = GitReader(
-      _Scripted((args, _) => throw GitException('git timed out')),
+      _Scripted((args, _, _) => throw GitException('git timed out')),
       '/r',
     );
-    final result = await r.predictMerges([(ours: 'a', theirs: 'b')]);
-    expect(result.single, isNull);
+    expect(
+      r.predictMerges([(ours: 'a', theirs: 'b')]),
+      throwsA(isA<GitException>()),
+    );
+  });
+
+  test('the caller\'s cancel reaches git', () async {
+    GitCancel? seen;
+    final r = GitReader(
+      _Scripted((args, _, cancel) {
+        seen = cancel;
+        return const GitResult(0, '1\x00t\x00\x00', '');
+      }),
+      '/r',
+    );
+    final cancel = GitCancel();
+    await r.predictMerges([(ours: 'a', theirs: 'b')], cancel: cancel);
+    expect(seen, same(cancel));
+  });
+
+  group('pullConfigRebases', () {
+    test('the branch setting wins over pull.rebase', () {
+      expect(pullConfigRebases(branch: 'false', pull: 'true'), isFalse);
+      expect(pullConfigRebases(branch: 'true', pull: 'false'), isTrue);
+    });
+    test('every way git spells a rebase is one', () {
+      for (final v in [
+        'true',
+        'yes',
+        'on',
+        '1',
+        'merges',
+        'm',
+        'interactive',
+        'i',
+        '',
+      ]) {
+        expect(pullConfigRebases(pull: v), isTrue, reason: v);
+      }
+    });
+    test('unset or false merges', () {
+      expect(pullConfigRebases(), isFalse);
+      for (final v in ['false', 'no', 'off', '0', 'FALSE']) {
+        expect(pullConfigRebases(pull: v), isFalse, reason: v);
+      }
+    });
   });
 
   test('a refusal under a translated git still resumes', () async {
     var runs = 0;
     final r = GitReader(
-      _Scripted((args, _) {
+      _Scripted((args, _, _) {
         runs++;
         return runs == 1
             ? const GitResult(128, '1\x00t\x00\x00', 'фатально: відмова')
@@ -97,7 +142,7 @@ void main() {
   test('a long batch is given more than the default time', () async {
     Duration? asked;
     final r = GitReader(
-      _Scripted((args, timeout) {
+      _Scripted((args, timeout, _) {
         asked = timeout;
         return const GitResult(0, '1\x00t\x00\x00', '');
       }),
@@ -178,6 +223,20 @@ void main() {
       expect(result[2]!.clean, isTrue);
     });
 
+    test('reads whether git pulls this branch by rebasing', () async {
+      expect(await reader().pullRebases('main'), isFalse);
+      await g(['config', 'pull.rebase', 'merges']);
+      expect(await reader().pullRebases('main'), isTrue);
+      await g(['config', 'branch.main.rebase', 'false']);
+      expect(await reader().pullRebases('main'), isFalse);
+    });
+
+    test('a rebase key with no value is a rebase, as git reads it', () async {
+      await File('${dir.path}/.git/config')
+          .writeAsString('[pull]\n\trebase\n', mode: FileMode.append);
+      expect(await reader().pullRebases('main'), isTrue);
+    });
+
     test('nothing to predict asks git nothing', () async {
       expect(await reader().predictMerges(const []), isEmpty);
     });
@@ -202,9 +261,15 @@ void main() {
   });
 }
 
-/// Answers every git command with [answer], given its arguments and timeout.
+/// Answers every git command with [answer], given its arguments, timeout
+/// and cancel handle.
 class _Scripted implements GitService {
-  final GitResult Function(List<String> args, Duration? timeout) answer;
+  final GitResult Function(
+    List<String> args,
+    Duration? timeout,
+    GitCancel? cancel,
+  )
+  answer;
   _Scripted(this.answer);
 
   @override
@@ -215,7 +280,7 @@ class _Scripted implements GitService {
     Map<String, String>? environment,
     GitCancel? cancel,
     String? stdin,
-  }) async => answer(args, timeout);
+  }) async => answer(args, timeout, cancel);
 
   @override
   Future<bool> isRepository(String path) async => true;

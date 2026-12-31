@@ -604,16 +604,7 @@ class _MergeForecastLine extends ConsumerWidget {
       padding: const EdgeInsets.only(top: 4),
       child: clean
           ? line
-          : Tooltip(
-              message: [
-                ...prediction.conflicts.take(kForecastFilesShown),
-                if (prediction.conflicts.length > kForecastFilesShown)
-                  l.cpMoreFiles(
-                    prediction.conflicts.length - kForecastFilesShown,
-                  ),
-              ].join('\n'),
-              child: line,
-            ),
+          : Tooltip(message: forecastFileList(prediction, l), child: line),
     );
   }
 }
