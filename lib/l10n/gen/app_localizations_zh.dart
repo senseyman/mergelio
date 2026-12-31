@@ -3830,6 +3830,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ciOpenFullLog => '打开完整日志';
 
   @override
+  String cpBranchConflicts(String into, int count) {
+    return '合并到 $into 会产生冲突的文件：$count';
+  }
+
+  @override
+  String cpPullConflicts(int count) {
+    return '拉取会产生冲突的文件：$count';
+  }
+
+  @override
+  String cpReviewConflicts(String target, int count) {
+    return '合并到 $target 会产生冲突的文件：$count（本地检查）';
+  }
+
+  @override
+  String cpReviewClean(String target) {
+    return '可无冲突地合并到 $target（本地检查）';
+  }
+
+  @override
+  String cpMoreFiles(int count) {
+    return '还有 $count 个';
+  }
+
+  @override
   String get ciBadgeFailed => 'CI 失败';
 
   @override

@@ -42,6 +42,8 @@ import 'shallow_badge.dart';
 import 'sidebar_section.dart';
 import 'stash_panel.dart';
 import 'worktrees_section.dart';
+import '../../state/merge_prediction.dart';
+import '../common/merge_forecast_text.dart';
 
 /// Left panel for the active repo: Branches (folder-grouped) · Remotes · Tags ·
 /// Stashes. Read-only rows; sections collapse and their state persists.
@@ -892,6 +894,8 @@ class _BranchRow extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (path != null)
+                _ConflictMark(repoPath: path, branch: branch.name),
               if (branch.ahead > 0) _TrackBadge(icon: '↑', n: branch.ahead),
               if (branch.behind > 0) _TrackBadge(icon: '↓', n: branch.behind),
             ],
@@ -1668,4 +1672,40 @@ void _openDropMenu(
     target: target,
     at: at,
   );
+}
+
+/// A small mark on a branch that would conflict if merged into the one
+/// checked out, its tooltip naming the files. Nothing on a branch that merges
+/// cleanly, or before the prediction has answered.
+class _ConflictMark extends ConsumerWidget {
+  final String repoPath;
+  final String branch;
+
+  const _ConflictMark({required this.repoPath, required this.branch});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Selected: a reload that leaves this branch's answer as it was
+    // rebuilds no row.
+    final (into, prediction) = ref.watch(
+      liveMergeForecastProvider(repoPath)
+          .select((f) => (f.into, f.branches[branch])),
+    );
+    if (prediction == null || prediction.clean || into == null) {
+      return const SizedBox.shrink();
+    }
+    final t = context.tokens;
+    final l = AppLocalizations.of(context);
+    final summary = l.cpBranchConflicts(into, prediction.conflicts.length);
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Tooltip(
+        message: forecastTooltip(summary, prediction, l),
+        child: Semantics(
+          label: summary,
+          child: Icon(Icons.call_merge, size: 13, color: t.warning),
+        ),
+      ),
+    );
+  }
 }

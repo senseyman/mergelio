@@ -11,6 +11,8 @@ import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/domain/git/worktree.dart';
 import 'package:mergelio/state/branch_filter.dart';
+import 'package:mergelio/domain/git/merge_prediction.dart';
+import 'package:mergelio/state/merge_prediction.dart';
 import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/state/settings.dart';
 import 'package:mergelio/state/settings_controller.dart';
@@ -54,6 +56,7 @@ Future<ProviderContainer> _pump(
   _FakeGit git, {
   Map<String, Worktree> heldBy = const {},
   RepoData? data,
+  MergeForecast forecast = const MergeForecast(),
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -66,6 +69,9 @@ Future<ProviderContainer> _pump(
           ),
         ),
         worktreeByBranchProvider('/r').overrideWithValue(heldBy),
+        mergeForecastProvider('/r').overrideWith((ref) async => forecast),
+        pullForecastProvider('/r')
+            .overrideWith((ref) async => const MergeForecast()),
         if (data != null)
           repoDataProvider('/r').overrideWith((ref) async => data),
       ],
@@ -86,6 +92,78 @@ Future<ProviderContainer> _pump(
 }
 
 void main() {
+  group('conflict prediction', () {
+    const data = RepoData(
+      branches: [
+        Branch(name: 'main', current: true, tip: 'a1'),
+        Branch(name: 'topic', tip: 'b2'),
+        Branch(name: 'side', tip: 'c3'),
+      ],
+    );
+
+    testWidgets('a branch that would conflict says so, naming the files', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeGit(),
+        data: data,
+        forecast: const MergeForecast(
+          into: 'main',
+          intoTip: 'a1',
+          branchTips: {'topic': 'b2', 'side': 'c3'},
+          branches: {
+            'topic': MergePrediction(
+              conflicts: ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt', 'f.txt'],
+            ),
+            'side': MergePrediction(conflicts: []),
+          },
+        ),
+      );
+
+      final tip = find.byTooltip(
+        'Merging into main would conflict in 6 files:\n'
+        'a.txt\nb.txt\nc.txt\nd.txt\ne.txt\nand 1 more',
+      );
+      expect(tip, findsOneWidget);
+      expect(find.byIcon(Icons.call_merge), findsOneWidget);
+    });
+
+    testWidgets('a forecast made for another branch shows nothing', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeGit(),
+        data: data,
+        forecast: const MergeForecast(
+          into: 'side',
+          intoTip: 'c3',
+          branchTips: {'topic': 'b2'},
+          branches: {
+            'topic': MergePrediction(conflicts: ['a.txt']),
+          },
+        ),
+      );
+      expect(find.byIcon(Icons.call_merge), findsNothing);
+    });
+
+    testWidgets('a branch that merges cleanly shows nothing', (tester) async {
+      await _pump(
+        tester,
+        _FakeGit(),
+        data: data,
+        forecast: const MergeForecast(
+          into: 'main',
+          intoTip: 'a1',
+          branchTips: {'topic': 'b2', 'side': 'c3'},
+          branches: {'topic': MergePrediction(conflicts: [])},
+        ),
+      );
+      expect(find.byIcon(Icons.call_merge), findsNothing);
+    });
+  });
+
   group('branch filter', () {
     const data = RepoData(
       branches: [

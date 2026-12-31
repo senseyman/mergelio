@@ -3983,6 +3983,31 @@ class AppLocalizationsUk extends AppLocalizations {
   String get ciOpenFullLog => 'Відкрити повний журнал';
 
   @override
+  String cpBranchConflicts(String into, int count) {
+    return 'Злиття в $into дасть конфлікти у файлах: $count';
+  }
+
+  @override
+  String cpPullConflicts(int count) {
+    return 'Pull дасть конфлікти у файлах: $count';
+  }
+
+  @override
+  String cpReviewConflicts(String target, int count) {
+    return 'Злиття в $target дасть конфлікти у файлах: $count (перевірено локально)';
+  }
+
+  @override
+  String cpReviewClean(String target) {
+    return 'Зливається в $target без конфліктів (перевірено локально)';
+  }
+
+  @override
+  String cpMoreFiles(int count) {
+    return 'і ще $count';
+  }
+
+  @override
   String get ciBadgeFailed => 'CI не пройшов';
 
   @override

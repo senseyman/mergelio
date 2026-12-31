@@ -303,6 +303,15 @@ change never needs a second window.*
   opens in the header itself, every word you type must appear in the name,
   case ignored, and folders holding a match open while you filter. Esc clears
   and closes it.
+- **Conflict prediction** (git 2.40 or later): a local branch that would
+  conflict if merged into the current one carries a small merge icon, its
+  tooltip naming the files (up to 50 branches, in the order git lists them;
+  a branch past that shows nothing). When your branch has diverged from its
+  upstream and pull merges — Mergelio's strategy is Merge and git's own
+  `pull.rebase` / `branch.<name>.rebase` don't say rebase — the Pull button
+  warns before you pull. A pull request
+  review says whether its head merges cleanly into the target. All worked out
+  with `git merge-tree`, without touching the working tree or the index.
 - **Clean up branches** from the Branches section's `⋯` menu or the palette:
   local branches merged into the trunk, untouched for 90 days, or whose
   upstream is gone, ticked and deleted in one undoable step. **Select merged**

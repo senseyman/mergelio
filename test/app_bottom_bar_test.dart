@@ -7,6 +7,10 @@ import 'package:mergelio/domain/git/git_providers.dart';
 import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/state/feedback.dart';
+import 'package:mergelio/domain/git/merge_prediction.dart';
+import 'package:mergelio/state/merge_prediction.dart';
+import 'package:mergelio/domain/git/models.dart';
+import 'package:mergelio/state/repo_data.dart';
 import 'package:mergelio/state/settings.dart';
 import 'package:mergelio/state/settings_controller.dart';
 import 'package:mergelio/state/workspace.dart';
@@ -46,9 +50,15 @@ Future<ProviderContainer> _pump(
   WidgetTester tester,
   _FakeGit git, {
   AppSettings settings = const AppSettings(),
+  MergeForecast forecast = const MergeForecast(),
+  RepoData? data,
 }) async {
   final widget = ProviderScope(
     overrides: [
+      if (data != null)
+        repoDataProvider('/r').overrideWith((ref) async => data),
+      mergeForecastProvider('/r').overrideWith((ref) async => forecast),
+      pullForecastProvider('/r').overrideWith((ref) async => forecast),
       gitServiceProvider.overrideWithValue(git),
       settingsProvider.overrideWith(
         (ref) => SettingsController(InMemorySettingsRepository(), settings),
@@ -70,7 +80,104 @@ Future<ProviderContainer> _pump(
   return container;
 }
 
+/// A branch diverged from its upstream, as the pull warning needs.
+const _diverged = RepoData(
+  remotes: ['origin'],
+  branches: [
+    Branch(
+      name: 'main',
+      current: true,
+      tip: 'a1',
+      upstream: 'origin/main',
+      ahead: 1,
+      behind: 1,
+    ),
+  ],
+  remoteBranches: [RemoteBranch(remote: 'origin', branch: 'main', tip: 'u9')],
+);
+
+MergeForecast _pullForecast(List<String> conflicts) => MergeForecast(
+  into: 'main',
+  intoTip: 'a1',
+  upstreamTip: 'u9',
+  pull: MergePrediction(conflicts: conflicts),
+);
+
 void main() {
+  testWidgets('a pull that would conflict warns before it starts', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeGit(),
+      data: _diverged,
+      forecast: _pullForecast(['a.txt', 'b.txt']),
+    );
+
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(
+      find.byTooltip('Pulling would conflict in 2 files:\na.txt\nb.txt'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the warning widens the Pull button by an icon only', (
+    tester,
+  ) async {
+    // The test font draws every glyph a full em wide, so the bar's own fit is
+    // not measurable here; what the warning costs is.
+    tester.view.physicalSize = const Size(1400, 400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    double pullWidth() => tester
+        .getSize(
+          find
+              .ancestor(of: find.text('Pull'), matching: find.byType(InkWell))
+              .first,
+        )
+        .width;
+
+    await _pump(tester, _FakeGit(), data: _diverged);
+    final plain = pullWidth();
+    await tester.pumpWidget(const SizedBox());
+    await _pump(
+      tester,
+      _FakeGit(),
+      data: _diverged,
+      forecast: _pullForecast(['a.txt']),
+    );
+
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    expect(pullWidth() - plain, inInclusiveRange(1, 20));
+  });
+
+  testWidgets('a warning worked out before the upstream moved is not shown', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeGit(),
+      data: _diverged,
+      forecast: MergeForecast(
+        into: 'main',
+        intoTip: 'a1',
+        upstreamTip: 'old',
+        pull: const MergePrediction(conflicts: ['a.txt']),
+      ),
+    );
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+  });
+
+  testWidgets('a pull that merges cleanly shows no warning', (tester) async {
+    await _pump(
+      tester,
+      _FakeGit(),
+      data: _diverged,
+      forecast: _pullForecast(const []),
+    );
+    expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
+  });
+
   testWidgets('Fetch menu runs git fetch for the chosen remote', (
     tester,
   ) async {

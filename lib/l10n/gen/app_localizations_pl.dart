@@ -4003,6 +4003,31 @@ class AppLocalizationsPl extends AppLocalizations {
   String get ciOpenFullLog => 'Otwórz pełny log';
 
   @override
+  String cpBranchConflicts(String into, int count) {
+    return 'Scalenie do $into da konflikty w plikach: $count';
+  }
+
+  @override
+  String cpPullConflicts(int count) {
+    return 'Pull da konflikty w plikach: $count';
+  }
+
+  @override
+  String cpReviewConflicts(String target, int count) {
+    return 'Scalenie do $target da konflikty w plikach: $count (sprawdzono lokalnie)';
+  }
+
+  @override
+  String cpReviewClean(String target) {
+    return 'Scala się bez konfliktów do $target (sprawdzono lokalnie)';
+  }
+
+  @override
+  String cpMoreFiles(int count) {
+    return 'i $count więcej';
+  }
+
+  @override
   String get ciBadgeFailed => 'CI nie przeszło';
 
   @override

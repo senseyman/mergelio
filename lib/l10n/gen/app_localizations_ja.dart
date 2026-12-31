@@ -3860,6 +3860,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ciOpenFullLog => 'ログ全体を開く';
 
   @override
+  String cpBranchConflicts(String into, int count) {
+    return '$into へのマージで競合するファイル: $count';
+  }
+
+  @override
+  String cpPullConflicts(int count) {
+    return 'プルで競合するファイル: $count';
+  }
+
+  @override
+  String cpReviewConflicts(String target, int count) {
+    return '$target へのマージで競合するファイル: $count（ローカルで確認）';
+  }
+
+  @override
+  String cpReviewClean(String target) {
+    return '$target へ競合なくマージできます（ローカルで確認）';
+  }
+
+  @override
+  String cpMoreFiles(int count) {
+    return 'ほか $count 件';
+  }
+
+  @override
   String get ciBadgeFailed => 'CI 失敗';
 
   @override
