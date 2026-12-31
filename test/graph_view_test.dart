@@ -11,6 +11,7 @@ import 'package:mergelio/l10n/gen/app_localizations.dart';
 import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/lane_layout.dart';
 import 'package:mergelio/domain/git/models.dart';
+import 'package:mergelio/state/ci_badges.dart';
 import 'package:mergelio/state/bisect.dart';
 import 'package:mergelio/state/graph_selection.dart';
 import 'package:mergelio/state/notes.dart';
@@ -62,6 +63,7 @@ RepoData _data({List<WorkingFile> working = const []}) => RepoData(
 Widget _harness(RepoData data, {List<SquashLink> squashLinks = const []}) =>
     ProviderScope(
       overrides: [
+        graphCiBadgesProvider.overrideWith((ref, p) async => const {}),
         commitBodyProvider.overrideWith((ref, key) async => ''),
         settingsProvider.overrideWith(
           (ref) => SettingsController(
@@ -143,6 +145,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            graphCiBadgesProvider.overrideWith((ref, p) async => const {}),
             commitBodyProvider.overrideWith((ref, key) async => ''),
             workspaceProvider.overrideWith(
               (ref) => WorkspaceController()..openRepo('/r'),
@@ -361,6 +364,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          graphCiBadgesProvider.overrideWith((ref, p) async => const {}),
           commitBodyProvider.overrideWith((ref, key) async => ''),
           workspaceProvider.overrideWith(
             (ref) => WorkspaceController()..openRepo('/r'),

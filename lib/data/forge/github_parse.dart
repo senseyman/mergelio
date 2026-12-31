@@ -458,6 +458,7 @@ List<CiRun> parseCiRuns({
           id: '$id',
           name: name,
           state: _checkRunState(item),
+          hint: _str(_obj(item['output'])?['title']) ?? '',
           startedAt: _time(item['started_at']),
           finishedAt: _time(item['completed_at']),
           webUrl: _webUrl(item['html_url']) ?? _webUrl(item['details_url']),
@@ -522,6 +523,7 @@ List<CiRun> parseCiRuns({
           id: '${item['id'] ?? name}',
           name: name,
           state: _commitStatusState(item['state']),
+          hint: _str(item['description']) ?? '',
           webUrl: _webUrl(item['target_url']),
         ),
       );

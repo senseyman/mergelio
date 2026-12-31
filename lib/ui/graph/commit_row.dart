@@ -10,6 +10,7 @@ import 'commit_columns.dart';
 import 'graph_rail.dart';
 import 'rail_metrics.dart';
 import 'ref_pill.dart';
+import '../../domain/forge/models.dart';
 
 /// Single-line natural width a string would take in [style], used only to
 /// weight how much a meta field shrinks relative to its siblings — not to
@@ -50,6 +51,9 @@ class CommitRow extends StatelessWidget {
   /// who cannot distinguish it by colour.
   final BisectKind? bisectKind;
 
+  /// What the commit's CI came to, when it is known; null shows no badge.
+  final ChecksOverall? ciState;
+
   /// Search state: a matched row highlights, a non-match dims. Both null when
   /// no search is active.
   final bool? searchMatch;
@@ -79,6 +83,7 @@ class CommitRow extends StatelessWidget {
     this.dateFormat = 'medium',
     this.stashLabel,
     this.bisectKind,
+    this.ciState,
     this.searchMatch,
     required this.onTap,
     this.onBranchActivated,
@@ -381,12 +386,36 @@ class CommitRow extends StatelessWidget {
           ),
         ),
       if (bisectKind != null) _bisectPill(t, l, bisectKind!),
+      ?_ciBadge(t, l),
       // Branch heads and the HEAD marker live in the left column now; only tags
       // stay inline since they mark a specific commit, not a whole strand.
       for (final r in c.refs)
         if (r.kind == RefKind.tag) RefPill(gitRef: r),
     ],
   );
+
+  /// A small icon for the commit's CI, saying in words what it means for
+  /// anyone who cannot tell the colours apart, or does not know the icons.
+  Widget? _ciBadge(AppTokens t, AppLocalizations l) {
+    final (icon, color, label) = switch (ciState) {
+      ChecksOverall.failure => (Icons.cancel, t.danger, l.ciBadgeFailed),
+      ChecksOverall.success => (Icons.check_circle, t.success, l.ciBadgePassed),
+      ChecksOverall.running => (Icons.pending, t.warning, l.ciBadgeRunning),
+      ChecksOverall.mixed => (Icons.remove_circle, t.textMuted, l.ciBadgeMixed),
+      ChecksOverall.none || null => (null, null, null),
+    };
+    if (icon == null) return null;
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Tooltip(
+        message: label,
+        child: Semantics(
+          label: label,
+          child: Icon(icon, size: 13, color: color),
+        ),
+      ),
+    );
+  }
 
   /// Text pill carrying the bisect verdict in words, next to the message.
   /// This is the authoritative layer: the rail node's colour tint is only a

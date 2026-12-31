@@ -3957,6 +3957,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ciOpenFullLog => 'Ouvrir le journal complet';
 
   @override
+  String get ciBadgeFailed => 'La CI a échoué';
+
+  @override
+  String get ciBadgePassed => 'La CI a réussi';
+
+  @override
+  String get ciBadgeRunning => 'CI en cours';
+
+  @override
+  String get ciBadgeMixed => 'La CI s’est terminée avec des résultats mitigés';
+
+  @override
   String get ciStatusesRun => 'Statuts du commit';
 
   @override

@@ -7,10 +7,12 @@ import 'package:mergelio/core/tokens.dart';
 import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/forge/forge_error.dart';
 import 'package:mergelio/domain/forge/forge_host.dart';
+import 'package:mergelio/domain/forge/ci_log.dart';
 import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/domain/git/review.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/ci.dart';
 import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/review.dart';
 import 'package:mergelio/state/settings.dart';
@@ -127,18 +129,25 @@ Future<_Seen> _pump(
         seen.details.add(k);
         return (detail ?? () async => _detail())();
       }),
-      pullRequestChecksProvider.overrideWith((ref, k) async {
-        seen.checks.add(k);
-        return (checks ??
-            () async => ChecksSummary.from(const [
-              CheckRun(name: 'build', state: CheckState.success),
-              CheckRun(
-                name: 'lint',
-                state: CheckState.failure,
-                detailsHint: '3 problems',
-              ),
-            ]))();
+      commitCiRunsProvider.overrideWith((ref, k) async {
+        seen.checks.add((repoPath: k.repo, sha: k.sha));
+        return runsFromSummary(
+          await (checks ??
+              () async => ChecksSummary.from(const [
+                CheckRun(name: 'build', state: CheckState.success),
+                CheckRun(
+                  name: 'lint',
+                  state: CheckState.failure,
+                  detailsHint: '3 problems',
+                ),
+              ]))(),
+        );
       }),
+      jobLogProvider.overrideWith(
+        (ref, k) async => const CiLogView([
+          CiLogLine([CiLogSpan('lint said no')]),
+        ]),
+      ),
       forgeLaunchUrlProvider.overrideWithValue((uri) async {
         seen.launched.add(uri);
         return true;
@@ -214,6 +223,19 @@ void main() {
     expect(find.text('build'), findsOneWidget);
     expect(find.text('lint'), findsOneWidget);
     expect(find.text('3 problems'), findsOneWidget);
+  });
+
+  testWidgets('a job opens its log from the review', (tester) async {
+    await _pump(tester);
+
+    await tester.tap(find.text('lint'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      find.textContaining('lint said no', findRichText: true),
+      findsOneWidget,
+    );
   });
 
   testWidgets('no job count is claimed before CI has answered', (tester) async {

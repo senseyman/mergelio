@@ -3983,6 +3983,18 @@ class AppLocalizationsUk extends AppLocalizations {
   String get ciOpenFullLog => 'Відкрити повний журнал';
 
   @override
+  String get ciBadgeFailed => 'CI не пройшов';
+
+  @override
+  String get ciBadgePassed => 'CI пройшов';
+
+  @override
+  String get ciBadgeRunning => 'CI виконується';
+
+  @override
+  String get ciBadgeMixed => 'CI завершився з різними результатами';
+
+  @override
   String get ciStatusesRun => 'Статуси коміту';
 
   @override

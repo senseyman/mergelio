@@ -11,13 +11,14 @@ import '../../state/feedback.dart';
 import '../../state/forge.dart';
 import '../../state/forge_actions.dart';
 import '../../state/review.dart';
-import '../common/check_state_look.dart';
 import '../common/forge_conversation.dart';
 import '../common/markdown_view.dart';
 import '../workspace/forge_presentation.dart';
 import 'pull_request_actions.dart';
 import '../common/forge_writes.dart';
 import 'pull_request_composer.dart';
+import '../../state/ci.dart';
+import '../workspace/commit_checks.dart';
 
 /// What a review opened from a pull request shows above its commits: the
 /// request itself, the CI jobs the forge reports for the commit on screen
@@ -72,8 +73,10 @@ class ReviewPullRequestPanel extends ConsumerWidget {
         head: target.head,
       )),
     );
+    // The same runs and jobs the commit's own Checks section lists, so a job
+    // opens its log from here too.
     final checks = ref.watch(
-      pullRequestChecksProvider((repoPath: repoPath, sha: target.head)),
+      commitCiRunsProvider((repo: repoPath, sha: target.head)),
     );
     final server = _server(host);
     // Null data means the repository no longer resolves to a forge at all.
@@ -125,7 +128,9 @@ class ReviewPullRequestPanel extends ConsumerWidget {
             // A count only once CI has answered: zero before then would
             // claim there are no jobs.
             label: switch (checks.valueOrNull) {
-              final s? => l.rvPrChecks(s.runs.length),
+              final runs? => l.rvPrChecks(
+                runs.fold(0, (n, r) => n + r.jobs.length),
+              ),
               null => l.rvPrChecksTitle,
             },
             open: sections.checks,
@@ -134,11 +139,13 @@ class ReviewPullRequestPanel extends ConsumerWidget {
               description: sections.description,
               conversation: sections.conversation,
             )),
-            // Only where something failed: there is nothing to restart
-            // otherwise.
+            // Only where the forge's own CI failed: there is nothing here to
+            // restart otherwise, and an outside app's check restarts there.
             trailing:
-                checks.valueOrNull?.runs.any(
-                      (r) => r.state == CheckState.failure,
+                checks.valueOrNull?.any(
+                      (r) => r.jobs.any(
+                        (j) => j.hasLog && j.state == CheckState.failure,
+                      ),
                     ) ==
                     true
                 ? RerunFailedChecksButton(
@@ -155,9 +162,18 @@ class ReviewPullRequestPanel extends ConsumerWidget {
             ...checks.when(
               loading: () => const [_Spinner()],
               error: (e, _) => [_Note(forgePanelMessage(e, l, server))],
-              data: (s) => s == null || s.runs.isEmpty
+              data: (runs) => runs == null || runs.isEmpty
                   ? [_Note(l.rvPrNoChecks)]
-                  : [for (final run in s.runs) _CheckRow(run: run)],
+                  : [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(28, 0, 14, 6),
+                        child: CiRunsList(
+                          repoPath: repoPath,
+                          sha: target.head,
+                          runs: runs,
+                        ),
+                      ),
+                    ],
             ),
           _Toggle(
             label: l.rvPrDescription,
@@ -412,54 +428,6 @@ class _Heading extends StatelessWidget {
         if (pr.targetBranch != reviewedTarget)
           _Warning(l.rvPrRetargeted(pr.targetBranch, reviewedTarget)),
       ],
-    );
-  }
-}
-
-class _CheckRow extends StatelessWidget {
-  final CheckRun run;
-  const _CheckRow({required this.run});
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    final l = AppLocalizations.of(context);
-    final (:icon, :color, :label) = checkStateLook(run.state, t, l);
-    // One node per job, read as name and outcome: the icon carries the
-    // outcome only for someone who can see it.
-    return Semantics(
-      container: true,
-      label: '${run.name}, $label',
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 3),
-        child: Row(
-          children: [
-            Tooltip(
-              message: label,
-              child: Icon(icon, size: 14, color: color),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                run.name,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: t.textPrimary, fontSize: 12),
-              ),
-            ),
-            if (run.detailsHint.isNotEmpty) ...[
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  run.detailsHint,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.textFaint, fontSize: 11),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }

@@ -12,6 +12,7 @@ import 'package:mergelio/domain/forge/forge_server.dart';
 import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/ci.dart';
 import 'package:mergelio/state/feedback.dart';
 import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/review.dart';
@@ -121,9 +122,7 @@ Future<ProviderContainer> _pump(
       forgeHostProvider.overrideWith((ref, p) async => _host),
       forgeProvider.overrideWith((ref, p) async => forge),
       pullRequestDetailProvider.overrideWith((ref, k) async => _detail()),
-      pullRequestChecksProvider.overrideWith(
-        (ref, k) async => const ChecksSummary(overall: ChecksOverall.none),
-      ),
+      commitCiRunsProvider.overrideWith((ref, k) async => const <CiRun>[]),
       settingsProvider.overrideWith(
         (ref) => SettingsController(
           InMemorySettingsRepository(),

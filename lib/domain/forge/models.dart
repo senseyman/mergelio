@@ -119,6 +119,10 @@ abstract class CiJob with _$CiJob {
     /// The job's page on the forge, when it has one.
     Uri? webUrl,
 
+    /// A one-line summary the job posted about itself, if any: a check
+    /// run's output title, a commit status's description.
+    @Default('') String hint,
+
     /// Whether the forge serves this job's log through its API. A check run
     /// posted by a third-party app has none: its details live on that app.
     @Default(false) bool hasLog,

@@ -3933,6 +3933,18 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ciOpenFullLog => 'पूरा लॉग खोलें';
 
   @override
+  String get ciBadgeFailed => 'CI विफल';
+
+  @override
+  String get ciBadgePassed => 'CI सफल';
+
+  @override
+  String get ciBadgeRunning => 'CI चल रहा है';
+
+  @override
+  String get ciBadgeMixed => 'CI मिले-जुले परिणामों के साथ पूरा हुआ';
+
+  @override
   String get ciStatusesRun => 'कमिट स्थितियाँ';
 
   @override

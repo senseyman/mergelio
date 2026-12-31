@@ -3830,6 +3830,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ciOpenFullLog => '打开完整日志';
 
   @override
+  String get ciBadgeFailed => 'CI 失败';
+
+  @override
+  String get ciBadgePassed => 'CI 通过';
+
+  @override
+  String get ciBadgeRunning => 'CI 运行中';
+
+  @override
+  String get ciBadgeMixed => 'CI 完成，结果不一';
+
+  @override
   String get ciStatusesRun => '提交状态';
 
   @override

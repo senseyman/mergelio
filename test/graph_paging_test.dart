@@ -7,6 +7,7 @@ import 'package:mergelio/core/tokens.dart';
 import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/ci_badges.dart';
 import 'package:mergelio/state/bisect.dart';
 import 'package:mergelio/state/notes.dart';
 import 'package:mergelio/state/repo_data.dart';
@@ -41,6 +42,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          graphCiBadgesProvider.overrideWith((ref, p) async => const {}),
           workspaceProvider.overrideWith((ref) => workspace),
           noteIndexProvider('/r').overrideWith((ref) async => const {}),
           bisectStateProvider('/r').overrideWith((ref) => null),
@@ -94,6 +96,22 @@ void main() {
     expect(container.read(commitLimitProvider('/r')), commitPageSize * 2);
   });
 
+  testWidgets('a rebuild while a page loads asks for no further page', (
+    tester,
+  ) async {
+    final container = await pump(tester, hasMore: true);
+    expect(container.read(commitLimitProvider('/r')), commitPageSize * 2);
+
+    // Something else on screen changes before the new page has arrived: the
+    // history shown is the same, so the trailing row must not ask again.
+    final element = tester.element(find.byType(GraphList));
+    (element as StatefulElement).markNeedsBuild();
+    await tester.pump();
+    await tester.pump();
+
+    expect(container.read(commitLimitProvider('/r')), commitPageSize * 2);
+  });
+
   testWidgets('each further page adds one page', (tester) async {
     tester.view.physicalSize = const Size(1400, 800);
     tester.view.devicePixelRatio = 1;
@@ -102,6 +120,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          graphCiBadgesProvider.overrideWith((ref, p) async => const {}),
           workspaceProvider.overrideWith((ref) => workspace),
           noteIndexProvider('/r').overrideWith((ref) async => const {}),
           bisectStateProvider('/r').overrideWith((ref) => null),
@@ -143,6 +162,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          graphCiBadgesProvider.overrideWith((ref, p) async => const {}),
           settingsProvider.overrideWith(
             (ref) => SettingsController(
               InMemorySettingsRepository(),
@@ -178,6 +198,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          graphCiBadgesProvider.overrideWith((ref, p) async => const {}),
           workspaceProvider.overrideWith((ref) => workspace),
           noteIndexProvider('/r').overrideWith((ref) async => const {}),
           bisectStateProvider('/r').overrideWith((ref) => null),

@@ -11,6 +11,7 @@ import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/domain/search.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/ci_badges.dart';
 import 'package:mergelio/state/bisect.dart';
 import 'package:mergelio/state/content_search.dart';
 import 'package:mergelio/state/history_filter.dart';
@@ -51,6 +52,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          graphCiBadgesProvider.overrideWith((ref, p) async => const {}),
           workspaceProvider.overrideWith((ref) => workspace),
           noteIndexProvider('/r').overrideWith((ref) async => const {}),
           bisectStateProvider('/r').overrideWith((ref) => null),
@@ -273,6 +275,25 @@ void main() {
 
     final before = container.read(commitLimitProvider('/r'));
     await tester.tap(find.byKey(const ValueKey('search:older')));
+    await tester.tap(find.byKey(const ValueKey('search:older')));
+    await tester.pump();
+
+    expect(container.read(commitLimitProvider('/r')), before + commitPageSize);
+  });
+
+  testWidgets('a second click before the page lands asks for no more', (
+    tester,
+  ) async {
+    final container = await pump(
+      tester,
+      query: const CommitQuery(author: 'ada'),
+      history: (_) async => const {'aaa', 'old1'},
+      hasMore: true,
+    );
+
+    final before = container.read(commitLimitProvider('/r'));
+    await tester.tap(find.byKey(const ValueKey('search:older')));
+    await tester.pump();
     await tester.tap(find.byKey(const ValueKey('search:older')));
     await tester.pump();
 

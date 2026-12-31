@@ -3857,6 +3857,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get ciOpenFullLog => '전체 로그 열기';
 
   @override
+  String get ciBadgeFailed => 'CI 실패';
+
+  @override
+  String get ciBadgePassed => 'CI 통과';
+
+  @override
+  String get ciBadgeRunning => 'CI 실행 중';
+
+  @override
+  String get ciBadgeMixed => 'CI가 혼합된 결과로 끝났습니다';
+
+  @override
   String get ciStatusesRun => '커밋 상태';
 
   @override
