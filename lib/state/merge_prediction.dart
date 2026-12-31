@@ -235,14 +235,21 @@ final mergeForecastProvider = FutureProvider.autoDispose
 /// settings leave it at that: Merge passes no strategy, so `pull.rebase` or
 /// `branch.<name>.rebase` decide. A pull that rebases replays commit by
 /// commit and can conflict differently, so it is not predicted.
+///
+/// git's rebase setting can change while no tip moves — in the config editor
+/// or a terminal — so it is read again on every full reload while the branch
+/// has diverged. The merge itself runs again only when a tip moves: the last
+/// answer is kept per repository in [_pullMemoProvider].
 final pullForecastProvider = FutureProvider.autoDispose
     .family<MergeForecast, String>((ref, path) async {
       final key = ref.watch(
         repoDataProvider(path).select((d) {
-          final i = _inputOf(d.valueOrNull);
+          final data = d.valueOrNull;
+          final i = _inputOf(data);
           return i?.upstreamTip == null
               ? ''
-              : '${i!.into}\n${i.intoTip}\n${i.upstreamTip}';
+              : '${i!.into}\n${i.intoTip}\n${i.upstreamTip}\n'
+                    '${data!.refsVersion}';
         }),
       );
       if (key.isEmpty) return const MergeForecast();
@@ -260,16 +267,35 @@ final pullForecastProvider = FutureProvider.autoDispose
       }
       final reader = GitReader(ref.read(gitServiceProvider), path);
       if (await reader.pullRebases(input.into!)) return const MergeForecast();
-      final results = await _predict(ref, path, [
-        (ours: input.intoTip, theirs: upstream),
-      ]);
+      final memo = ref.read(_pullMemoProvider);
+      final known = memo[path];
+      final MergePrediction? pull;
+      if (known != null &&
+          known.ours == input.intoTip &&
+          known.theirs == upstream) {
+        pull = known.result;
+      } else {
+        final results = await _predict(ref, path, [
+          (ours: input.intoTip, theirs: upstream),
+        ]);
+        pull = results.single;
+        memo[path] = (ours: input.intoTip, theirs: upstream, result: pull);
+      }
       return MergeForecast(
         into: input.into,
         intoTip: input.intoTip,
-        pull: results.single,
+        pull: pull,
         upstreamTip: upstream,
       );
     });
+
+/// The last pull merge worked out per repository, with the tips it was
+/// worked out for, so reading git's rebase setting again does not merge
+/// again. Only answers git gave are kept; a run that failed leaves nothing.
+final _pullMemoProvider =
+    Provider<
+      Map<String, ({String ours, String theirs, MergePrediction? result})>
+    >((ref) => {});
 
 /// Which merge a request review predicts: its head into its target.
 typedef ReviewForecastKey = ({String repo, String target, String head});

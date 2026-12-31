@@ -55,6 +55,26 @@ String forgePanelMessage(Object error, AppLocalizations l, ForgeServer server) {
   return l.forgeErrMalformed(forge);
 }
 
+/// What to show when a job's log could not be read.
+///
+/// GitHub serves job logs only to an authenticated caller, even on a public
+/// repository, and refuses an anonymous one as if the repository were
+/// hidden. Without a token ([signedIn] false) that refusal is not about a
+/// token's reach, so the message says a connected account is needed and
+/// where to connect one. Every other failure reads as [forgePanelMessage].
+String ciLogFailureMessage(
+  Object error,
+  AppLocalizations l,
+  ForgeServer server, {
+  required bool signedIn,
+}) {
+  if (!signedIn &&
+      (error is ForgeNotVisible || error is ForgeUnauthenticated)) {
+    return l.ciLogNeedsToken(forgeServerDisplayName(server));
+  }
+  return forgePanelMessage(error, l, server);
+}
+
 /// Where a person goes to read pull request (merge request) [number] on the
 /// web.
 ///

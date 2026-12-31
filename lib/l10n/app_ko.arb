@@ -1079,6 +1079,7 @@
   "ciShowLog": "로그 보기",
   "ciLogLive": "실시간",
   "ciLogNoOutput": "아직 출력이 없습니다",
+  "ciLogNeedsToken": "{forge}는 연결된 계정에만 작업 로그를 보여 줍니다. 환경설정 → 자격 증명에서 연결하세요.",
   "ciLogAfterFinish": "작업이 끝나면 여기에 로그가 표시됩니다.",
   "ciLogTruncated": "긴 로그의 끝부분을 표시합니다.",
   "ciOpenFullLog": "전체 로그 열기",

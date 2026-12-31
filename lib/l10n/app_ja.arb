@@ -1079,6 +1079,7 @@
   "ciShowLog": "ログを表示",
   "ciLogLive": "ライブ",
   "ciLogNoOutput": "まだ出力はありません",
+  "ciLogNeedsToken": "{forge} はジョブのログを接続済みのアカウントにのみ表示します。設定 → 認証情報 で接続してください。",
   "ciLogAfterFinish": "ジョブが終了すると、ここにログが表示されます。",
   "ciLogTruncated": "長いログの末尾を表示しています。",
   "ciOpenFullLog": "ログ全体を開く",

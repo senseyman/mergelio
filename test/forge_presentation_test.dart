@@ -421,4 +421,43 @@ void main() {
       },
     );
   });
+
+  group('ciLogFailureMessage', () {
+    late AppLocalizations l;
+    setUp(() async => l = await _en());
+
+    test('a refused log without a token asks to connect, not about a '
+        'token that does not exist', () {
+      for (final e in const [ForgeNotVisible(), ForgeUnauthenticated()]) {
+        final text = ciLogFailureMessage(e, l, kGithubCloud, signedIn: false);
+        expect(text, l.ciLogNeedsToken('GitHub'));
+        expect(text, isNot(contains('current')));
+      }
+    });
+
+    test('with a token, a refusal is the usual forge message', () {
+      expect(
+        ciLogFailureMessage(
+          const ForgeNotVisible(),
+          l,
+          kGithubCloud,
+          signedIn: true,
+        ),
+        forgePanelMessage(const ForgeNotVisible(), l, kGithubCloud),
+      );
+    });
+
+    test('failures a token would not fix keep their own message', () {
+      for (final e in const [
+        ForgeOffline('x'),
+        ForgeServerFault(502),
+        ForgeRateLimited(null),
+      ]) {
+        expect(
+          ciLogFailureMessage(e, l, kGithubCloud, signedIn: false),
+          forgePanelMessage(e, l, kGithubCloud),
+        );
+      }
+    });
+  });
 }

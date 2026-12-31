@@ -2458,6 +2458,14 @@
   "ciShowLog": "Show log",
   "ciLogLive": "Live",
   "ciLogNoOutput": "No output yet",
+  "ciLogNeedsToken": "{forge} shows job logs only to a connected account. Connect in Preferences → Credentials.",
+  "@ciLogNeedsToken": {
+    "placeholders": {
+      "forge": {
+        "type": "String"
+      }
+    }
+  },
   "ciLogAfterFinish": "The log appears here once the job finishes.",
   "ciLogTruncated": "Showing the end of a long log.",
   "ciOpenFullLog": "Open full log",

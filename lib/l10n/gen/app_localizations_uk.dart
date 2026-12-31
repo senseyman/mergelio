@@ -3973,6 +3973,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get ciLogNoOutput => 'Ще немає виводу';
 
   @override
+  String ciLogNeedsToken(String forge) {
+    return '$forge показує журнали завдань лише підключеному обліковому запису. Підключіть у Налаштуваннях → Облікові дані.';
+  }
+
+  @override
   String get ciLogAfterFinish =>
       'Журнал з’явиться тут, щойно завдання завершиться.';
 

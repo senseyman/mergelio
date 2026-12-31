@@ -1393,6 +1393,14 @@
   "ciShowLog": "Показати журнал",
   "ciLogLive": "Наживо",
   "ciLogNoOutput": "Ще немає виводу",
+  "ciLogNeedsToken": "{forge} показує журнали завдань лише підключеному обліковому запису. Підключіть у Налаштуваннях → Облікові дані.",
+  "@ciLogNeedsToken": {
+    "placeholders": {
+      "forge": {
+        "type": "String"
+      }
+    }
+  },
   "ciLogAfterFinish": "Журнал з’явиться тут, щойно завдання завершиться.",
   "ciLogTruncated": "Показано кінець довгого журналу.",
   "ciOpenFullLog": "Відкрити повний журнал",

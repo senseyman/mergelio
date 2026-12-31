@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -119,6 +120,30 @@ void main() {
       find.byTooltip('Pulling would conflict in 2 files:\na.txt\nb.txt'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('hovering anywhere on the Pull button explains the warning', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      _FakeGit(),
+      data: _diverged,
+      forecast: _pullForecast(['a.txt']),
+    );
+
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: Offset.zero);
+    await gesture.moveTo(tester.getCenter(find.text('Pull')));
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(
+      find.text('Pulling would conflict in 1 file:\na.txt'),
+      findsOneWidget,
+    );
+    await gesture.moveTo(Offset.zero);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the warning widens the Pull button by an icon only', (

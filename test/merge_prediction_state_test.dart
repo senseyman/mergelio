@@ -21,6 +21,9 @@ class _MergeTreeGit implements GitService {
   /// `git config --get` answers, by key.
   final Map<String, String> config = {};
 
+  /// How many `git config --get` calls were made.
+  int configReads = 0;
+
   /// How many runs of more than one pair throw, as a timed-out git does.
   int failingBatches = 0;
   _MergeTreeGit(this.conflictsByTheirs);
@@ -35,6 +38,7 @@ class _MergeTreeGit implements GitService {
     String? stdin,
   }) async {
     if (args.first == 'config' && args.length == 3 && args[1] == '--get') {
+      configReads++;
       final v = config[args[2]];
       return v == null ? const GitResult(1, '', '') : GitResult(0, '$v\n', '');
     }
@@ -248,6 +252,41 @@ void main() {
     final f = await forecast(container());
     expect(f.branches.containsKey('same'), isFalse);
     expect(git.inputs.join(), isNot(contains('${_sha(1)} ${_sha(1)}')));
+  });
+
+  test('a change to git\'s rebase setting shows after the next full reload, '
+      'without merging again', () async {
+    final c = container();
+    expect((await pullForecast(c)).pull, isNotNull);
+    expect(git.inputs, hasLength(1));
+
+    Future<MergeForecast> fullReload(int version) async {
+      data = data.copyWith(refsVersion: version);
+      c.invalidate(repoDataProvider(_repo));
+      await c.read(repoDataProvider(_repo).future);
+      await Future<void>.delayed(Duration.zero);
+      return c.read(pullForecastProvider(_repo).future);
+    }
+
+    git.config['pull.rebase'] = 'true';
+    expect((await fullReload(1)).pull, isNull);
+
+    git.config.remove('pull.rebase');
+    expect((await fullReload(2)).pull, isNotNull);
+    // The tips never moved, so the earlier answer stands without git.
+    expect(git.inputs, hasLength(1));
+  });
+
+  test('a working-tree reload reads no pull setting again', () async {
+    final c = container();
+    await pullForecast(c);
+    final reads = git.configReads;
+    data = data.copyWith(working: const []);
+    c.invalidate(repoDataProvider(_repo));
+    await c.read(repoDataProvider(_repo).future);
+    await Future<void>.delayed(Duration.zero);
+    await c.read(pullForecastProvider(_repo).future);
+    expect(git.configReads, reads);
   });
 
   test('a working-tree reload reads nothing again', () async {

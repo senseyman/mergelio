@@ -1079,6 +1079,7 @@
   "ciShowLog": "Afficher le journal",
   "ciLogLive": "En direct",
   "ciLogNoOutput": "Pas encore de sortie",
+  "ciLogNeedsToken": "{forge} n'affiche les journaux des jobs qu'à un compte connecté. Connectez-vous dans Préférences → Identifiants.",
   "ciLogAfterFinish": "Le journal apparaîtra ici une fois la tâche terminée.",
   "ciLogTruncated": "Affichage de la fin d’un long journal.",
   "ciOpenFullLog": "Ouvrir le journal complet",

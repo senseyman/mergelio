@@ -469,6 +469,8 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
       )),
     );
     final forge = ref.watch(forgeProvider(widget.repoPath)).valueOrNull;
+    final signedIn =
+        ref.watch(forgeTokenProvider(widget.repoPath)).valueOrNull != null;
     final look = checkStateLook(job.state, t, l);
     final url = job.webUrl;
     final size = MediaQuery.sizeOf(context);
@@ -590,7 +592,13 @@ class _JobLogDialogState extends ConsumerState<JobLogDialog> {
                     // not a screen.
                     forge == null
                         ? l.rvPrNoForge
-                        : forgePanelMessage(error, l, forge.host.server),
+                        : ciLogFailureMessage(
+                            error,
+                            l,
+                            forge.host.server,
+                            signedIn: signedIn,
+                          ),
+                    textAlign: TextAlign.center,
                     style: TextStyle(color: t.textMuted, fontSize: 12),
                   ),
                 ),

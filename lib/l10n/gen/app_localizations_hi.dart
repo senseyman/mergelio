@@ -3924,6 +3924,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get ciLogNoOutput => 'अभी कोई आउटपुट नहीं';
 
   @override
+  String ciLogNeedsToken(String forge) {
+    return '$forge जॉब लॉग केवल कनेक्ट किए गए खाते को दिखाता है। प्राथमिकताएँ → क्रेडेंशियल में कनेक्ट करें।';
+  }
+
+  @override
   String get ciLogAfterFinish => 'जॉब पूरा होते ही लॉग यहाँ दिखेगा।';
 
   @override
