@@ -420,6 +420,20 @@ void main() {
       await _drainToasts(tester);
     });
 
+    testWidgets('the jobs stay listed after a re-run', (tester) async {
+      final forge = _forge()
+        ..rerunResult = const RerunResult(started: 1, refused: 0);
+      await _pump(tester, forge: forge, checks: _failing);
+      expect(find.text('lint'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Re-run failed'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('build'), findsOneWidget);
+      expect(find.text('lint'), findsOneWidget);
+      await _drainToasts(tester);
+    });
+
     testWidgets('says when nothing could be re-run', (tester) async {
       final forge = _forge()
         ..rerunResult = const RerunResult(started: 0, refused: 0);

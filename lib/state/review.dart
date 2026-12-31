@@ -1,3 +1,7 @@
+import 'ci.dart';
+
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/forge/forge.dart';
@@ -320,11 +324,26 @@ typedef ReviewChecksKey = ({String repoPath, String sha});
 /// CI for the commit a request review shows. Keyed by that commit rather than
 /// by the request, so a request pushed to since the review opened still lists
 /// the jobs that ran on what is on screen.
+///
+/// Read again every [ciRunsPoll] while jobs are still going, and every
+/// [ciRestartPoll] for the minute after a re-run: straight after one the
+/// forge can list the old outcome, or no jobs at all, before the restarted
+/// ones appear, and a single read would leave that on screen.
 final pullRequestChecksProvider = FutureProvider.family
     .autoDispose<ChecksSummary?, ReviewChecksKey>((ref, key) async {
       final forge = await ref.watch(forgeProvider(key.repoPath).future);
       if (forge == null) return null;
-      return forge.checksForRef(key.sha);
+      final summary = await forge.checksForRef(key.sha);
+      final Duration? again = summary.overall == ChecksOverall.running
+          ? ciRunsPoll
+          : ciRestartedRecentlyFor(ref, (repo: key.repoPath, sha: key.sha))
+          ? ciRestartPoll
+          : null;
+      if (again != null) {
+        final poll = Timer(again, ref.invalidateSelf);
+        ref.onDispose(poll.cancel);
+      }
+      return summary;
     });
 
 /// Which of a request review's sections are open. All start open the first

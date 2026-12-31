@@ -78,6 +78,10 @@ void ciRestarted(ProviderContainer container, CiKey key) {
 bool ciRestartedRecently(ProviderContainer container, CiKey key) =>
     _recent(container.read(_ciRestartsProvider)[key]);
 
+/// [ciRestartedRecently], read from inside a provider.
+bool ciRestartedRecentlyFor(Ref ref, CiKey key) =>
+    _recent(ref.read(_ciRestartsProvider)[key]);
+
 bool _recent(DateTime? at) =>
     at != null && DateTime.now().difference(at) < ciRestartGrace;
 
