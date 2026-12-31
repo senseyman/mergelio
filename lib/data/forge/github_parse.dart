@@ -5,6 +5,7 @@
 // field that has changed shape must cost the user one missing row rather than
 // a crashed client.
 
+import '../../domain/forge/ci_log.dart';
 import '../../domain/forge/models.dart';
 
 /// [value] when it is a JSON object, else null.
@@ -390,4 +391,175 @@ List<ConversationThread> parseGithubReviewThreads(Object? json) {
     );
   }
   return List.unmodifiable(out);
+}
+
+/// A URL a forge sent, when it is an absolute https one worth opening.
+Uri? _webUrl(Object? value) {
+  final raw = _str(value);
+  final uri = raw == null ? null : Uri.tryParse(raw);
+  return uri != null && uri.isAbsolute && uri.scheme == 'https' ? uri : null;
+}
+
+/// The CI runs for one commit, from its check runs, the workflow runs that
+/// started for it, and its legacy commit statuses.
+///
+/// A check run belongs to a check suite. Actions makes one suite per workflow
+/// run, so a suite with a workflow run takes that run's name and page; any
+/// other suite — a third-party app's — stands under the app's name, with no
+/// log to read through the API. Commit statuses come last, as one group.
+/// Runs keep the order their first check run arrived in.
+///
+/// [workflowJobs] are `/actions/runs/:id/jobs` answers by workflow run id,
+/// for the runs [workflowsWithoutCheckRuns] named: they stand in for check
+/// runs that could not be read.
+List<CiRun> parseCiRuns({
+  Object? checkRuns,
+  Object? workflowRuns,
+  Object? combinedStatus,
+  Map<int, Object?> workflowJobs = const {},
+}) {
+  final workflows = <int, Map<String, Object?>>{};
+  final wr = _obj(workflowRuns)?['workflow_runs'];
+  if (wr is List) {
+    for (final entry in wr) {
+      final item = _obj(entry);
+      final suite = item?['check_suite_id'];
+      if (item != null && suite is int) workflows[suite] = item;
+    }
+  }
+
+  final order = <String>[];
+  final names = <String, String>{};
+  final urls = <String, Uri?>{};
+  final jobs = <String, List<CiJob>>{};
+  final checks = _obj(checkRuns)?['check_runs'];
+  if (checks is List) {
+    for (final entry in checks) {
+      final item = _obj(entry);
+      final name = _str(item?['name']);
+      final id = item?['id'];
+      if (item == null || name == null || id is! int) continue;
+      final suite = _obj(item['check_suite'])?['id'];
+      final app = _obj(item['app']);
+      final workflow = suite is int ? workflows[suite] : null;
+      final String key;
+      if (workflow != null && workflow['id'] is int) {
+        key = '${workflow['id']}';
+        names[key] = _str(workflow['name']) ?? name;
+        urls[key] = _webUrl(workflow['html_url']);
+      } else {
+        key = suite is int ? 'suite:$suite' : 'app:${_str(app?['slug'])}';
+        names[key] = _str(app?['name']) ?? _str(app?['slug']) ?? name;
+        urls.putIfAbsent(key, () => null);
+      }
+      if (!jobs.containsKey(key)) order.add(key);
+      (jobs[key] ??= []).add(
+        CiJob(
+          id: '$id',
+          name: name,
+          state: _checkRunState(item),
+          startedAt: _time(item['started_at']),
+          finishedAt: _time(item['completed_at']),
+          webUrl: _webUrl(item['html_url']) ?? _webUrl(item['details_url']),
+          // Only Actions serves a job's log through the REST API.
+          hasLog: _str(app?['slug']) == 'github-actions',
+        ),
+      );
+    }
+  }
+
+  for (final item in workflows.values) {
+    final id = item['id'];
+    if (id is! int || jobs.containsKey('$id')) continue;
+    final listed = _obj(workflowJobs[id])?['jobs'];
+    if (listed is! List) continue;
+    final key = '$id';
+    final found = <CiJob>[];
+    for (final entry in listed) {
+      final job = _obj(entry);
+      final jobId = job?['id'];
+      final name = _str(job?['name']);
+      if (job == null || jobId is! int || name == null) continue;
+      found.add(
+        CiJob(
+          id: '$jobId',
+          name: name,
+          state: _checkRunState(job),
+          startedAt: _time(job['started_at']),
+          finishedAt: _time(job['completed_at']),
+          webUrl: _webUrl(job['html_url']),
+          hasLog: true,
+        ),
+      );
+    }
+    if (found.isEmpty && workflowJobs[id] == null) continue;
+    order.add(key);
+    names[key] = _str(item['name']) ?? key;
+    urls[key] = _webUrl(item['html_url']);
+    jobs[key] = found;
+  }
+
+  final runs = [
+    for (final key in order)
+      CiRun(
+        id: key,
+        name: names[key]!,
+        state: ciStateOf(jobs[key]!.map((j) => j.state)),
+        webUrl: urls[key],
+        jobs: List.unmodifiable(jobs[key]!),
+      ),
+  ];
+
+  final statuses = _obj(combinedStatus)?['statuses'];
+  if (statuses is List) {
+    final statusJobs = <CiJob>[];
+    for (final entry in statuses) {
+      final item = _obj(entry);
+      final name = _str(item?['context']);
+      if (item == null || name == null) continue;
+      statusJobs.add(
+        CiJob(
+          id: '${item['id'] ?? name}',
+          name: name,
+          state: _commitStatusState(item['state']),
+          webUrl: _webUrl(item['target_url']),
+        ),
+      );
+    }
+    if (statusJobs.isNotEmpty) {
+      runs.add(
+        CiRun(
+          id: kStatusesRunId,
+          name: '',
+          state: ciStateOf(statusJobs.map((j) => j.state)),
+          jobs: List.unmodifiable(statusJobs),
+        ),
+      );
+    }
+  }
+  return List.unmodifiable(runs);
+}
+
+/// The workflow runs in a `/actions/runs` answer that none of the check runs
+/// belong to, by id, so their jobs can be read from the runs instead.
+List<int> workflowsWithoutCheckRuns({Object? checkRuns, Object? workflowRuns}) {
+  final suites = <int>{};
+  final checks = _obj(checkRuns)?['check_runs'];
+  if (checks is List) {
+    for (final entry in checks) {
+      final suite = _obj(_obj(entry)?['check_suite'])?['id'];
+      if (suite is int) suites.add(suite);
+    }
+  }
+  final ids = <int>[];
+  final wr = _obj(workflowRuns)?['workflow_runs'];
+  if (wr is List) {
+    for (final entry in wr) {
+      final item = _obj(entry);
+      final id = item?['id'];
+      final suite = item?['check_suite_id'];
+      if (id is int && !suites.contains(suite)) ids.add(id);
+    }
+  }
+  return ids;
 }

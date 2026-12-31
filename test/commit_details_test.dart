@@ -13,6 +13,7 @@ import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/domain/git/signature.dart';
 import 'package:mergelio/domain/git/tag_info.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/diff_target.dart';
 import 'package:mergelio/state/graph_selection.dart';
 import 'package:mergelio/state/lfs.dart';
@@ -22,8 +23,13 @@ import 'package:mergelio/state/settings.dart';
 import 'package:mergelio/state/settings_controller.dart';
 import 'package:mergelio/state/signatures.dart';
 import 'package:mergelio/ui/workspace/commit_details.dart';
+import 'package:mergelio/state/ci.dart';
+import 'package:mergelio/domain/forge/models.dart';
+import 'package:mergelio/domain/forge/forge_host.dart';
+import 'package:mergelio/domain/forge/forge.dart';
 
 import 'support/change_file_rows.dart';
+import 'support/fake_forge.dart';
 
 final _commit = Commit(
   sha: 'abcdef1234567890',
@@ -58,10 +64,18 @@ Widget _harness({
   String body = '',
   // Overrides [body]: the description as a read still running.
   Future<String?>? bodyRead,
+  Forge? forge,
+  List<CiRun>? ciRuns,
   // Shas whose description was read on its own.
   List<String>? bodyReads,
 }) => ProviderScope(
   overrides: [
+    // No forge unless given: the Checks section stays out, and nothing reads
+    // git.
+    forgeProvider.overrideWith((ref, p) async => forge),
+    commitCiRunsProvider.overrideWith(
+      (ref, key) async => ciRuns ?? const <CiRun>[],
+    ),
     commitBodyProvider.overrideWith((ref, key) {
       bodyReads?.add(key.sha);
       return bodyRead ?? Future.value(body);
@@ -547,6 +561,35 @@ void main() {
 
     expect(find.text('Read for it.'), findsOneWidget);
     expect(reads, [_commit.sha]);
+  });
+
+  testWidgets('shows the commit\'s checks when the repo has a forge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _harness(
+        forge: FakeForge(
+          host: const ForgeHost(
+            kind: ForgeKind.github,
+            host: 'github.com',
+            owner: 'o',
+            repo: 'r',
+          ),
+        ),
+        ciRuns: const [
+          CiRun(
+            id: '1',
+            name: 'CI',
+            state: CheckState.success,
+            jobs: [CiJob(id: '2', name: 'build', state: CheckState.success)],
+          ),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('CHECKS (1)'), findsOneWidget);
+    expect(find.text('build'), findsOneWidget);
   });
 
   testWidgets('marks a commit co-authored from its description', (

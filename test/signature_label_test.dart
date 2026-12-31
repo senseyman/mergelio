@@ -8,6 +8,7 @@ import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/data/settings_repository.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/lfs.dart';
 import 'package:mergelio/state/notes.dart';
 import 'package:mergelio/state/repo_data.dart';
@@ -44,6 +45,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          // No forge: the Checks section stays out, and nothing reads git.
+          forgeProvider.overrideWith((ref, p) async => null),
           noteIndexProvider.overrideWith((ref, repo) async => const {}),
           lfsLocksProvider.overrideWith((ref, repo) async => LfsLockState.none),
           gitServiceProvider.overrideWithValue(_FakeGit()),

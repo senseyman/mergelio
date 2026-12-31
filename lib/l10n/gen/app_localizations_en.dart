@@ -3906,6 +3906,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rvPrChecksTitle => 'CHECKS';
 
   @override
+  String get ciRefresh => 'Refresh checks';
+
+  @override
+  String get ciShowLog => 'Show log';
+
+  @override
+  String get ciLogLive => 'Live';
+
+  @override
+  String get ciLogNoOutput => 'No output yet';
+
+  @override
+  String get ciLogAfterFinish => 'The log appears here once the job finishes.';
+
+  @override
+  String get ciLogTruncated => 'Showing the end of a long log.';
+
+  @override
+  String get ciOpenFullLog => 'Open full log';
+
+  @override
+  String get ciStatusesRun => 'Commit statuses';
+
+  @override
+  String get ciRerunJob => 'Re-run job';
+
+  @override
+  String ciRerunJobDone(String job) {
+    return 'Re-running $job';
+  }
+
+  @override
+  String get ciCouldNotOpen => 'Could not open the page';
+
+  @override
   String rvPrChecks(int count) {
     return 'CHECKS ($count)';
   }

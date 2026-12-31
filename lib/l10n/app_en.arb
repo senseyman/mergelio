@@ -2454,6 +2454,24 @@
   "rvPrDescription": "DESCRIPTION",
   "rvPrNoDescription": "No description provided.",
   "rvPrChecksTitle": "CHECKS",
+  "ciRefresh": "Refresh checks",
+  "ciShowLog": "Show log",
+  "ciLogLive": "Live",
+  "ciLogNoOutput": "No output yet",
+  "ciLogAfterFinish": "The log appears here once the job finishes.",
+  "ciLogTruncated": "Showing the end of a long log.",
+  "ciOpenFullLog": "Open full log",
+  "ciStatusesRun": "Commit statuses",
+  "ciRerunJob": "Re-run job",
+  "ciRerunJobDone": "Re-running {job}",
+  "@ciRerunJobDone": {
+    "placeholders": {
+      "job": {
+        "type": "String"
+      }
+    }
+  },
+  "ciCouldNotOpen": "Could not open the page",
   "rvPrChecks": "CHECKS ({count})",
   "@rvPrChecks": {"placeholders": {"count": {"type": "int"}}},
   "rvPrNoChecks": "No checks reported for this commit",

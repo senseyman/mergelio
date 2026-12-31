@@ -176,6 +176,11 @@ abstract class ForgeActions {
   /// refused. CI reported by an outside service cannot be restarted here.
   Future<RerunResult> rerunFailedChecks(String headSha);
 
+  /// Starts again the one CI job with [jobId] ([CiJob.id], for a finished
+  /// job of this forge's own CI). [ArgumentError] for an id this forge never
+  /// hands out; a job the forge will not restart comes back as a refusal.
+  Future<void> rerunJob(String jobId);
+
   /// Opens an issue on this repository and returns the number the forge
   /// gave it.
   Future<int> createIssue({required String title, String body = ''});

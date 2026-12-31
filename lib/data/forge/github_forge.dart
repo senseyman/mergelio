@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../domain/forge/conversation.dart';
+import '../../domain/forge/ci_log.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_actions.dart';
 import '../../domain/forge/pull_request_proposal.dart';
@@ -220,6 +221,103 @@ class GitHubForge implements Forge, ForgeActions {
       _repoUrl('/commits/$ref/check-runs'),
     );
     return parseChecks(combinedStatus: combined, checkRuns: checkRuns);
+  }
+
+  /// A commit id, full or abbreviated: the only thing a CI read takes, so
+  /// nothing else reaches a URL path.
+  static final _commitId = RegExp(r'^[0-9a-fA-F]{7,64}$');
+
+  /// A job id: forges hand out positive integers.
+  static final _jobId = RegExp(r'^[1-9][0-9]{0,18}$');
+
+  @override
+  Future<List<CiRun>> ciRuns(String sha) async {
+    if (!_commitId.hasMatch(sha)) {
+      throw const ForgeMalformed('refusing an unusable commit id');
+    }
+    // Three reads, each optional: a repository can have Actions off, no
+    // apps, or no legacy statuses, and a missing one costs only its share.
+    final checkRuns = await _checkRunPages(
+      _repoUrl('/commits/$sha/check-runs', const {}, 100),
+    );
+    final workflowRuns = await _optionalObject(
+      _repoUrl('/actions/runs', {'head_sha': sha}, 100),
+    );
+    final statuses = await _optionalObject(_repoUrl('/commits/$sha/status'));
+    // A workflow run whose jobs the check runs did not carry — a token
+    // allowed Actions but not Checks, or a commit past their page — has its
+    // jobs read from the run itself. Workflows already covered cost nothing.
+    final missing = workflowsWithoutCheckRuns(
+      checkRuns: checkRuns,
+      workflowRuns: workflowRuns,
+    );
+    final workflowJobs = <int, Object?>{
+      for (final id in missing.take(_maxWorkflowsRead))
+        id: await _optionalObject(
+          _repoUrl('/actions/runs/$id/jobs', {'filter': 'latest'}, 100),
+        ),
+    };
+    return parseCiRuns(
+      checkRuns: checkRuns,
+      workflowRuns: workflowRuns,
+      combinedStatus: statuses,
+      workflowJobs: workflowJobs,
+    );
+  }
+
+  /// A commit's check runs across their pages, at most [maxPages] of them,
+  /// as one `check_runs` object; null when they cannot be read. A commit can
+  /// have more check runs than one page holds, and a failure on a later page
+  /// would otherwise go unseen.
+  Future<Object?> _checkRunPages(Uri url) async {
+    final all = <Object?>[];
+    Uri? next = url;
+    for (var page = 0; page < maxPages && next != null; page++) {
+      final ForgeHttpResponse response;
+      try {
+        response = await _http.get(next, ifNoneMatch: _cache.etagFor(next));
+      } on ForgeNotVisible {
+        if (page == 0) return null;
+        break;
+      }
+      final String body;
+      final String? link;
+      if (response.notModified) {
+        final cached = _cache.bodyFor(next);
+        if (cached == null) {
+          throw const ForgeMalformed('cache miss on a revalidated response');
+        }
+        body = cached;
+        link = response.headers['link'] ?? _cache.linkFor(next);
+      } else {
+        link = response.headers['link'];
+        _cache.store(next, response.etag, response.body, link: link);
+        body = response.body;
+      }
+      final decoded = _decode(body);
+      final runs = decoded is Map ? decoded['check_runs'] : null;
+      if (runs is List) all.addAll(runs);
+      next = nextPageUrl(link, requestedFrom: next);
+    }
+    return {'check_runs': all};
+  }
+
+  /// The most workflow runs whose jobs are read on their own for one commit.
+  static const _maxWorkflowsRead = 10;
+
+  @override
+  Future<JobLog> jobLog(String jobId, {int maxChars = kJobLogTail}) async {
+    if (!_jobId.hasMatch(jobId)) {
+      throw ArgumentError.value(jobId, 'jobId', 'not a job id');
+    }
+    // The API answers with a redirect to signed storage elsewhere, which is
+    // followed without the token.
+    final text = await _http.getHandingOff(
+      host.server.api(
+        '/repos/${host.owner}/${host.repo}/actions/jobs/$jobId/logs',
+      ),
+    );
+    return tailOfLogOffThread(text, maxChars: maxChars);
   }
 
   /// Reads one object, treating "not visible" as "not configured".
@@ -626,6 +724,14 @@ class GitHubForge implements Forge, ForgeActions {
       (id) =>
           _http.post(_repoApi('/actions/runs/$id/rerun-failed-jobs'), const {}),
     );
+  }
+
+  @override
+  Future<void> rerunJob(String jobId) async {
+    if (!_jobId.hasMatch(jobId)) {
+      throw ArgumentError.value(jobId, 'jobId', 'not a job id');
+    }
+    await _http.post(_repoApi('/actions/jobs/$jobId/rerun'), const {});
   }
 
   @override

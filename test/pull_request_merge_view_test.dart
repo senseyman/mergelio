@@ -11,6 +11,7 @@ import 'package:mergelio/domain/forge/forge_host.dart';
 import 'package:mergelio/domain/forge/models.dart';
 import 'package:mergelio/domain/git/models.dart';
 import 'package:mergelio/l10n/gen/app_localizations.dart';
+import 'package:mergelio/state/ci.dart';
 import 'package:mergelio/state/feedback.dart';
 import 'package:mergelio/state/forge.dart';
 import 'package:mergelio/state/review.dart';
@@ -407,10 +408,29 @@ void main() {
 
       expect(forge.reruns, [_head]);
       expect(seen.checks, greaterThan(checks));
+      // The commit's own checks, kept from an earlier look, follow too.
+      expect(
+        ciRestartedRecently(seen.container, (repo: '/repo', sha: _head)),
+        isTrue,
+      );
       expect(
         seen.container.read(toastProvider).last.title,
         'Re-running 2 failed runs',
       );
+      await _drainToasts(tester);
+    });
+
+    testWidgets('the jobs stay listed after a re-run', (tester) async {
+      final forge = _forge()
+        ..rerunResult = const RerunResult(started: 1, refused: 0);
+      await _pump(tester, forge: forge, checks: _failing);
+      expect(find.text('lint'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Re-run failed'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('build'), findsOneWidget);
+      expect(find.text('lint'), findsOneWidget);
       await _drainToasts(tester);
     });
 

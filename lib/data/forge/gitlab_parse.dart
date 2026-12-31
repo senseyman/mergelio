@@ -5,6 +5,7 @@
 // documentation describes, so a field that changed shape costs the user
 // one missing row, never a crashed client.
 
+import '../../domain/forge/ci_log.dart';
 import '../../domain/forge/models.dart';
 
 /// [value] as a JSON object, else null.
@@ -330,4 +331,66 @@ List<ReviewerVerdict> parseGitlabApprovals(Object? json) {
   }
   out.sort((a, b) => a.reviewer.login.compareTo(b.reviewer.login));
   return List.unmodifiable(out);
+}
+
+Uri? _webUrl(Object? value) {
+  final raw = _str(value);
+  final uri = raw == null ? null : Uri.tryParse(raw);
+  return uri != null && uri.isAbsolute && uri.scheme == 'https' ? uri : null;
+}
+
+/// The pipelines in a `/pipelines?sha=` response worth showing: the newest
+/// one per ref, newest first. One commit can have a pipeline per ref — the
+/// branch's and a merge request's — and an older one on the same ref was
+/// replaced by the newer.
+List<({int id, String ref, Uri? webUrl})> newestPipelines(Object? json) {
+  if (json is! List) return const [];
+  final newest = <String, ({int id, String ref, Uri? webUrl})>{};
+  for (final entry in json) {
+    final item = _obj(entry);
+    final id = _int(item?['id']);
+    final ref = _str(item?['ref']);
+    if (item == null || id == null || id < 1 || ref == null) continue;
+    final seen = newest[ref];
+    if (seen == null || id > seen.id) {
+      newest[ref] = (id: id, ref: ref, webUrl: _webUrl(item['web_url']));
+    }
+  }
+  return newest.values.toList()..sort((a, b) => b.id.compareTo(a.id));
+}
+
+/// One pipeline and its jobs, from a `/pipelines/:id/jobs` response.
+CiRun parsePipelineRun(
+  ({int id, String ref, Uri? webUrl}) pipeline,
+  Object? json,
+) {
+  final jobs = <CiJob>[];
+  if (json is List) {
+    for (final entry in json) {
+      final item = _obj(entry);
+      final id = _int(item?['id']);
+      final name = _str(item?['name']);
+      if (item == null || id == null || name == null) continue;
+      jobs.add(
+        CiJob(
+          id: '$id',
+          name: name,
+          // A manual job waiting for someone is listed, as GitLab lists it,
+          // but holds no outcome; it reads as skipped.
+          state: _statusState(item) ?? CheckState.skipped,
+          startedAt: _time(item['started_at']),
+          finishedAt: _time(item['finished_at']),
+          webUrl: _webUrl(item['web_url']),
+          hasLog: true,
+        ),
+      );
+    }
+  }
+  return CiRun(
+    id: '${pipeline.id}',
+    name: pipeline.ref,
+    state: ciStateOf(jobs.map((j) => j.state)),
+    webUrl: pipeline.webUrl,
+    jobs: List.unmodifiable(jobs),
+  );
 }

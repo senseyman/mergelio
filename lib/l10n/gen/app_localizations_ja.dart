@@ -3839,6 +3839,41 @@ class AppLocalizationsJa extends AppLocalizations {
   String get rvPrChecksTitle => 'チェック';
 
   @override
+  String get ciRefresh => 'チェックを更新';
+
+  @override
+  String get ciShowLog => 'ログを表示';
+
+  @override
+  String get ciLogLive => 'ライブ';
+
+  @override
+  String get ciLogNoOutput => 'まだ出力はありません';
+
+  @override
+  String get ciLogAfterFinish => 'ジョブが終了すると、ここにログが表示されます。';
+
+  @override
+  String get ciLogTruncated => '長いログの末尾を表示しています。';
+
+  @override
+  String get ciOpenFullLog => 'ログ全体を開く';
+
+  @override
+  String get ciStatusesRun => 'コミットステータス';
+
+  @override
+  String get ciRerunJob => 'ジョブを再実行';
+
+  @override
+  String ciRerunJobDone(String job) {
+    return '$job を再実行しています';
+  }
+
+  @override
+  String get ciCouldNotOpen => 'ページを開けませんでした';
+
+  @override
   String rvPrChecks(int count) {
     return 'チェック ($count)';
   }

@@ -351,6 +351,18 @@ change never needs a second window.*
   Server** or **self-managed GitLab** is recognised once you add it as an
   account (below); any other remote shows no section at all.
 - An issues section alongside it, and a refresh control for both.
+- **Checks** in the commit details panel: the CI that ran for the selected
+  commit — GitHub workflow runs, other apps' check runs and commit statuses;
+  GitLab pipelines — with each job's state and duration. Click a job to read
+  its log inside Mergelio, colours included. On GitLab a running job's log
+  follows along as it grows; on GitHub it appears once the job finishes. Very
+  long logs show their last 2 MB, with a link to the full log. Checks are read
+  only once a commit stays selected, finished ones are remembered, and
+  collapsing the section stops all reads except an open log's.
+- With forge actions on and a token that may write, **Re-run failed** in the
+  Checks header restarts the commit's failed runs, and **Re-run job** in a
+  job's log restarts that one job, failed or not; the log then follows its new
+  attempt. Checks posted by outside apps are restarted on those apps.
 - Rows open inside Mergelio; right-click one → **Open in browser** for the
   forge's own page. A pull/merge request opens in the branch review (below).
 - Click an issue row to read the issue in the centre column, in place of the

@@ -11,6 +11,7 @@ import '../../state/feedback.dart';
 import '../../state/forge.dart';
 import '../../state/forge_actions.dart';
 import '../../state/review.dart';
+import '../common/check_state_look.dart';
 import '../common/forge_conversation.dart';
 import '../common/markdown_view.dart';
 import '../workspace/forge_presentation.dart';
@@ -423,15 +424,7 @@ class _CheckRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final l = AppLocalizations.of(context);
-    final (icon, color, label) = switch (run.state) {
-      CheckState.success => (Icons.check, t.success, l.rvCheckSuccess),
-      CheckState.failure => (Icons.close, t.danger, l.rvCheckFailure),
-      CheckState.running => (Icons.timelapse, t.textMuted, l.rvCheckRunning),
-      CheckState.queued => (Icons.schedule, t.textMuted, l.rvCheckQueued),
-      CheckState.cancelled => (Icons.block, t.textMuted, l.rvCheckCancelled),
-      CheckState.skipped => (Icons.redo, t.textFaint, l.rvCheckSkipped),
-      CheckState.unknown => (Icons.help_outline, t.textFaint, l.rvCheckUnknown),
-    };
+    final (:icon, :color, :label) = checkStateLook(run.state, t, l);
     // One node per job, read as name and outcome: the icon carries the
     // outcome only for someone who can see it.
     return Semantics(

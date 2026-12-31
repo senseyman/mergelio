@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../domain/forge/conversation.dart';
+import '../../domain/forge/ci_log.dart';
 import '../../domain/forge/forge.dart';
 import '../../domain/forge/forge_actions.dart';
 import '../../domain/forge/pull_request_proposal.dart';
@@ -367,6 +368,58 @@ class GitlabForge implements Forge, ForgeActions {
   }
 
   // ---------------------------------------------------------------------------
+  // CI
+
+  /// A commit id, full or abbreviated: the only thing a CI read takes, so
+  /// nothing else reaches a URL path.
+  static final _commitIdPattern = RegExp(r'^[0-9a-fA-F]{7,64}$');
+
+  /// A job id: forges hand out positive integers.
+  static final _jobIdPattern = RegExp(r'^[1-9][0-9]{0,18}$');
+
+  /// The most pipelines, newest refs first, shown for one commit.
+  static const _maxPipelinesShown = 5;
+
+  @override
+  Future<List<CiRun>> ciRuns(String sha) async {
+    if (!_commitIdPattern.hasMatch(sha)) {
+      throw const ForgeMalformed('refusing an unusable commit id');
+    }
+    // Read through the cache: while a pipeline runs these are read again
+    // every few seconds, and an unchanged answer costs a 304.
+    final list = await fetchWithCache(
+      _http,
+      _cache,
+      _projectUrl('/pipelines', {'sha': sha}, 20),
+    );
+    // One read per pipeline shown, so only the newest few refs are: a commit
+    // behind many merge requests would otherwise cost a read for each.
+    final pipelines = newestPipelines(_decode(list)).take(_maxPipelinesShown);
+    return [
+      for (final p in pipelines)
+        parsePipelineRun(
+          p,
+          _decode(
+            await fetchWithCache(
+              _http,
+              _cache,
+              _projectUrl('/pipelines/${p.id}/jobs'),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  @override
+  Future<JobLog> jobLog(String jobId, {int maxChars = kJobLogTail}) async {
+    if (!_jobIdPattern.hasMatch(jobId)) {
+      throw ArgumentError.value(jobId, 'jobId', 'not a job id');
+    }
+    final response = await _http.get(_projectApi('/jobs/$jobId/trace'));
+    return tailOfLogOffThread(response.body, maxChars: maxChars);
+  }
+
+  // ---------------------------------------------------------------------------
   // Writes
 
   /// One API url for this project, with no paging query: a write names one
@@ -728,6 +781,14 @@ class GitlabForge implements Forge, ForgeActions {
       if (add.isNotEmpty) 'add_labels': add.join(','),
       if (remove.isNotEmpty) 'remove_labels': remove.join(','),
     });
+  }
+
+  @override
+  Future<void> rerunJob(String jobId) async {
+    if (!_jobIdPattern.hasMatch(jobId)) {
+      throw ArgumentError.value(jobId, 'jobId', 'not a job id');
+    }
+    await _http.post(_projectApi('/jobs/$jobId/retry'), const {});
   }
 
   @override

@@ -17,6 +17,7 @@ import '../../state/repo_actions.dart';
 import '../../state/repo_data.dart';
 import '../../state/settings_controller.dart';
 import '../../state/signatures.dart';
+import 'commit_checks.dart';
 import '../common/change_file_row.dart';
 import '../common/external_tool_items.dart';
 import '../common/file_tree_view.dart';
@@ -232,6 +233,7 @@ class CommitDetails extends ConsumerWidget {
                       ],
                     ),
                   ),
+                CommitChecksSection(repoPath: repoPath, sha: c.sha),
                 const SizedBox(height: 16),
                 Row(
                   children: [

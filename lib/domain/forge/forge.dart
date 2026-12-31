@@ -1,3 +1,4 @@
+import 'ci_log.dart';
 import 'forge_error.dart';
 import 'forge_host.dart';
 import 'models.dart';
@@ -35,6 +36,17 @@ abstract class Forge {
   /// CI status for [ref], which may be a sha or a branch name. A repository
   /// with no CI configured reports [ChecksOverall.none] rather than throwing.
   Future<ChecksSummary> checksForRef(String ref);
+
+  /// The CI runs for commit [sha] and their jobs, newest first where the
+  /// forge orders them. A commit nothing ran for has none. [sha] must be a
+  /// full or abbreviated commit id; anything else is refused as
+  /// [ForgeMalformed] before a request goes out.
+  Future<List<CiRun>> ciRuns(String sha);
+
+  /// The log of the job with [jobId] ([CiJob.id], for a job with
+  /// [CiJob.hasLog]), cut to its last [maxChars] characters. [ArgumentError]
+  /// for an id this forge never hands out.
+  Future<JobLog> jobLog(String jobId, {int maxChars = kJobLogTail});
 
   /// Open issues, most recently updated first, capped at [limit].
   Future<List<Issue>> issues({int limit = 50});
