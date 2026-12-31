@@ -63,7 +63,7 @@ class AppBottomBar extends ConsumerWidget {
     // before the pull starts, rather than after.
     final pullForecast = path == null
         ? null
-        : ref.watch(mergeForecastProvider(path)).valueOrNull?.pull;
+        : ref.watch(liveMergeForecastProvider(path)).pull;
     final pullWarning = pullForecast == null || pullForecast.clean
         ? null
         : forecastTooltip(

@@ -93,9 +93,9 @@ void main() {
   group('conflict prediction', () {
     const data = RepoData(
       branches: [
-        Branch(name: 'main', current: true),
-        Branch(name: 'topic'),
-        Branch(name: 'side'),
+        Branch(name: 'main', current: true, tip: 'a1'),
+        Branch(name: 'topic', tip: 'b2'),
+        Branch(name: 'side', tip: 'c3'),
       ],
     );
 
@@ -108,6 +108,7 @@ void main() {
         data: data,
         forecast: const MergeForecast(
           into: 'main',
+          intoTip: 'a1',
           branches: {
             'topic': MergePrediction(
               conflicts: ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt', 'f.txt'],
@@ -125,6 +126,24 @@ void main() {
       expect(find.byIcon(Icons.call_merge), findsOneWidget);
     });
 
+    testWidgets('a forecast made for another branch shows nothing', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _FakeGit(),
+        data: data,
+        forecast: const MergeForecast(
+          into: 'side',
+          intoTip: 'c3',
+          branches: {
+            'topic': MergePrediction(conflicts: ['a.txt']),
+          },
+        ),
+      );
+      expect(find.byIcon(Icons.call_merge), findsNothing);
+    });
+
     testWidgets('a branch that merges cleanly shows nothing', (tester) async {
       await _pump(
         tester,
@@ -132,6 +151,7 @@ void main() {
         data: data,
         forecast: const MergeForecast(
           into: 'main',
+          intoTip: 'a1',
           branches: {'topic': MergePrediction(conflicts: [])},
         ),
       );

@@ -50,7 +50,7 @@ void main() {
     // fail the same way once per remaining pair.
     var runs = 0;
     final r = GitReader(
-      _Scripted((args) {
+      _Scripted((args, _) {
         runs++;
         return const GitResult(-1, '1\x00t\x00\x00', 'git timed out');
       }),
@@ -66,7 +66,7 @@ void main() {
 
   test('a git that times out leaves every pair unknown', () async {
     final r = GitReader(
-      _Scripted((args) => throw GitException('git timed out')),
+      _Scripted((args, _) => throw GitException('git timed out')),
       '/r',
     );
     final result = await r.predictMerges([(ours: 'a', theirs: 'b')]);
@@ -76,7 +76,7 @@ void main() {
   test('a refusal under a translated git still resumes', () async {
     var runs = 0;
     final r = GitReader(
-      _Scripted((args) {
+      _Scripted((args, _) {
         runs++;
         return runs == 1
             ? const GitResult(128, '1\x00t\x00\x00', 'фатально: відмова')
@@ -97,7 +97,7 @@ void main() {
   test('a long batch is given more than the default time', () async {
     Duration? asked;
     final r = GitReader(
-      _Scripted((args, {Duration? timeout}) {
+      _Scripted((args, timeout) {
         asked = timeout;
         return const GitResult(0, '1\x00t\x00\x00', '');
       }),
@@ -202,9 +202,9 @@ void main() {
   });
 }
 
-/// Answers every git command with [answer].
+/// Answers every git command with [answer], given its arguments and timeout.
 class _Scripted implements GitService {
-  final Function answer;
+  final GitResult Function(List<String> args, Duration? timeout) answer;
   _Scripted(this.answer);
 
   @override
@@ -215,9 +215,7 @@ class _Scripted implements GitService {
     Map<String, String>? environment,
     GitCancel? cancel,
     String? stdin,
-  }) async => answer is GitResult Function(List<String>, {Duration? timeout})
-      ? (answer as dynamic)(args, timeout: timeout) as GitResult
-      : (answer as dynamic)(args) as GitResult;
+  }) async => answer(args, timeout);
 
   @override
   Future<bool> isRepository(String path) async => true;

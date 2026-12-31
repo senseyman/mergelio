@@ -223,4 +223,77 @@ void main() {
       expect(await c.read(key.future), isNull);
     });
   });
+
+  group('liveForecast', () {
+    const conflict = MergePrediction(conflicts: ['f.txt']);
+    MergeForecast made() => MergeForecast(
+      into: 'main',
+      intoTip: _sha(1),
+      branches: const {'topic': conflict, 'side': conflict},
+      branchTips: {'topic': _sha(2), 'side': _sha(3)},
+      pull: conflict,
+      upstreamTip: _sha(9),
+    );
+
+    test('a forecast still true of the repository is kept whole', () {
+      final f = liveForecast(made(), data);
+      expect(f.branches.keys, ['topic', 'side']);
+      expect(f.pull, conflict);
+    });
+
+    test('after a checkout nothing of the old branch shows', () {
+      final now = data.copyWith(
+        branches: [
+          for (final b in data.branches) b.copyWith(current: b.name == 'topic'),
+        ],
+      );
+      final f = liveForecast(made(), now);
+      expect(f.branches, isEmpty);
+      expect(f.pull, isNull);
+    });
+
+    test('switching to a branch at the same commit hides the old answers', () {
+      // The tips match, but every answer was about merging into main.
+      final now = data.copyWith(
+        branches: [
+          data.branches.first.copyWith(current: false),
+          ...data.branches.skip(1),
+          Branch(name: 'twin', current: true, tip: _sha(1)),
+        ],
+      );
+      expect(liveForecast(made(), now).branches, isEmpty);
+    });
+
+    test('a commit on the current branch hides the old answers', () {
+      final now = data.copyWith(
+        branches: [
+          data.branches.first.copyWith(tip: _sha(50)),
+          ...data.branches.skip(1),
+        ],
+      );
+      expect(liveForecast(made(), now).branches, isEmpty);
+    });
+
+    test('a branch that moved loses only its own answer', () {
+      final now = data.copyWith(
+        branches: [
+          for (final b in data.branches)
+            b.name == 'topic' ? b.copyWith(tip: _sha(60)) : b,
+        ],
+      );
+      expect(liveForecast(made(), now).branches.keys, ['side']);
+    });
+
+    test('after a pull the pull warning goes', () {
+      final now = data.copyWith(
+        branches: [
+          data.branches.first.copyWith(behind: 0),
+          ...data.branches.skip(1),
+        ],
+      );
+      final f = liveForecast(made(), now);
+      expect(f.pull, isNull);
+      expect(f.branches, isNotEmpty);
+    });
+  });
 }

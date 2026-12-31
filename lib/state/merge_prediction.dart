@@ -30,8 +30,66 @@ class MergeForecast {
   /// commit by commit and can conflict differently, so it is not predicted.
   final MergePrediction? pull;
 
-  const MergeForecast({this.into, this.branches = const {}, this.pull});
+  /// The tips the forecast was worked out for, so what shows can be checked
+  /// against the repository as it is now ([liveForecast]).
+  final String intoTip;
+  final Map<String, String> branchTips;
+  final String? upstreamTip;
+
+  const MergeForecast({
+    this.into,
+    this.branches = const {},
+    this.pull,
+    this.intoTip = '',
+    this.branchTips = const {},
+    this.upstreamTip,
+  });
 }
+
+/// The part of [forecast] still true of [data].
+///
+/// A forecast is worked out again whenever a tip it depends on moves, and
+/// until the new one answers the old one is all there is. Shown as it is,
+/// a checkout or a pull would leave marks describing the state before it
+/// for as long as git takes. So answers about tips that have since moved are
+/// dropped: everything after a checkout or a commit on the current branch,
+/// one branch's answer when only that branch moved, the pull warning once
+/// the branch no longer diverges from the upstream it was worked out for.
+MergeForecast liveForecast(MergeForecast forecast, RepoData? data) {
+  final now = _inputOf(data);
+  if (now == null ||
+      now.into == null ||
+      now.into != forecast.into ||
+      now.intoTip != forecast.intoTip) {
+    return const MergeForecast();
+  }
+  final tips = {for (final (n, t) in now.branches) n: t};
+  return MergeForecast(
+    into: forecast.into,
+    intoTip: forecast.intoTip,
+    branches: {
+      for (final MapEntry(:key, :value) in forecast.branches.entries)
+        if (tips[key] != null &&
+            tips[key] == (forecast.branchTips[key] ?? tips[key]))
+          key: value,
+    },
+    branchTips: forecast.branchTips,
+    pull: now.upstreamTip == forecast.upstreamTip ? forecast.pull : null,
+    upstreamTip: forecast.upstreamTip,
+  );
+}
+
+/// [mergeForecastProvider] as far as it is still true of the repository:
+/// what the sidebar and the Pull button show.
+final liveMergeForecastProvider = Provider.autoDispose
+    .family<MergeForecast, String>((ref, path) {
+      final forecast = ref.watch(mergeForecastProvider(path)).valueOrNull;
+      if (forecast == null) return const MergeForecast();
+      return liveForecast(
+        forecast,
+        ref.watch(repoDataProvider(path)).valueOrNull,
+      );
+    });
 
 /// The tips a forecast depends on, as one string so a reload that leaves
 /// every branch where it was asks git nothing again.
@@ -101,13 +159,18 @@ final mergeForecastProvider = FutureProvider.autoDispose
           (ours: input.intoTip, theirs: tip),
         if (upstream != null) (ours: input.intoTip, theirs: upstream),
       ];
-      if (pairs.isEmpty) return MergeForecast(into: input.into);
+      if (pairs.isEmpty) {
+        return MergeForecast(into: input.into, intoTip: input.intoTip);
+      }
       final results = await GitReader(
         ref.watch(gitServiceProvider),
         path,
       ).predictMerges(pairs);
       return MergeForecast(
         into: input.into,
+        intoTip: input.intoTip,
+        branchTips: {for (final (n, t) in input.branches) n: t},
+        upstreamTip: upstream,
         branches: {
           for (var i = 0; i < input.branches.length; i++)
             input.branches[i].$1: ?results[i],
