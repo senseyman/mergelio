@@ -321,7 +321,10 @@ class _JobRow extends ConsumerWidget {
                 child: Icon(look.icon, size: 13, color: look.color),
               ),
               const SizedBox(width: 6),
-              Flexible(
+              // The name takes the room left; a hint, when there is one,
+              // only what it needs, up to a share, so neither leaves blank.
+              Expanded(
+                flex: 3,
                 child: Text(
                   job.name,
                   overflow: TextOverflow.ellipsis,
@@ -338,7 +341,6 @@ class _JobRow extends ConsumerWidget {
                   ),
                 ),
               ],
-              const Spacer(),
               if (duration != null) ...[
                 const SizedBox(width: 6),
                 Text(

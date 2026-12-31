@@ -43,13 +43,6 @@ List<String> badgeTips(RepoData data) {
   return tips;
 }
 
-/// What each origin tip's CI came to once it finished, by repository and
-/// sha. A finished commit's CI does not change, so a tip whose CI is known to
-/// have finished is not asked about again on every refresh.
-final _finishedTipsProvider = Provider<Map<String, Map<String, ChecksOverall>>>(
-  (ref) => {},
-);
-
 /// The badges the graph draws for [path]: [graphCiBadgesProvider]'s, with the
 /// commits whose checks were opened on top, so opening one badges it at once
 /// without asking the forge about every tip again.
@@ -75,12 +68,16 @@ final graphCiBadgesProvider = FutureProvider.autoDispose
     .family<Map<String, ChecksOverall>, String>((ref, path) async {
       final forge = await ref.watch(forgeProvider(path).future);
       if (forge == null) return const {};
-      final tips = ref.watch(
+      // Selected as one string: a list compares by identity, so every reload
+      // of the repository — a save in the working tree — would read the tips
+      // again even when they are the same commits.
+      final tipKey = ref.watch(
         repoDataProvider(path).select((d) {
           final data = d.valueOrNull;
-          return data == null ? const <String>[] : badgeTips(data);
+          return data == null ? '' : badgeTips(data).join(',');
         }),
       );
+      final tips = tipKey.isEmpty ? const <String>[] : tipKey.split(',');
       Map<String, ChecksSummary> listed;
       try {
         listed = (await ref.watch(pullRequestPanelProvider(path).future))
@@ -88,7 +85,7 @@ final graphCiBadgesProvider = FutureProvider.autoDispose
       } on ForgeError {
         listed = const {};
       }
-      final finished = ref.read(_finishedTipsProvider)[path] ??= {};
+      final finished = ref.read(finishedTipsProvider)[path] ??= {};
       final badges = <String, ChecksOverall>{
         for (final t in tips) t: ?finished[t],
         for (final MapEntry(:key, :value) in listed.entries)

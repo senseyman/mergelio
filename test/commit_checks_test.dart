@@ -291,6 +291,38 @@ void main() {
     expect(runReads, before + 1);
   });
 
+  testWidgets('a job\'s name takes the room the row has', (tester) async {
+    await pump(
+      tester,
+      runs: () async => [
+        const CiRun(
+          id: '1',
+          name: 'CI',
+          state: CheckState.success,
+          jobs: [
+            CiJob(
+              id: '1',
+              name: 'a job name long enough to need most of the row',
+              state: CheckState.success,
+              hint: 'ok',
+            ),
+          ],
+        ),
+      ],
+    );
+    tester.view.physicalSize = const Size(520, 900);
+    await tester.pumpAndSettle();
+
+    final name = tester.getSize(
+      find.text('a job name long enough to need most of the row'),
+    );
+    final hint = tester.getSize(find.text('ok'));
+    // The hint is short, so the name should get the rest; a spacer splitting
+    // the free width three ways would leave it under half.
+    expect(name.width, greaterThan(520 * 0.5));
+    expect(hint.width, lessThan(name.width));
+  });
+
   testWidgets('fits the narrowest details panel', (tester) async {
     await pump(tester);
     tester.view.physicalSize = const Size(336, 900);

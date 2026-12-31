@@ -137,6 +137,46 @@ void main() {
       expect(badges[_sha(1)], ChecksOverall.success);
     });
 
+    test('a reload that leaves the tips as they were reads nothing', () async {
+      forge.checksBySha[_sha(1)] = _checks(CheckState.running);
+      final repo = StateController<RepoData>(data);
+      final c = ProviderContainer(
+        overrides: [
+          forgeProvider.overrideWith((ref, p) async => forge),
+          forgeTokenProvider.overrideWith((ref, p) async => token),
+          pullRequestPanelProvider.overrideWith((ref, p) async => panel),
+          repoDataProvider.overrideWith((ref, p) async {
+            return repo.state;
+          }),
+        ],
+      );
+      addTearDown(c.dispose);
+      await _badges(c);
+      final reads = forge.checkedRefs.length;
+
+      // A save in the working tree: a new RepoData, the same tips.
+      repo.state = data.copyWith(working: const []);
+      c.invalidate(repoDataProvider(_repo));
+      await c.read(repoDataProvider(_repo).future);
+      await Future<void>.delayed(Duration.zero);
+      await c.read(graphCiBadgesProvider(_repo).future);
+
+      expect(forge.checkedRefs, hasLength(reads));
+    });
+
+    test('a re-run lets a finished tip be read again', () async {
+      forge.checksBySha[_sha(1)] = _checks(CheckState.failure);
+      final c = container();
+      await _badges(c);
+
+      forge.checksBySha[_sha(1)] = _checks(CheckState.running);
+      ciRestarted(c, (repo: _repo, sha: _sha(1)));
+      c.invalidate(pullRequestPanelProvider(_repo));
+      final badges = await _badges(c);
+
+      expect(badges[_sha(1)], ChecksOverall.running);
+    });
+
     test('with no token only what is already known is shown', () async {
       token = null;
       panel = ForgePanel(checksBySha: {_sha(1): _checks(CheckState.success)});
@@ -230,6 +270,30 @@ void main() {
       final badges = await _badges(c);
       expect(badges.containsKey(_sha(1)), isFalse);
     });
+  });
+
+  test('a badge from opened checks agrees with one from a CI read', () {
+    for (final states in [
+      [CheckState.success, CheckState.skipped],
+      [CheckState.success],
+      [CheckState.failure, CheckState.success],
+      [CheckState.running, CheckState.success],
+      [CheckState.cancelled, CheckState.success],
+      [CheckState.unknown],
+    ]) {
+      final summary = ChecksSummary.from([
+        for (final st in states) CheckRun(name: 'j', state: st),
+      ]);
+      final runs = [
+        CiRun(
+          id: '1',
+          name: 'CI',
+          state: CheckState.unknown,
+          jobs: [for (final st in states) CiJob(id: '1', name: 'j', state: st)],
+        ),
+      ];
+      expect(overallOfRuns(runs), summary.overall, reason: '$states');
+    }
   });
 
   test('opening a commit\'s checks records them for its badge', () async {

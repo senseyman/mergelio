@@ -67,23 +67,30 @@ final ciSeenProvider = Provider.autoDispose
           ref.watch(_ciSeenProvider.select((all) => all[repo] ?? const {})),
     );
 
-/// The CI a set of runs comes to, as a badge reads it.
-ChecksOverall overallOfRuns(List<CiRun> runs) {
-  final states = [for (final r in runs) ...r.jobs.map((j) => j.state)];
-  if (states.isEmpty) return ChecksOverall.none;
-  return switch (ciStateOf(states)) {
-    CheckState.failure => ChecksOverall.failure,
-    CheckState.running || CheckState.queued => ChecksOverall.running,
-    CheckState.success => ChecksOverall.success,
-    _ => ChecksOverall.mixed,
-  };
-}
+/// The CI a set of runs comes to, as a badge reads it: worked out the same
+/// way as a CI read of the commit ([ChecksSummary.from]), so a badge does not
+/// change colour depending on where it came from.
+ChecksOverall overallOfRuns(List<CiRun> runs) => ChecksSummary.from([
+  for (final r in runs)
+    for (final j in r.jobs) CheckRun(name: j.name, state: j.state),
+]).overall;
+
+/// What each origin tip's CI came to once it finished, by repository and
+/// sha. A finished commit's CI does not change — until it is re-run, which
+/// is why [ciRestarted] forgets it.
+final finishedTipsProvider = Provider<Map<String, Map<String, ChecksOverall>>>(
+  (ref) => {},
+);
 
 /// Records what [key]'s commit's [runs] came to.
-void noteCiSeen(ProviderContainer container, CiKey key, List<CiRun> runs) {
-  final seen = container.read(_ciSeenProvider.notifier);
-  seen.state = _withSeen(seen.state, key, runs);
-}
+void noteCiSeen(ProviderContainer container, CiKey key, List<CiRun> runs) =>
+    _recordSeen(container.read(_ciSeenProvider.notifier), key, runs);
+
+void _recordSeen(
+  StateController<Map<String, Map<String, ChecksOverall>>> seen,
+  CiKey key,
+  List<CiRun> runs,
+) => seen.state = _withSeen(seen.state, key, runs);
 
 /// [all] with [key]'s commit recorded as what [runs] came to: a new map, so
 /// whatever watches it sees the change.
@@ -147,6 +154,7 @@ int ciRestartsNoted(ProviderContainer container) =>
 /// read again so the restarted work shows as running.
 void ciRestarted(ProviderContainer container, CiKey key) {
   noteCiRestart(container, key);
+  container.read(finishedTipsProvider)[key.repo]?.remove(key.sha);
   container.invalidate(commitCiRunsProvider(key));
   container.invalidate(
     pullRequestChecksProvider((repoPath: key.repo, sha: key.sha)),
@@ -196,8 +204,7 @@ final commitCiRunsProvider = FutureProvider.autoDispose
       final runs = restarted && read.isEmpty && (previous?.isNotEmpty ?? false)
           ? previous!
           : read;
-      final seen = ref.read(_ciSeenProvider.notifier);
-      seen.state = _withSeen(seen.state, key, runs);
+      _recordSeen(ref.read(_ciSeenProvider.notifier), key, runs);
       if (runs.any((r) => r.active)) {
         final poll = Timer(timing.runsPoll, ref.invalidateSelf);
         ref.onDispose(poll.cancel);
