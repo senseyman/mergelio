@@ -656,6 +656,30 @@ The full list lives in **Preferences → Shortcuts**.
 
 ## Installation
 
+### Homebrew (macOS)
+
+On an Apple silicon Mac with macOS 12 or later:
+
+```bash
+brew install --cask senseyman/tap/mergelio
+```
+
+Use the full name for that first install: it adds the tap and tells Homebrew to
+trust this one cask. After that the short name is enough:
+
+```bash
+brew upgrade --cask mergelio      # update
+brew uninstall --cask mergelio    # remove; --zap also deletes its data
+```
+
+If you already installed Mergelio from the DMG, add `--adopt` to the install
+command and Homebrew takes over the copy in Applications.
+
+If `--adopt` or an upgrade stops with `Operation not permitted`, macOS is
+keeping your terminal from changing installed apps. Turn the terminal on in
+**System Settings → Privacy & Security → App Management**, restart it, and run
+the command again.
+
 ### Downloads
 
 Builds for every platform are attached to each entry on the
@@ -665,7 +689,7 @@ app can tell you about new releases if you let it — see
 
 | Platform | File | Install |
 | --- | --- | --- |
-| macOS (Apple silicon) | `Mergelio-<version>-macos-arm64.dmg` | Open it and drag Mergelio to Applications |
+| macOS (Apple silicon) | `Mergelio-<version>-macos-arm64.dmg` | Open it and drag Mergelio to Applications, or [use Homebrew](#homebrew-macos) |
 | Windows (x64, Arm) | — | Coming later — see below |
 | Debian, Ubuntu (x64) | `mergelio_<version>_amd64.deb` | `sudo apt install ./mergelio_<version>_amd64.deb` |
 | Debian, Ubuntu (Arm) | `mergelio_<version>_arm64.deb` | `sudo apt install ./mergelio_<version>_arm64.deb` |
@@ -693,6 +717,10 @@ download is checked against a signed manifest and against Gatekeeper before
 anything is replaced. Windows builds are not published for now, so on Windows
 the strip links the release notes instead of installing anything. An install never interrupts a
 running Git operation.
+
+A Homebrew install can be updated either way, from the app or with
+`brew upgrade`. Homebrew reads the version of the installed app, so it does not
+download a release the app has already put in place.
 
 Linux packages are updated through your package manager, not by the app: `.deb`
 and `.rpm` files belong to dpkg and rpm, and rewriting them from inside the app

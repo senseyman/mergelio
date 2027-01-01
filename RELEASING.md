@@ -232,6 +232,25 @@ installed copy carries the matching public key and rejects a manifest signed by
 anything else, so a new key means those installs stop accepting updates until
 they are reinstalled by hand.
 
+### Homebrew
+
+macOS users can install Mergelio from our own
+[Homebrew tap](https://github.com/senseyman/homebrew-tap). Nothing has to be
+done here for it: the tap's *Update cask* workflow looks for a new release every
+hour, writes the cask from that release's `SHA256SUMS.txt`, audits it, installs
+it on a macOS runner, and then pushes it. Drafts and prereleases are ignored.
+
+To update the cask without waiting, or after a failed run, start *Update cask*
+by hand from the tap's Actions tab. To change the cask, edit `make-cask.sh` in
+the tap. The cask depends on three things in this repository: the DMG's file
+name, its line in `SHA256SUMS.txt`, and the `vX.Y.Z` tag. Renaming any of them
+means changing that script too.
+
+The tap is our own because the official `homebrew/cask` repository has a
+[notability threshold](https://docs.brew.sh/Package-Acceptance-Policy): 225
+stars, 90 forks or 90 watchers when the author submits the app, 75 stars, 30
+forks or 30 watchers when someone else does.
+
 ### Secrets
 
 Most degrade on their own: the pipeline publishes something less trustworthy
@@ -263,8 +282,9 @@ moving the pin.
 
 ## Distribution
 
-Artifacts are published by hand; the app has no updater and does not check for
-new versions, so users pick up a release only by downloading it themselves.
+Artifacts are published by hand. On macOS users then get a release from the
+in-app updater, from Homebrew or from the DMG; on Linux they download the new
+package themselves, and the app can only tell them that it is out.
 
 Ad-hoc signed builds are the norm for anyone building from source without an
 Apple Developer account. Gatekeeper blocks them on first launch on another
