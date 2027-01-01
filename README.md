@@ -675,6 +675,11 @@ brew uninstall --cask mergelio    # remove; --zap also deletes its data
 If you already installed Mergelio from the DMG, add `--adopt` to the install
 command and Homebrew takes over the copy in Applications.
 
+If `--adopt` or an upgrade stops with `Operation not permitted`, macOS is
+keeping your terminal from changing installed apps. Turn the terminal on in
+**System Settings → Privacy & Security → App Management**, restart it, and run
+the command again.
+
 ### Downloads
 
 Builds for every platform are attached to each entry on the
