@@ -12,6 +12,7 @@ import '../domain/git/lfs.dart';
 import '../domain/git/models.dart';
 import 'diff_target.dart';
 import 'repo_data.dart';
+import 'retention.dart';
 
 /// Every LFS read gets this long. Attribute and blob lookups over a commit
 /// with thousands of files take longer than git's 30-second default.
@@ -86,6 +87,19 @@ final lfsToolProvider = FutureProvider<String?>((ref) async {
   }
 });
 
+/// How many answers about commits named by full object id stay kept after
+/// nobody shows them. They cannot go stale, so the commits clicked through
+/// recently cost nothing to show again; older ones are read again if wanted.
+const kLfsImmutableKept = 64;
+
+final _lfsRepoKeptProvider = Provider<RecentKeepAlive<LfsSource>>(
+  (_) => RecentKeepAlive(kLfsImmutableKept),
+);
+
+final _lfsPathsKeptProvider = Provider<RecentKeepAlive<LfsQuery>>(
+  (_) => RecentKeepAlive(kLfsImmutableKept),
+);
+
 /// Whether any tracked `.gitattributes` at [source] routes files through LFS.
 /// Everything else LFS-related waits on this, so a repository without LFS
 /// costs one grep and nothing more.
@@ -93,7 +107,7 @@ final lfsRepoProvider = FutureProvider.autoDispose.family<bool, LfsSource>((
   ref,
   source,
 ) async {
-  if (source.isImmutable) ref.keepAlive();
+  if (source.isImmutable) ref.read(_lfsRepoKeptProvider).keep(ref, source);
   return lfsAttributesAt(
     ref.watch(gitServiceProvider),
     source,
@@ -238,7 +252,7 @@ LfsQuery workingTreeLfsQuery(String repoPath, List<WorkingFile> working) =>
 final lfsPathsProvider = FutureProvider.autoDispose
     .family<Set<String>, LfsQuery>((ref, query) async {
       final source = query.source;
-      if (source.isImmutable) ref.keepAlive();
+      if (source.isImmutable) ref.read(_lfsPathsKeptProvider).keep(ref, query);
       if (query.paths.isEmpty) return const {};
       if (!await ref.watch(lfsRepoProvider(source).future)) return const {};
       final git = ref.watch(gitServiceProvider);
@@ -551,12 +565,12 @@ final lfsLocksLastProvider = StateProvider.family<LfsLockState?, String>(
   (ref, repo) => null,
 );
 
-/// File locks on the server. One query per refresh, and the answer is kept for
-/// the session; it follows [lfsGenerationProvider], not every change of the
-/// repository data.
+/// File locks on the server. One query per refresh, and the answer is kept
+/// while the repository's tab is open; it follows [lfsGenerationProvider], not
+/// every change of the repository data.
 final lfsLocksProvider = FutureProvider.autoDispose
     .family<LfsLockState, String>((ref, repoPath) async {
-      ref.keepAlive();
+      ref.read(repoRetentionProvider).hold(ref, repoPath);
       ref.watch(lfsGenerationProvider(repoPath));
       // Only the `.gitattributes` state and whether a remote exists matter;
       // any other change to the repository data must not cost a server query.

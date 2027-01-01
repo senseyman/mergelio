@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/git/bisect.dart';
 import 'repo_actions.dart';
 import 'repo_data.dart';
+import 'retention.dart';
 
 /// The bisect the repository is in the middle of, re-read on every refresh.
 ///
@@ -10,15 +11,16 @@ import 'repo_data.dart';
 /// every bisect action ends in a refresh, and that refresh is what invalidates
 /// this. Invalidating it directly from the action layer would fetch even with
 /// nothing listening.
-final bisectStateProvider = FutureProvider.family<BisectState?, String>((
-  ref,
-  path,
-) {
-  // Re-read when git's state files were, not on the status ticks between:
-  // each read starts git processes, and only `.git` changes can alter it.
-  ref.watch(repoDataProvider(path).select((d) => d.valueOrNull?.refsVersion));
-  return ref.read(repoActionsProvider(path)).bisectState();
-});
+final bisectStateProvider = FutureProvider.autoDispose
+    .family<BisectState?, String>((ref, path) {
+      ref.read(repoRetentionProvider).hold(ref, path);
+      // Re-read when git's state files were, not on the status ticks between:
+      // each read starts git processes, and only `.git` changes can alter it.
+      ref.watch(
+        repoDataProvider(path).select((d) => d.valueOrNull?.refsVersion),
+      );
+      return ref.read(repoActionsProvider(path)).bisectState();
+    });
 
 /// The `git bisect run` command executing in [path] right now, or null when
 /// none is.

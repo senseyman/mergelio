@@ -71,6 +71,56 @@ void main() {
     });
   });
 
+  group('answers about immutable commits', () {
+    String sha(int i) => i.toRadixString(16).padLeft(40, '0');
+    _Git grepping() => _Git({'grep': const GitResult(1, '', '')});
+
+    test('stay after nobody shows them', () async {
+      final c = _c(grepping());
+      final src = LfsSource(repoPath: '/r', rev: sha(1));
+      await c.read(lfsRepoProvider(src).future);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(c.exists(lfsRepoProvider(src)), isTrue);
+    });
+
+    test('only for the most recent commits', () async {
+      final c = _c(grepping());
+      for (var i = 0; i <= kLfsImmutableKept; i++) {
+        await c.read(
+          lfsRepoProvider(LfsSource(repoPath: '/r', rev: sha(i))).future,
+        );
+      }
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        c.exists(lfsRepoProvider(LfsSource(repoPath: '/r', rev: sha(0)))),
+        isFalse,
+      );
+      expect(
+        c.exists(
+          lfsRepoProvider(
+            LfsSource(repoPath: '/r', rev: sha(kLfsImmutableKept)),
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test('paths for the most recent commits only', () async {
+      final c = _c(grepping());
+      LfsQuery q(int i) =>
+          LfsQuery(LfsSource(repoPath: '/r', rev: sha(i)), const ['a.bin']);
+      for (var i = 0; i <= kLfsImmutableKept; i++) {
+        await c.read(lfsPathsProvider(q(i)).future);
+      }
+      await Future<void>.delayed(Duration.zero);
+
+      expect(c.exists(lfsPathsProvider(q(0))), isFalse);
+      expect(c.exists(lfsPathsProvider(q(kLfsImmutableKept))), isTrue);
+    });
+  });
+
   group('lfsRepoProvider', () {
     test('true when a tracked .gitattributes names filter=lfs', () async {
       final git = _Git({'grep': const GitResult(0, '.gitattributes\x00', '')});

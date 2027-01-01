@@ -152,7 +152,10 @@ void main() {
             ),
             noteIndexProvider('/r').overrideWith((ref) async => const {}),
             bisectStateProvider('/r').overrideWith((ref) => null),
-            repoDataProvider('/r').overrideWith((ref) async => _data()),
+            repoDataProvider('/r').overrideWith((ref) async {
+              ref.keepAlive();
+              return _data();
+            }),
             settingsProvider.overrideWith(
               (ref) => SettingsController(
                 InMemorySettingsRepository(),
@@ -371,7 +374,10 @@ void main() {
           ),
           noteIndexProvider('/r').overrideWith((ref) async => const {}),
           bisectStateProvider('/r').overrideWith((ref) => null),
-          repoDataProvider('/r').overrideWith((ref) async => data),
+          repoDataProvider('/r').overrideWith((ref) async {
+            ref.keepAlive();
+            return data;
+          }),
           squashLinksProvider('/r').overrideWith((ref) => links.future),
           settingsProvider.overrideWith(
             (ref) => SettingsController(

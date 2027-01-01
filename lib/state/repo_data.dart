@@ -11,6 +11,7 @@ import '../domain/git/notes.dart';
 import '../domain/git/signature.dart';
 import '../domain/project_watch.dart';
 import 'graph_ref_filter.dart';
+import 'retention.dart';
 import 'squash_link_cache.dart';
 
 export '../domain/project_watch.dart' show RefreshScope, refreshScopeOf;
@@ -182,6 +183,22 @@ final _loadGeneration = <String, int>{};
 /// in. Taken by the next load; a load nobody asked for a scope reads in full.
 final _pendingScopes = <String, RefreshScope>{};
 
+/// Drops the history, refs and squash links cached for [path], once its tab
+/// has closed: the caches are bounded, but an entry for a repository nobody
+/// has open only waits to be evicted.
+void forgetRepoCaches(String path) {
+  _commitCache.remove(path);
+  _refsCache.remove(path);
+  squashLinkCache.forget(path);
+}
+
+/// Whether any cache still holds something for [path].
+@visibleForTesting
+bool repoCachesHold(String path) =>
+    _commitCache.containsKey(path) ||
+    _refsCache.containsKey(path) ||
+    squashLinkCache.holds(path);
+
 /// Reloads [repoDataProvider] for [path] after a change of [scope] — every
 /// reload goes through here. [invalidate] is the caller's own
 /// (`ref.invalidate`).
@@ -199,9 +216,12 @@ void reloadRepoData(
   invalidate(repoDataProvider(path));
 }
 
-final repoDataProvider = FutureProvider.family<RepoData, String>(
+final repoDataProvider = FutureProvider.autoDispose.family<RepoData, String>(
   name: 'repoData',
   (ref, path) => appLog.timed('Load repo', () async {
+    // Runs before the first await below, as holding has to: the timed
+    // wrapper calls this straight away.
+    ref.read(repoRetentionProvider).hold(ref, path);
     // Taken before anything is awaited: a request arriving while this load
     // runs restarts it, and that next run must find its own scope.
     final scope = _pendingScopes.remove(path) ?? RefreshScope.full;
@@ -395,19 +415,18 @@ final repoDataProvider = FutureProvider.family<RepoData, String>(
 /// unmerged branch, which on a repository with many branches is seconds, and
 /// the graph, branch list and working tree must not wait for a decoration. The
 /// graph draws without connectors and gains them when this resolves.
-final squashLinksProvider = FutureProvider.family<List<SquashLink>, String>(
-  name: 'squashLinks',
-  (ref, path) async {
-    final data = await ref.watch(repoDataProvider(path).future);
-    final reader = GitReader(ref.watch(gitServiceProvider), path);
-    final started = DateTime.now();
-    final links = await squashLinkCache.resolve(
-      path: path,
-      branches: data.branches,
-      compute: (subset, into) => reader.squashLinks(subset, into: into),
-    );
-    final took = DateTime.now().difference(started).inMilliseconds;
-    appLog.info('Squash links: ${links.length} in ${took}ms', scope: path);
-    return links;
-  },
-);
+final squashLinksProvider = FutureProvider.autoDispose
+    .family<List<SquashLink>, String>(name: 'squashLinks', (ref, path) async {
+      ref.read(repoRetentionProvider).hold(ref, path);
+      final data = await ref.watch(repoDataProvider(path).future);
+      final reader = GitReader(ref.watch(gitServiceProvider), path);
+      final started = DateTime.now();
+      final links = await squashLinkCache.resolve(
+        path: path,
+        branches: data.branches,
+        compute: (subset, into) => reader.squashLinks(subset, into: into),
+      );
+      final took = DateTime.now().difference(started).inMilliseconds;
+      appLog.info('Squash links: ${links.length} in ${took}ms', scope: path);
+      return links;
+    });

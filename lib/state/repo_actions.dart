@@ -46,6 +46,7 @@ import 'graph_selection.dart';
 import 'l10n.dart';
 import 'lfs.dart';
 import 'repo_data.dart';
+import 'retention.dart';
 import 'settings_controller.dart';
 import 'undo_stack.dart';
 import 'workspace.dart';
@@ -5461,15 +5462,15 @@ final composerPrefillProvider = StateProvider.family<String?, String>(
 
 /// The operation the repository is in the middle of, re-read after every
 /// refresh: what the working-tree panel offers to commit or continue.
-final pendingOpProvider = FutureProvider.family<PendingOp?, String>((
-  ref,
-  path,
-) {
-  // Re-read when git's state files were, not on the status ticks between:
-  // each read starts git processes, and only `.git` changes can alter it.
-  ref.watch(repoDataProvider(path).select((d) => d.valueOrNull?.refsVersion));
-  return ref.read(repoActionsProvider(path)).pendingOp();
-});
+final pendingOpProvider = FutureProvider.autoDispose.family<PendingOp?, String>(
+  (ref, path) {
+    ref.read(repoRetentionProvider).hold(ref, path);
+    // Re-read when git's state files were, not on the status ticks between:
+    // each read starts git processes, and only `.git` changes can alter it.
+    ref.watch(repoDataProvider(path).select((d) => d.valueOrNull?.refsVersion));
+    return ref.read(repoActionsProvider(path)).pendingOp();
+  },
+);
 
 /// How a commit attempt ended. [rejection] is set when a hook refused it.
 class CommitOutcome {

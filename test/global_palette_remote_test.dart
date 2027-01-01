@@ -154,10 +154,10 @@ void main() {
                 const AppSettings(),
               ),
             ),
-            repoDataProvider('/r').overrideWith(
-              (ref) async =>
-                  const RepoData(branches: [Branch(name: 'feature')]),
-            ),
+            repoDataProvider('/r').overrideWith((ref) async {
+              ref.keepAlive();
+              return const RepoData(branches: [Branch(name: 'feature')]);
+            }),
             worktreeByBranchProvider('/r').overrideWithValue({
               'feature': const Worktree(path: '/other', branch: 'feature'),
             }),
@@ -213,9 +213,10 @@ void main() {
       ProviderScope(
         overrides: [
           gitServiceProvider.overrideWithValue(git),
-          repoDataProvider('/r').overrideWith(
-            (ref) async => const RepoData(remotes: ['origin', 'mirror']),
-          ),
+          repoDataProvider('/r').overrideWith((ref) async {
+            ref.keepAlive();
+            return const RepoData(remotes: ['origin', 'mirror']);
+          }),
           settingsProvider.overrideWith(
             (ref) => SettingsController(
               InMemorySettingsRepository(),
@@ -246,6 +247,8 @@ void main() {
     container.read(workspaceProvider.notifier).openRepo('/r');
     await tester.pumpAndSettle();
     // The graph keeps this loaded in the app; the palette reads what is there.
+    final graph = container.listen(repoDataProvider('/r'), (_, _) {});
+    addTearDown(graph.close);
     await tester.runAsync(() => container.read(repoDataProvider('/r').future));
 
     Future<void> run(String label) async {

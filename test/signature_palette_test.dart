@@ -57,13 +57,14 @@ void main() {
               const AppSettings(),
             ),
           ),
-          repoDataProvider.overrideWith(
-            (ref, path) async => const RepoData(
+          repoDataProvider.overrideWith((ref, path) async {
+            ref.keepAlive();
+            return const RepoData(
               branches: [
                 Branch(name: 'main', current: true, upstream: 'origin/main'),
               ],
-            ),
-          ),
+            );
+          }),
           signatureAuditProvider.overrideWith((ref, key) async {
             asked.add(key.base);
             return const SignatureAudit(
