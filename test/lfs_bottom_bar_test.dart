@@ -57,8 +57,10 @@ Future<ProviderContainer> _pump(
             const AppSettings(),
           ),
         ),
-        repoDataProvider('/r')
-            .overrideWith((ref) async => RepoData(remotes: remotes)),
+        repoDataProvider('/r').overrideWith((ref) async {
+          ref.keepAlive();
+          return RepoData(remotes: remotes);
+        }),
         lfsReadyProvider.overrideWith((ref, s) async => ready),
       ],
       child: MaterialApp(

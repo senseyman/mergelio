@@ -31,6 +31,13 @@ import 'worktrees.dart';
 /// becomes active again, when the app window regains focus, and on demand
 /// ([refresh], [refreshNow]) — the shortcut, the palette and the Changes
 /// panel's button.
+///
+/// Even the active repository stops being watched once nobody can see it for
+/// [watchPauseAfterProvider]: the dashboard covers it, or the window is
+/// minimised or hidden. Every burst of file events would otherwise cost a
+/// refresh nobody looks at. It is watched again, and read once, as soon as it
+/// shows. A window merely in the background is still on screen, beside the
+/// editor or terminal making the changes, so it keeps updating.
 class RepoWatcher {
   final Ref _ref;
   StreamSubscription<FileSystemEvent>? _sub;
@@ -38,6 +45,14 @@ class RepoWatcher {
   RefreshCoalescer? _coalescer;
   String? _path;
   String? _trigger;
+
+  /// Runs while the repository is out of sight and drops the watch when it
+  /// fires; null while it is in sight or the watch is already dropped.
+  Timer? _pauseTimer;
+
+  /// The watch was dropped for being out of sight, so the repository has to
+  /// be read when it shows again.
+  bool _paused = false;
 
   /// How much of the repository the events since the last refresh can have
   /// touched ([refreshScopeOf]); null when none have arrived.
@@ -61,7 +76,12 @@ class RepoWatcher {
       // Only the active tab is watched, so a repository coming back from the
       // background has missed everything done to it meanwhile. One shown for
       // the first time — at startup or newly opened — is being read already.
-      if (!startup && path != null && _ref.exists(repoDataProvider(path))) {
+      // Out of sight with the watch dropped, the read waits for the
+      // repository to show, as the watch itself does.
+      if (!startup &&
+          path != null &&
+          !_paused &&
+          _ref.exists(repoDataProvider(path))) {
         refresh(path);
       }
     }, fireImmediately: true);
@@ -69,13 +89,75 @@ class RepoWatcher {
     _ref.listen(windowFocusedProvider, (_, focused) {
       if (focused) refreshNow();
     });
-    _ref.onDispose(_cancel);
+    // After the tab listener: opening a repository under the dashboard both
+    // changes the path and lifts the cover, and the new path has to be in
+    // place before the cover lifting resumes anything.
+    _ref.listen(
+      workspaceProvider.select((w) => w.shownTab == null),
+      (_, _) => _onSightChanged(),
+    );
+    _ref.listen(windowHiddenProvider, (_, _) => _onSightChanged());
+    _ref.onDispose(() {
+      _pauseTimer?.cancel();
+      _cancel();
+    });
+  }
+
+  bool get _outOfSight =>
+      _ref.read(workspaceProvider).shownTab == null ||
+      _ref.read(windowHiddenProvider);
+
+  /// Whether the disk watch is currently running.
+  @visibleForTesting
+  bool get watching => _sub != null;
+
+  void _onSightChanged() {
+    if (_outOfSight) {
+      if (_pauseTimer == null) _armPause();
+      return;
+    }
+    _pauseTimer?.cancel();
+    _pauseTimer = null;
+    final path = _path;
+    if (!_paused || path == null) return;
+    appLog.info('watch of $path resumed', scope: 'watch');
+    _rewatch(path);
+    refresh(path);
+  }
+
+  void _armPause() {
+    _pauseTimer?.cancel();
+    _pauseTimer = null;
+    if (_path == null || _paused || !_outOfSight) return;
+    _pauseTimer = Timer(_ref.read(watchPauseAfterProvider), _pause);
+  }
+
+  void _pause() {
+    _pauseTimer = null;
+    if (_path == null) return;
+    appLog.info('watch of $_path paused while out of sight', scope: 'watch');
+    // A refresh still pending is dropped with the watch: showing the
+    // repository again reads it in full anyway.
+    _cancel();
+    _paused = true;
   }
 
   void _rewatch(String? path) {
     _cancel();
     _path = path;
+    // Closing the active tab passes through no tab before the next is
+    // picked; the pause state and its clock carry over to that next one.
     if (path == null) return;
+    // Another tab picked while nobody can see: a dropped watch stays dropped
+    // until the repository shows, and one still counting down keeps its
+    // clock, so switching tabs cannot keep the pause from ever landing.
+    if (_outOfSight) {
+      if (_paused) return;
+      if (_pauseTimer == null) _armPause();
+    } else {
+      _paused = false;
+      _armPause();
+    }
     final dir = Directory(path);
     if (!dir.existsSync()) return;
     try {
@@ -250,6 +332,13 @@ class RepoWatcher {
 /// reaches the app as nothing but a file it added, if that, so every event
 /// there refreshes in full, as before scoping.
 final watchSeesGitDirProvider = Provider<bool>((ref) => !Platform.isLinux);
+
+/// How long the active repository may stay out of sight before its disk watch
+/// is dropped. Long enough that a look at the dashboard, or a window
+/// minimised for a moment, does not tear the watch down and rebuild it.
+final watchPauseAfterProvider = Provider<Duration>(
+  (ref) => const Duration(minutes: 2),
+);
 
 /// Kept alive by the app shell for the app's lifetime.
 final repoWatcherProvider = Provider<RepoWatcher>(RepoWatcher.new);

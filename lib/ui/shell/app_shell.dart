@@ -14,6 +14,7 @@ import '../../state/profile_theme_sync.dart';
 import '../../state/profile_workspace_sync.dart';
 import '../../state/profiles.dart';
 import '../../state/release_notes.dart';
+import '../../state/closed_tab_cleanup.dart';
 import '../../state/repo_watcher.dart';
 import '../../state/settings_controller.dart';
 import '../../state/update_controller.dart';
@@ -54,6 +55,7 @@ class AppShell extends ConsumerWidget {
     ref.watch(profileThemeSyncProvider);
     ref.watch(profileWorkspaceSyncProvider);
     ref.watch(repoWatcherProvider);
+    ref.watch(closedTabCleanupProvider);
     ref.watch(openFilesSyncProvider);
     ref.watch(diffTabSwitchProvider);
 

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:xterm/xterm.dart';
 
 import 'repo_data.dart';
+import 'retention.dart';
 
 /// Whether the dockable terminal panel is shown. Toggled by ⌘`.
 final terminalVisibleProvider = StateProvider<bool>((ref) => false);
@@ -42,6 +43,12 @@ class PtySession {
       if (!_disposed) pty.resize(h, w);
     };
   }
+
+  /// A session around an already started [pty], for tests that cannot spawn
+  /// a shell.
+  @visibleForTesting
+  PtySession.around(Pty pty, {VoidCallback? onCommand})
+    : this._(Terminal(maxLines: 10000), pty, onCommand ?? () {});
 
   factory PtySession.start(
     String workingDirectory, {
@@ -78,19 +85,26 @@ class PtySession {
   }
 }
 
+/// Starts the shell behind a repository's terminal; overridden in tests.
+final ptyStarterProvider =
+    Provider<PtySession Function(String path, VoidCallback onCommand)>(
+      (_) =>
+          (path, onCommand) => PtySession.start(path, onCommand: onCommand),
+    );
+
 /// One PTY session per repo; refreshes that repo's data after each command.
-/// Killed when the provider is disposed (repo closed / app exit).
-final terminalSessionProvider = Provider.family<PtySession, String>((
-  ref,
-  path,
-) {
-  final session = PtySession.start(
-    path,
-    onCommand: () {
+/// Outlives the panel being hidden while the repository's tab is open, so the
+/// shell and its scrollback are still there when it is shown again; killed
+/// when the tab closes or the app exits.
+final terminalSessionProvider = Provider.autoDispose.family<PtySession, String>(
+  (ref, path) {
+    ref.read(repoRetentionProvider).hold(ref, path);
+    final session = ref.read(ptyStarterProvider)(
+      path,
       // Re-read git state after a command that may have mutated the repo.
-      reloadRepoData(ref.invalidate, path);
-    },
-  );
-  ref.onDispose(session.dispose);
-  return session;
-});
+      () => reloadRepoData(ref.invalidate, path),
+    );
+    ref.onDispose(session.dispose);
+    return session;
+  },
+);

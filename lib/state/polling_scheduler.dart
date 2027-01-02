@@ -7,7 +7,8 @@ import 'window_focus.dart';
 
 /// Shared machinery behind [AutoFetchController] and [ForgeRefreshController]:
 /// a timer that fires at a configurable interval, skips a tick while the
-/// window is unfocused, catches that missed tick up once focus returns, and
+/// window is unfocused or hidden, catches that missed tick up once the window
+/// is back in front, and
 /// backs its own interval off on repeated failure.
 ///
 /// A subclass supplies what a tick actually does ([runTick]), and narrows how
@@ -32,14 +33,25 @@ abstract class PollingScheduler {
   // is known to have missed something.
   bool _missedTick = false;
   Future<void>? _inFlight;
+  bool _attended = true;
+
+  bool get _isAttended =>
+      ref.read(windowFocusedProvider) && !ref.read(windowHiddenProvider);
+
+  void _onAttentionChanged() {
+    final now = _isAttended;
+    if (now && !_attended) _onRegainedFocus();
+    _attended = now;
+  }
 
   PollingScheduler(this.ref, {Duration? interval})
     : overrideInterval = interval {
     // Coming back to a window that slept through a tick catches it up now
-    // rather than leaving stale data until the next one falls due.
-    ref.listen<bool>(windowFocusedProvider, (previous, next) {
-      if (next && previous == false) _onRegainedFocus();
-    });
+    // rather than leaving stale data until the next one falls due. Hiding the
+    // app need not blur its window, so being hidden counts as away too.
+    _attended = _isAttended;
+    ref.listen<bool>(windowFocusedProvider, (_, _) => _onAttentionChanged());
+    ref.listen<bool>(windowHiddenProvider, (_, _) => _onAttentionChanged());
     ref.onDispose(() {
       _disposed = true;
       _timer?.cancel();
@@ -143,7 +155,7 @@ abstract class PollingScheduler {
     if (_disposed) return;
     try {
       if (!readyForTick()) return;
-      if (!ref.read(windowFocusedProvider)) {
+      if (!_isAttended) {
         // A skip is not a failure, so it neither grows nor resets the
         // backoff — it only earns a catch-up tick once the window returns.
         _missedTick = true;

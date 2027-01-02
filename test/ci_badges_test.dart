@@ -89,7 +89,10 @@ void main() {
           forgeProvider.overrideWith((ref, p) async => forge),
           forgeTokenProvider.overrideWith((ref, p) async => token),
           pullRequestPanelProvider.overrideWith((ref, p) async => panel),
-          repoDataProvider.overrideWith((ref, p) async => data),
+          repoDataProvider.overrideWith((ref, p) async {
+            ref.keepAlive();
+            return data;
+          }),
         ],
       );
       addTearDown(c.dispose);
@@ -146,6 +149,7 @@ void main() {
           forgeTokenProvider.overrideWith((ref, p) async => token),
           pullRequestPanelProvider.overrideWith((ref, p) async => panel),
           repoDataProvider.overrideWith((ref, p) async {
+            ref.keepAlive();
             return repo.state;
           }),
         ],
@@ -255,7 +259,10 @@ void main() {
       final c = ProviderContainer(
         overrides: [
           forgeProvider.overrideWith((ref, p) async => null),
-          repoDataProvider.overrideWith((ref, p) async => data),
+          repoDataProvider.overrideWith((ref, p) async {
+            ref.keepAlive();
+            return data;
+          }),
         ],
       );
       addTearDown(c.dispose);

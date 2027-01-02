@@ -30,6 +30,9 @@ class SquashLinkCache {
   /// Drops what is remembered for [path], so the next resolve infers again.
   void forget(String path) => _byRepo.remove(path);
 
+  /// Whether anything is remembered for [path].
+  bool holds(String path) => _byRepo.containsKey(path);
+
   Future<List<SquashLink>> resolve({
     required String path,
     required List<Branch> branches,
