@@ -76,7 +76,12 @@ class RepoWatcher {
       // Only the active tab is watched, so a repository coming back from the
       // background has missed everything done to it meanwhile. One shown for
       // the first time — at startup or newly opened — is being read already.
-      if (!startup && path != null && _ref.exists(repoDataProvider(path))) {
+      // Out of sight with the watch dropped, the read waits for the
+      // repository to show, as the watch itself does.
+      if (!startup &&
+          path != null &&
+          !_paused &&
+          _ref.exists(repoDataProvider(path))) {
         refresh(path);
       }
     }, fireImmediately: true);
@@ -139,10 +144,20 @@ class RepoWatcher {
 
   void _rewatch(String? path) {
     _cancel();
-    _paused = false;
     _path = path;
-    _armPause();
+    // Closing the active tab passes through no tab before the next is
+    // picked; the pause state and its clock carry over to that next one.
     if (path == null) return;
+    // Another tab picked while nobody can see: a dropped watch stays dropped
+    // until the repository shows, and one still counting down keeps its
+    // clock, so switching tabs cannot keep the pause from ever landing.
+    if (_outOfSight) {
+      if (_paused) return;
+      if (_pauseTimer == null) _armPause();
+    } else {
+      _paused = false;
+      _armPause();
+    }
     final dir = Directory(path);
     if (!dir.existsSync()) return;
     try {

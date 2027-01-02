@@ -10,6 +10,7 @@ import 'package:flutter_pty/flutter_pty.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mergelio/domain/git/git_providers.dart';
+import 'package:mergelio/domain/git/git_service.dart';
 import 'package:mergelio/state/bisect.dart';
 import 'package:mergelio/state/closed_tab_cleanup.dart';
 import 'package:mergelio/state/notes.dart';
@@ -130,6 +131,60 @@ void main() {
     expect(ptys['/nowhere/a']!.killed, isTrue);
   });
 
+  test('a profile switch lets go of the tabs it swaps out', () async {
+    await loadEverything('/nowhere/a');
+    await loadEverything('/nowhere/b');
+
+    workspace.useProfile(
+      'other',
+      const WorkspaceSession(
+        tabs: [
+          (
+            path: '/nowhere/b',
+            groupId: null,
+            viewMode: RepoViewMode.graph,
+            openFiles: [],
+            activeFile: null,
+          ),
+        ],
+      ),
+    );
+    await settle();
+
+    expect(c.exists(repoDataProvider('/nowhere/a')), isFalse);
+    expect(repoCachesHold('/nowhere/a'), isFalse);
+    // Kept across the switch by being open in both profiles.
+    await c.read(repoDataProvider('/nowhere/b').future);
+    await settle();
+    expect(c.exists(repoDataProvider('/nowhere/b')), isTrue);
+  });
+
+  test('a load still running when its tab closes caches nothing', () async {
+    final gate = Completer<void>();
+    final tabs = WorkspaceController()
+      ..openRepo('/nowhere/late')
+      ..openRepo('/nowhere/b');
+    final slow = ProviderContainer(
+      overrides: [
+        gitServiceProvider.overrideWithValue(_GatedGit(gate.future)),
+        workspaceProvider.overrideWith((ref) => tabs),
+      ],
+    );
+    addTearDown(slow.dispose);
+    slow.read(closedTabCleanupProvider);
+    final load = slow.read(repoDataProvider('/nowhere/late').future);
+    // Whatever the load itself makes of losing its tab, only the cache is
+    // under test here.
+    final done = load.then<void>((_) {}, onError: (Object _) {});
+
+    tabs.closeTab(1);
+    gate.complete();
+    await done;
+    await Future<void>.delayed(Duration.zero);
+
+    expect(repoCachesHold('/nowhere/late'), isFalse);
+  });
+
   test('closing a tab drops the history and refs cached for it', () async {
     await loadEverything('/nowhere/a');
     await loadEverything('/nowhere/b');
@@ -159,4 +214,23 @@ class _FakePty implements Pty {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Answers every git call with empty output once [open] completes.
+class _GatedGit extends SilentGit {
+  final Future<void> open;
+  _GatedGit(this.open);
+
+  @override
+  Future<GitResult> run(
+    List<String> args, {
+    String? repoPath,
+    Duration? timeout,
+    Map<String, String>? environment,
+    GitCancel? cancel,
+    String? stdin,
+  }) async {
+    await open;
+    return const GitResult(0, '', '');
+  }
 }

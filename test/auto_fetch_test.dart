@@ -369,6 +369,34 @@ void main() {
       expect(af.scheduledInterval, isNull);
     });
 
+    test('tick skips the fetch while the window is hidden', () async {
+      // Hiding the app need not blur the window, so focus alone can stay on.
+      final c = focused(true);
+      addTearDown(c.dispose);
+      c.read(workspaceProvider.notifier).openRepo(clone.path);
+      c.read(windowHiddenProvider.notifier).state = true;
+      await commitSecondOnOrigin();
+
+      await c.read(autoFetchProvider).tick();
+
+      expect(await originLog(), isNot(contains('second')));
+    });
+
+    test('showing a hidden window after a skipped tick fetches', () async {
+      final c = focused(true);
+      addTearDown(c.dispose);
+      c.read(workspaceProvider.notifier).openRepo(clone.path);
+      final af = c.read(autoFetchProvider);
+      c.read(windowHiddenProvider.notifier).state = true;
+      await commitSecondOnOrigin();
+      await af.tick();
+
+      c.read(windowHiddenProvider.notifier).state = false;
+      await af.inFlightTick;
+
+      expect(await originLog(), contains('second'));
+    });
+
     test('tick fetches while the window is focused', () async {
       final c = focused(true);
       addTearDown(c.dispose);

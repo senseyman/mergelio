@@ -128,4 +128,67 @@ void main() {
 
     expect(watcher().watching, isTrue);
   });
+
+  group('a tab change while out of sight', () {
+    late Directory other;
+
+    setUp(() async {
+      other = await Directory.systemTemp.createTemp('mergelio_pause_o_');
+      workspace
+        ..openRepo(other.path)
+        ..setActive(1);
+      // Shown before, so switching back to it would read it again.
+      c.listen(repoDataProvider(other.path), (_, _) {});
+      refreshes.clear();
+    });
+    tearDown(() => other.delete(recursive: true));
+
+    test(
+      'closing the tab under the dashboard keeps the watch dropped',
+      () async {
+        workspace.showDashboard();
+        await wait(longer);
+
+        workspace.closeTab(1);
+        await wait(shorter);
+
+        expect(watcher().watching, isFalse);
+        expect(refreshes, isEmpty, reason: 'nobody sees the read');
+
+        workspace.hideDashboard();
+
+        expect(watcher().watching, isTrue);
+        expect(refreshes, {other.path: 1});
+      },
+    );
+
+    test('switching tabs in a hidden window keeps the watch dropped', () async {
+      c.read(windowHiddenProvider.notifier).state = true;
+      await wait(longer);
+
+      workspace.setActive(2);
+
+      expect(watcher().watching, isFalse);
+      expect(refreshes, isEmpty);
+
+      c.read(windowHiddenProvider.notifier).state = false;
+
+      expect(watcher().watching, isTrue);
+      expect(refreshes, {other.path: 1});
+    });
+
+    test(
+      'switching tabs before the pause does not restart its clock',
+      () async {
+        c.read(windowHiddenProvider.notifier).state = true;
+        await wait(pauseAfter * 0.75);
+        workspace.setActive(2);
+        expect(watcher().watching, isTrue, reason: 'not paused yet');
+
+        await wait(pauseAfter * 0.75);
+
+        expect(watcher().watching, isFalse);
+      },
+    );
+  });
 }

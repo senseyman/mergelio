@@ -189,6 +189,9 @@ final _pendingScopes = <String, RefreshScope>{};
 void forgetRepoCaches(String path) {
   _commitCache.remove(path);
   _refsCache.remove(path);
+  // A load still running finds its generation gone and caches nothing.
+  _loadGeneration.remove(path);
+  _pendingScopes.remove(path);
   squashLinkCache.forget(path);
 }
 
@@ -368,7 +371,10 @@ final repoDataProvider = FutureProvider.autoDispose.family<RepoData, String>(
         branchColors: page.branchColors!,
       );
     }
-    _cacheCommits(path, history); // freshen: this repo is in use
+    // Freshen: this repo is in use. Not once its tab has closed meanwhile,
+    // which forgot the generation, or the history would be cached again for
+    // a repository nobody has open.
+    if (_loadGeneration.containsKey(path)) _cacheCommits(path, history);
     final commits = history.commits;
     final hasMore = history.more;
     final walkDone = DateTime.now();
