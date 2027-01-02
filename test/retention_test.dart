@@ -60,6 +60,30 @@ void main() {
       },
     );
 
+    test('once released, a repository is not held again', () async {
+      await c.read(held('/a').future);
+      c.read(repoRetentionProvider).release('/a');
+      await settle();
+
+      await c.read(held('/a').future);
+      await settle();
+
+      expect(c.exists(held('/a')), isFalse);
+    });
+
+    test('reopened, a released repository is held again', () async {
+      await c.read(held('/a').future);
+      c.read(repoRetentionProvider)
+        ..release('/a')
+        ..reopen('/a');
+      await settle();
+
+      await c.read(held('/a').future);
+      await settle();
+
+      expect(c.exists(held('/a')), isTrue);
+    });
+
     test('a listener still on screen keeps it after release', () async {
       final sub = c.listen(held('/a'), (_, _) {});
       addTearDown(sub.close);

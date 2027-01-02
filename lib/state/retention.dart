@@ -12,10 +12,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class RepoRetention {
   final _links = <String, Set<KeepAliveLink>>{};
 
+  /// Repositories released and not opened since. Something still reading one
+  /// — an operation that outlived its tab — must not hold it again, or the
+  /// closed repository would be kept for the rest of the session.
+  final _released = <String>{};
+
   /// Keeps the provider building with [ref] alive until [repoPath] is
   /// released. Riverpod drops keep-alive links on every rebuild, so this
   /// belongs at the start of the build, before anything is awaited.
   void hold(Ref<Object?> ref, String repoPath) {
+    if (_released.contains(repoPath)) return;
     final link = ref.keepAlive();
     final held = _links.putIfAbsent(repoPath, () => {})..add(link);
     ref.onDispose(() {
@@ -29,12 +35,16 @@ class RepoRetention {
   /// Lets go of everything held for [repoPath]. Providers still listened to
   /// stay until their listeners leave, and then go as any autoDispose does.
   void release(String repoPath) {
+    _released.add(repoPath);
     final held = _links.remove(repoPath);
     if (held == null) return;
     for (final link in held.toList()) {
       link.close();
     }
   }
+
+  /// Lets [repoPath] be held again, once a tab shows it after a release.
+  void reopen(String repoPath) => _released.remove(repoPath);
 
   /// How many providers [repoPath] currently holds alive.
   @visibleForTesting
